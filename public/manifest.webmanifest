@@ -1,0 +1,24 @@
+{
+  "name": "Curvis - Pengawasan Pangan Preventif MBG",
+  "short_name": "Curvis",
+  "description": "Platform Pengawasan Rantai Keamanan Pangan Preventif (Golden-Hour Hold & Inspect) & Transparansi Porsi-Anggaran MBG.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F8F5",
+  "theme_color": "#0F2942",
+  "lang": "id-ID",
+  "icons": [
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/app-icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
