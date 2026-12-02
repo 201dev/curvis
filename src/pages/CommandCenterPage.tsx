@@ -4,7 +4,6 @@ import {
   Building2,
   CheckCircle2,
   ClipboardList,
-  FlaskConical,
   Hash,
   Lock,
   MapPin,
@@ -17,11 +16,7 @@ import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatRoleLabel, getConvexErrorMessage, useAuth, type SafeUser } from '@/app/authContext'
-import {
-  IklChecklistGrid,
-  PartitionNoticeBar,
-  SlhsStatusBadge,
-} from '@/components/StatusBadge'
+import { IklChecklistGrid, SlhsStatusBadge } from '@/components/StatusBadge'
 import { getEffectiveSlhsStatus, type IklChecklist, type SlhsStatus } from '@/lib/slhs'
 import { cn, formatWib } from '@/lib/utils'
 
@@ -34,8 +29,8 @@ const STATUS_FILTERS: ReadonlyArray<{ value: SlhsStatus | 'ALL'; label: string }
 ]
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: SlhsStatus; label: string }> = [
-  { value: 'VALID', label: 'VALID (Izinkan Penerbitan Batch)' },
-  { value: 'SUSPENDED', label: 'SUSPENDED (Kunci Distribusi Sementara)' },
+  { value: 'VALID', label: 'VALID (Aktif Operasional)' },
+  { value: 'SUSPENDED', label: 'SUSPENDED (Tunda Penerbitan Batch)' },
   { value: 'EXPIRED', label: 'EXPIRED (Sertifikat Kedaluwarsa)' },
   { value: 'UNVERIFIED', label: 'UNVERIFIED (Belum Terverifikasi)' },
 ]
@@ -43,7 +38,7 @@ const STATUS_OPTIONS: ReadonlyArray<{ value: SlhsStatus; label: string }> = [
 const REASON_PRESETS: readonly string[] = [
   'Penangguhan sementara menunggu verifikasi ulang kontrol suhu >60°C dan sanitasi IKL.',
   'Sertifikat SLHS telah diperpanjang dan seluruh 5 indikator IKL terverifikasi memenuhi syarat.',
-  'Masa berlaku sertifikat SLHS berakhir; distribusi dikunci sampai pembaruan dokumen Dinkes.',
+  'Masa berlaku sertifikat SLHS berakhir; distribusi ditangguhkan sampai pembaruan dokumen Dinkes.',
 ]
 
 function epochMsToDateInput(epochMs: number): string {
@@ -67,18 +62,14 @@ function KitchenControlCard({
   detail,
   nowMs,
   isRegulator,
-  isSandbox,
   sessionToken,
   user,
-  onQuickSandboxRegulator,
 }: {
   detail: KitchenDetailPayload
   nowMs: number
   isRegulator: boolean
-  isSandbox: boolean
   sessionToken: string | null
   user: SafeUser | null
-  onQuickSandboxRegulator: () => Promise<void>
 }) {
   const updateSlhsMutation = useMutation(api.kitchens.updateSlhsStatus)
   const [formStatus, setFormStatus] = useState<SlhsStatus>(detail.kitchen.slhsStatus)
@@ -105,7 +96,7 @@ function KitchenControlCard({
         reason: formReason,
       })
       toast.success(
-        `SLHS ${detail.kitchen.kitchenCode} diperbarui ke ${res.slhsStatus} dan tercatat di audit SHA-256.`,
+        `Status SLHS ${detail.kitchen.kitchenCode} diperbarui menjadi ${res.slhsStatus}.`,
       )
       setFormReason('')
     } catch (err) {
@@ -148,7 +139,7 @@ function KitchenControlCard({
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Koordinat Geospasial</dt>
+          <dt className="text-muted-foreground">Koordinat Lokasi</dt>
           <dd className="tabular-data mt-0.5 font-semibold text-primary">
             {detail.kitchen.lat.toFixed(4)}, {detail.kitchen.lng.toFixed(4)}
           </dd>
@@ -179,7 +170,7 @@ function KitchenControlCard({
       <div className="mt-6 border-t border-border pt-5">
         <h3 className="flex items-center gap-2 text-sm font-bold text-primary">
           <ShieldCheck className="h-4 w-4 text-primary" />
-          <span>Kontrol Gerbang SLHS Biner (Khusus Regulator)</span>
+          <span>Pembaruan Status SLHS</span>
         </h3>
 
         {!isRegulator ? (
@@ -188,30 +179,21 @@ function KitchenControlCard({
               <Lock className="mt-0.5 h-4 w-4 shrink-0" />
               <div className="min-w-0 flex-1 space-y-2">
                 <p className="font-semibold">
-                  Mode Baca Saja — Mutasi SLHS dikunci di server hanya untuk peran{' '}
-                  <code>regulator_auditor</code>.
+                  Perubahan status SLHS dan verifikasi IKL hanya dapat dilakukan oleh akun Pengawas
+                  berwenang.
                 </p>
-                <p className="text-xs">
-                  {user
-                    ? `Saat ini Anda masuk sebagai ${formatRoleLabel(user.role)} (${user.entityCode}).`
-                    : 'Masuk sebagai Regulator untuk mengubah status SLHS dan menguji Hard-Lock real-time.'}
-                </p>
-                <div className="flex flex-wrap gap-2 pt-1">
+                {user && (
+                  <p className="text-xs">
+                    Anda saat ini masuk sebagai {formatRoleLabel(user.role)} ({user.entityCode}).
+                  </p>
+                )}
+                <div className="pt-1">
                   <Link
                     to="/masuk?tab=regulator"
                     className="inline-flex min-h-10 items-center rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground"
                   >
-                    Masuk sebagai Regulator
+                    Masuk sebagai Pengawas
                   </Link>
-                  {isSandbox && (
-                    <button
-                      type="button"
-                      onClick={() => void onQuickSandboxRegulator()}
-                      className="min-h-10 rounded-lg border border-caution-border bg-card px-3.5 text-xs font-semibold text-caution"
-                    >
-                      1-Klik Regulator Sandbox
-                    </button>
-                  )}
                 </div>
               </div>
             </div>
@@ -224,7 +206,7 @@ function KitchenControlCard({
                   htmlFor="slhs-status-select"
                   className="block text-xs font-semibold text-primary"
                 >
-                  Status SLHS Biner
+                  Status Sertifikasi SLHS
                 </label>
                 <select
                   id="slhs-status-select"
@@ -278,7 +260,7 @@ function KitchenControlCard({
                 htmlFor="slhs-reason-input"
                 className="block text-xs font-semibold text-primary"
               >
-                Alasan Resmi Perubahan (Wajib untuk Audit SHA-256)
+                Catatan Resmi Verifikasi
               </label>
               <textarea
                 id="slhs-reason-input"
@@ -291,16 +273,16 @@ function KitchenControlCard({
                 className="mt-1 w-full rounded-xl border border-border bg-background p-3 text-sm"
               />
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                {REASON_PRESETS.map((preset) => (
-                                  <button
-                                    key={preset}
-                                    type="button"
-                                    onClick={() => setFormReason(preset)}
-                                    className="max-w-full truncate rounded-lg border border-border bg-secondary px-2.5 py-1 text-left text-[11px] text-muted-foreground hover:text-foreground"
-                                  >
-                                    {preset.slice(0, 44)}...
-                                  </button>
-                                ))}
+                {REASON_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setFormReason(preset)}
+                    className="max-w-full truncate rounded-lg border border-border bg-secondary px-2.5 py-1 text-left text-[11px] text-muted-foreground hover:text-foreground"
+                  >
+                    {preset.slice(0, 44)}...
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -318,11 +300,7 @@ function KitchenControlCard({
                 <ShieldAlert className="h-4 w-4" />
               )}
               <Save className="h-4 w-4" />
-              <span>
-                {saving
-                  ? 'Menyimpan & Mencatat Audit...'
-                  : `Simpan Status ${formStatus} & Catat Audit SHA-256`}
-              </span>
+              <span>{saving ? 'Menyimpan Perubahan...' : `Simpan Status ${formStatus}`}</span>
             </button>
           </form>
         )}
@@ -332,14 +310,7 @@ function KitchenControlCard({
 }
 
 export function CommandCenterPage() {
-  const {
-    isConvexReady,
-    sessionToken,
-    user,
-    isSandbox,
-    setIsSandbox,
-    switchSandboxRole,
-  } = useAuth()
+  const { isConvexReady, sessionToken, user, isSandbox } = useAuth()
 
   const [statusFilter, setStatusFilter] = useState<SlhsStatus | 'ALL'>('ALL')
   const [districtFilter, setDistrictFilter] = useState('')
@@ -375,7 +346,6 @@ export function CommandCenterPage() {
     isConvexReady && activeKitchenId ? { kitchenId: activeKitchenId } : 'skip',
   )
 
-  const resetSandboxMutation = useMutation(api.sandbox.resetSandbox)
   const isRegulator = user?.role === 'regulator_auditor' && Boolean(sessionToken)
 
   const stats = useMemo(() => {
@@ -388,72 +358,36 @@ export function CommandCenterPage() {
     return { total: list.length, validCount, lockedCount, totalSchools }
   }, [allKitchensInPartition, nowMs])
 
-  async function handleQuickSandboxRegulator() {
-    try {
-      const authed = await switchSandboxRole({ role: 'regulator_auditor' })
-      toast.success(`Masuk sebagai Regulator Sandbox (${authed.entityCode}).`)
-    } catch (err) {
-      toast.error(getConvexErrorMessage(err, 'Gagal masuk sebagai Regulator Sandbox.'))
-    }
-  }
-
-  async function handleResetSandbox() {
-    try {
-      const res = await resetSandboxMutation({})
-      toast.success(
-        `Sandbox di-reset (${res.counts.kitchens} SPPG, ${res.counts.schools} sekolah, ${res.counts.auditLogs} log SHA-256).`,
-      )
-    } catch (err) {
-      toast.error(getConvexErrorMessage(err, 'Gagal mereset data sandbox.'))
-    }
-  }
-
   return (
     <main className="site-container py-6 sm:py-8">
       <div className="space-y-5">
-        <PartitionNoticeBar
-          isSandbox={isSandbox}
-          onToggle={setIsSandbox}
-          lockedBySession={Boolean(user)}
-        />
-
         <section className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-safe">
-              Command Center · F1 Registri SPPG &amp; Binary SLHS Gate
+              Pusat Pengawasan Wilayah
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-primary sm:text-3xl">
-              Registri Dapur SPPG, Checklist IKL &amp; Kontrol SLHS
+              Registri Dapur SPPG, Checklist IKL &amp; Kepatuhan SLHS
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
-              Perubahan status SLHS ke <strong className="text-critical">SUSPENDED</strong> atau{' '}
-              <strong className="text-critical">EXPIRED</strong> langsung mengunci penerbitan Batch
-              QR di Portal SPPG dan memperbarui lencana publik secara real-time.
+              Kelola validitas sertifikat SLHS dan kelengkapan sanitasi IKL secara real-time.
+              Penangguhan status SLHS otomatis menghentikan penerbitan batch di portal dapur dan
+              memperbarui informasi publik.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {isSandbox && (
-              <button
-                type="button"
-                onClick={() => void handleResetSandbox()}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-caution-border bg-caution-bg px-3.5 text-xs font-semibold text-caution hover:opacity-95"
-              >
-                <FlaskConical className="h-4 w-4" />
-                <span>Reset Sandbox</span>
-              </button>
-            )}
             <Link
               to="/dapur"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-secondary px-3.5 text-xs font-semibold text-primary hover:bg-background"
             >
-              <span>Buka Portal SPPG</span>
+              <span>Portal Dapur SPPG</span>
             </Link>
             <Link
               to="/transparansi"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-95"
             >
-              <span>Lihat Papan Publik</span>
+              <span>Papan Publik</span>
             </Link>
           </div>
         </section>
@@ -467,28 +401,27 @@ export function CommandCenterPage() {
           <div className="rounded-xl border border-safe-border bg-safe-bg p-4">
             <p className="text-xs font-medium text-safe">SLHS Valid Aktif</p>
             <p className="tabular-data mt-1 text-2xl font-bold text-safe">{stats.validCount}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">Diizinkan menerbitkan batch</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Beroperasi normal</p>
           </div>
           <div className="rounded-xl border border-critical-border bg-critical-bg p-4">
-            <p className="text-xs font-medium text-critical">Terkunci (Non-Valid)</p>
+            <p className="text-xs font-medium text-critical">Distribusi Ditangguhkan</p>
             <p className="tabular-data mt-1 text-2xl font-bold text-critical">
               {stats.lockedCount}
             </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">HTTP 403 Hard-Lock aktif</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">SLHS tidak valid / kedaluwarsa</p>
           </div>
           <div className="rounded-xl border border-border bg-card p-4">
             <p className="text-xs font-medium text-muted-foreground">Sekolah Binaan</p>
             <p className="tabular-data mt-1 text-2xl font-bold text-primary">
               {stats.totalSchools}
             </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">Rasio 3 sekolah per SPPG</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Satuan pendidikan penerima</p>
           </div>
         </section>
 
         {!isConvexReady ? (
-          <div className="rounded-2xl border border-caution-border bg-caution-bg p-6 text-sm text-caution">
-            Convex belum terhubung (`VITE_CONVEX_URL` kosong). Jalankan <code>bunx convex dev</code>{' '}
-            untuk memuat registri SPPG secara real-time.
+          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
+            Layanan data sedang tidak terhubung. Muat ulang halaman beberapa saat lagi.
           </div>
         ) : (
           <>
@@ -582,7 +515,7 @@ export function CommandCenterPage() {
               <div className="min-w-0 space-y-5 lg:col-span-7">
                 {!detail ? (
                   <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-                    Pilih salah satu entitas dapur SPPG untuk melihat detail IKL dan kontrol SLHS.
+                    Pilih salah satu entitas dapur SPPG untuk melihat detail IKL dan status SLHS.
                   </div>
                 ) : (
                   <>
@@ -591,10 +524,8 @@ export function CommandCenterPage() {
                       detail={detail}
                       nowMs={nowMs}
                       isRegulator={isRegulator}
-                      isSandbox={isSandbox}
                       sessionToken={sessionToken}
                       user={user}
-                      onQuickSandboxRegulator={handleQuickSandboxRegulator}
                     />
 
                     <div className="rounded-2xl border border-border bg-card p-5">
@@ -608,7 +539,7 @@ export function CommandCenterPage() {
                             key={school._id}
                             className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
                           >
-                            <div>
+                            <div className="min-w-0">
                               <p className="font-semibold text-primary">{school.name}</p>
                               <p className="tabular-data text-xs text-muted-foreground">
                                 NPSN {school.npsn} · {school.district}
@@ -626,7 +557,7 @@ export function CommandCenterPage() {
                     <div className="rounded-2xl border border-border bg-card p-5">
                       <h3 className="flex items-center gap-2 text-sm font-bold text-primary">
                         <Hash className="h-4 w-4 text-safe" />
-                        <span>Riwayat Audit SLHS Berantai SHA-256</span>
+                        <span>Riwayat Audit SLHS (SHA-256)</span>
                       </h3>
                       {detail.slhsAuditHistory.length === 0 ? (
                         <p className="mt-2 text-xs text-muted-foreground">

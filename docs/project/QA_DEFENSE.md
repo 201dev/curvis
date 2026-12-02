@@ -20,5 +20,5 @@ Catatan ringkas untuk persiapan rekaman video demo (16-18 Des) dan sesi tanya ja
 - [ ] **0:40-1:25:** Demo F1-F2 (dapur `SLHS SUSPENDED` terblokir -> dapur `VALID` segel batch dengan nonce, suhu >=60°C, Bank Sampel -> QR & timer berjalan).
 - [ ] **1:25-2:30:** Split-screen 3 layar (Sekolah A, Sekolah B, Sekolah C + Command Center) menunjukkan `LOCAL_HOLD` -> `PRECAUTIONARY_HOLD` muncul <2 detik tanpa refresh.
 - [ ] **2:30-3:15:** Papan Publik Semarang tanpa login (Janji vs Saji, PCI, laporan Zero-PII, Hak Jawab), Verifier SHA-256, dan ekspor Dossier PDF.
-- [ ] **3:15-3:35:** Ringkasan dampak SDG 16 dan demo singkat Judge Sandbox.
+- [ ] **3:15-3:35:** Ringkasan dampak SDG 16 dan penutup alur end-to-end di data seed Semarang.
 - [ ] Verifikasi tautan Google Drive bisa dibuka di tab incognito (*Anyone with the link - Viewer*).

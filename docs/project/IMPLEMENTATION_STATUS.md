@@ -25,11 +25,11 @@ Status di bawah hanya ditandai selesai jika kode, guard server, penulisan `audit
 
 ## Sprint 2 (8-15 Des 2026)
 - [x] Daftar Gelombang II & unggah `WebApplication-NamaTim.pdf` (Issue #3 selesai)
+- [x] Polish tampilan website jadi (bebas label mode uji/sandbox/AI/kode error mentah, footer disclaimer halus, tanpa halaman `/evaluasi`)
 - [ ] F4 (UI) - Command Center, Blast-Radius Graph, & eskalasi regulator (`OFFICIAL_RECALL_CLASS_I` / `RESOLVED_CLEARED`)
 - [ ] F5 - Papan Transparansi Publik, peta Semarang, komparator Janji vs Saji, laporan Zero-PII, & Hak Jawab (`convex/transparency.ts` + `PublicTransparencyPage`)
 - [ ] F6 (UI) - Verifier rantai SHA-256 & ekspor Incident Dossier PDF (`convex/auditTrail.ts`)
-- [ ] F7 - Judge Sandbox (3 skenario + 1-klik reset) (`convex/sandbox.ts`)
-- [ ] Polish UI (375px & 1440px), audit Lighthouse >=90, & deploy Vercel + Convex Prod (code freeze 15 Des)
+- [ ] Polish UI akhir (375px & 1440px), audit Lighthouse >=90, & deploy Vercel + Convex Prod (code freeze 15 Des)
 
 ## Presentasi & Video (16-18 Des 2026)
 - [ ] Uji multi-perangkat di URL produksi (laptop + 2 HP)

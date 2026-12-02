@@ -3,7 +3,7 @@ import { useQuery } from 'convex/react'
 import { MapPin, ShieldCheck } from 'lucide-react'
 import { api } from '../../convex/_generated/api'
 import { useAuth } from '@/app/authContext'
-import { PartitionNoticeBar, SlhsStatusBadge } from '@/components/StatusBadge'
+import { SlhsStatusBadge } from '@/components/StatusBadge'
 import type { SlhsStatus } from '@/lib/slhs'
 import { cn, formatWib } from '@/lib/utils'
 
@@ -15,7 +15,7 @@ const PUBLIC_STATUS_FILTERS: ReadonlyArray<{ value: SlhsStatus | 'ALL'; label: s
 ]
 
 export function PublicTransparencyPage() {
-  const { isConvexReady, user, isSandbox, setIsSandbox } = useAuth()
+  const { isConvexReady, isSandbox } = useAuth()
   const [statusFilter, setStatusFilter] = useState<SlhsStatus | 'ALL'>('ALL')
   const [districtFilter, setDistrictFilter] = useState('')
   const [nowMs] = useState(() => Date.now())
@@ -34,24 +34,18 @@ export function PublicTransparencyPage() {
   return (
     <main className="site-container py-6 sm:py-8">
       <div className="space-y-5">
-        <PartitionNoticeBar
-          isSandbox={isSandbox}
-          onToggle={setIsSandbox}
-          lockedBySession={Boolean(user)}
-        />
-
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-widest text-safe">
             <ShieldCheck className="h-4 w-4" />
-            <span>Papan Transparansi Publik · Zero-Login · Zero-PII</span>
+            <span>Papan Transparansi Publik · Akses Terbuka</span>
           </div>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-primary sm:text-3xl">
-            Status Kepatuhan SLHS &amp; IKL Dapur SPPG Kota &amp; Kab. Semarang
+            Kepatuhan SLHS &amp; IKL Dapur SPPG Kota &amp; Kab. Semarang
           </h1>
           <p className="mt-1.5 max-w-3xl text-sm text-muted-foreground">
-            Terbuka untuk orang tua dan masyarakat tanpa login. Hanya menampilkan kode entitas
-            institusional (tanpa nama individu, sesuai Putusan MK No. 105/2024) dan tersinkron
-            real-time dengan keputusan regulator.
+            Informasi terbuka bagi orang tua, komite sekolah, dan masyarakat mengenai status
+            Sertifikat Laik Higiene Sanitasi (SLHS) serta kelengkapan Inspeksi Kesehatan Lingkungan
+            (IKL) seluruh dapur SPPG di wilayah layanan.
           </p>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
@@ -77,20 +71,19 @@ export function PublicTransparencyPage() {
               aria-label="Filter wilayah Semarang"
               value={districtFilter}
               onChange={(e) => setDistrictFilter(e.target.value)}
-              placeholder="Filter wilayah (Tembalang, Banyumanik, Ungaran...)"
+              placeholder="Filter kecamatan (Tembalang, Banyumanik, Ungaran...)"
               className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm sm:w-80"
             />
           </div>
         </section>
 
         {!isConvexReady ? (
-          <div className="rounded-2xl border border-caution-border bg-caution-bg p-6 text-sm text-caution">
-            Convex belum terhubung (`VITE_CONVEX_URL` kosong). Jalankan <code>bunx convex dev</code>{' '}
-            untuk memuat data transparansi publik.
+          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
+            Layanan data sedang tidak terhubung. Muat ulang halaman beberapa saat lagi.
           </div>
         ) : !kitchens ? (
           <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Memuat data kepatuhan SLHS Semarang...
+            Memuat data kepatuhan SLHS...
           </div>
         ) : kitchens.length === 0 ? (
           <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">

@@ -11,7 +11,7 @@
 | Atribut | Detail |
 | :--- | :--- |
 | **Nama Produk** | **Curvis** |
-| **Versi Dokumen** | `1.1 - MVP Techcomfest 2027` |
+| **Versi Dokumen** | `1.2 - MVP Techcomfest 2027 (Production-Ready UI)` |
 | **Kompetisi Target** | Web Application Competition TECHCOMFEST 2027 (UKM PCC Politeknik Negeri Semarang) |
 | **Tema Utama & Lomba** | *"CHAMPIONS OF THE DEEP: Pioneer of Ultimate Tech Core"* / *"Dive into the Ultimate Tech Core of Digital Innovation"* |
 | **Sub-Tema & SDG** | **Sub-Tema 1 - Smart Governance & Public Service** (*Web Innovation for Efficient and Transparent Public Services*) · **SDG 16** (*Peace, Justice, and Strong Institutions* - Target 16.6 & 16.7) |
@@ -60,7 +60,7 @@
 
 | Kriteria (Bobot) | Strategi Eksekusi Curvis |
 | :--- | :--- |
-| **Fungsionalitas & Kinerja Web (30%)** | Convex *real-time* + `ctx.scheduler` 4 jam + PWA ringan (Lighthouse ≥90, kompresi gambar <300 KB) + *Judge Sandbox* 1-klik terisolasi (`isSandbox`) agar semua alur diuji <60 detik tanpa bug. |
+| **Fungsionalitas & Kinerja Web (30%)** | Convex *real-time* + `ctx.scheduler` 4 jam + PWA ringan (Lighthouse ≥90, kompresi gambar <300 KB) + alur demo natural end-to-end langsung di atas dataset seed Kota & Kab. Semarang tanpa UI mode uji buatan. |
 | **Kesesuaian Tema & Solusi (25%)** | Menjawab langsung SDG 16.6 & 16.7: transparansi porsi-anggaran (PCI + Pagu BGN), kepatuhan SLHS biner, & pengawasan partisipatif berbasis bukti SHA-256. |
 | **Desain UI/UX & *Best Visual Aesthetics* (25%)** | 100% *bespoke* tanpa template (Tailwind v4 + Radix UI): *High-Trust Civic Editorial* + *Mission-Critical Command* (`Plus Jakarta Sans` + `JetBrains Mono tabular-nums`), responsif 375px & desktop. |
 | **Demo Video (20%)** | Disiapkan khusus pada **16-18 Des**: *split-screen live* 2 sekolah lapor anomali → layar merah `HOLD & INSPECT` menyala <2 detik di sekolah ke-3 & *Blast-Radius Graph*. |
@@ -120,7 +120,7 @@ stateDiagram-v2
 
 ---
 
-## 6. Spesifikasi Fitur Fungsional (F1-F7)
+## 6. Spesifikasi Fitur Fungsional (F1-F6)
 
 ### F1 - Registri SPPG & *Binary SLHS Compliance Gate* `(Sprint 1 - P0)`
 - Status SLHS biner efektif (`VALID` vs `EXPIRED`/`SUSPENDED`/`UNVERIFIED`), nomor sertifikat, masa berlaku, koordinat Semarang, & checklist IKL ringkas. **Zero nama individu** (hanya kode entitas `SPPG-SMG-01` sesuai Putusan MK 105/2024).
@@ -156,7 +156,7 @@ stateDiagram-v2
 - **Visual *Blast-Radius Graph* (Sprint 2):** Topologi real-time `1 Dapur SPPG → N Sekolah` yang menyala serentak saat *Hold* aktif.
 
 ### F5 - *Public Transparency Board ("Janji vs. Saji"), Civic Map & Hak Jawab* `(Sprint 2 - P0)`
-- *Zero-Login* (model Korea *NEIS* + Brasil *e-PNAE*): Peta sebaran SPPG wilayah **Kota & Kab. Semarang** (berlabel jelas *Data Simulasi*), status SLHS, ketepatan waktu 4 jam, rata-rata **PCI (0-100%)**, komparator foto *Menu Acuan Dapur (Pagu Rp8k/Rp10k) vs Foto Porsi Riil Sekolah*, serta lencana alergen.
+- *Zero-Login* (model Korea *NEIS* + Brasil *e-PNAE*): Peta sebaran SPPG wilayah **Kota & Kab. Semarang**, status SLHS, ketepatan waktu 4 jam, rata-rata **PCI (0-100%)**, komparator foto *Menu Acuan Dapur (Pagu Rp8k/Rp10k) vs Foto Porsi Riil Sekolah*, serta lencana alergen. *(Penanda data simulasi cukup ditempatkan secara halus pada footer global agar antarmuka tetap tampil seperti layanan publik jadi.)*
 - **Tiket Koroborasi Warga Anonim (*Zero-PII*):** 2-tap tag objektif (`Porsi tidak sesuai foto`, `Aroma/kondisi tidak segar`, `Ada keluhan pasca-makan`) tanpa kolom nama/email/HP/IP; diteruskan ke antrean verifikasi sekolah (tidak memicu *Kill-Switch* sepihak) dengan status pelacakan tertutup (`DILAPORKAN → DIVERIFIKASI → DITINDAKLANJUTI`).
 - **Hak Jawab Terbuka SPPG:** Slot klarifikasi resmi bertanda-waktu yang tampil sejajar dengan setiap temuan/anomali.
 
@@ -164,11 +164,9 @@ stateDiagram-v2
 - Setiap mutasi pengubah status menulis entri `auditLogs` **dalam transaksi mutasi Convex yang sama** dengan `sha256Hash = SHA256(prevHash + eventType + entityId + canonicalPayload + timestamp)` via `@noble/hashes`.
 - Verifier rantai integritas + ekspor cetak/PDF **Incident Dossier** (mengikuti struktur **Formulir 1 Permenkes No. 2/2013** + log PCI + status Bank Sampel 2×24 jam + Hak Jawab + checksum SHA-256).
 
-### F7 - *Isolated Judge Sandbox* `(Sprint 2 - P0)`
-- Ruang simulasi terisolasi (`isSandbox = true`) dengan tombol **1-Klik Reset Data Demo** dan 3 skenario uji cepat (<60 detik):
-  1. *Fast-Forward HACCP Timer* (loncat ke +2j15m kuning → +4j05m merah `AUTO_HOLD_EXPIRED`),
-  2. *Trigger Cross-School Hold* (simulasi 2 sekolah lapor anomali → `PRECAUTIONARY_HOLD` menyala real-time di sekolah ke-3 & *Blast-Radius Graph*),
-  3. *Toggle Binary SLHS Suspension* (buktikan hard-lock pembuatan batch di server).
+### Catatan Penghapusan UI Mode Uji / Evaluasi (*Natural Seed-Demo Policy*)
+- Fitur UI *Judge Sandbox* / halaman `/evaluasi` / tombol isi cepat demo **sengaja tidak ditampilkan pada aplikasi web** agar tampilan Curvis 100% autentik seperti layanan publik produksi siap pakai.
+- Pengujian dan demonstrasi penjurian dijalankan secara natural langsung menggunakan dataset seed resmi Kota & Kabupaten Semarang (`convex/seed.ts`) dan mekanisme login reguler per peran (`/masuk`).
 
 ---
 
@@ -177,15 +175,16 @@ stateDiagram-v2
 ### 7.1 Keputusan Arsitektur
 1. **Audit Trail:** Menggunakan **Off-Chain SHA-256 Hash-Chain** (`@noble/hashes`) pada tabel `auditLogs` append-only di Convex (blockchain ditangguhkan untuk MVP).
 2. **Tech Stack:** **Bun + React 19 + Vite 6 + TypeScript + Tailwind CSS v4 + Radix UI + PWA + Convex** dalam 1 Monorepo GitHub + *atomic deploy* Vercel (`vercel.json`).
-3. **Dataset Demo:** Simulasi terkurasi wilayah **Kota & Kabupaten Semarang** (Tembalang, Banyumanik, Pedurungan, Semarang Tengah, Gunungpati, Ungaran) berlabel eksplisit *"Data Simulasi Demonstrasi"*.
-4. **Pendekatan Logika Inti:** Seluruh aturan HACCP, kuorum, PCI, dan verifikasi hash berjalan deterministik tanpa ketergantungan API LLM eksternal.
+3. **Dataset Demo:** Simulasi terkurasi wilayah **Kota & Kabupaten Semarang** (Tembalang, Banyumanik, Pedurungan, Semarang Tengah, Gunungpati, Ungaran) yang ditanam lewat `convex/seed.ts` dengan nama entitas natural dan 1 baris catatan simulasi halus di footer global.
+4. **Pendekatan Logika Inti:** Seluruh aturan HACCP, kuorum, PCI, dan verifikasi hash berjalan deterministik tanpa ketergantungan API LLM eksternal dan tanpa teks/branding AI di UI.
+5. **Standar UI Produksi (*Production-Ready Copy*):** Tidak ada label mode uji/sandbox, kode fitur internal (`F1`–`F6`, `S1-E*`, `Sprint`), jargon teknis (`HTTP 403`, `PBKDF2`, `Convex terhubung`), maupun prefix kode error mentah (`[INVALID_CREDENTIALS]`) pada tampilan pengguna.
 
 ### 7.2 Peta Jalan 2 Sprint + Presentasi (1-18 Desember 2026)
 
 | Fase | Tanggal | Fokus Deliverable |
 | :--- | :---: | :--- |
 | **Sprint 1 - Core Preventive Loop & Backend Engine** | **1 - 7 Des 2026** | Setup Monorepo (`docs/`, `AGENTS.md`, Convex schema, PWA, `src/lib/` pure logic + `bun test`), Auth/RBAC + SPS-3 Guard, **F6** Audit Chain engine, **F1** Binary SLHS Gate, **F2** Batch Passport + Nonce + `ctx.scheduler` 4j, **F3** Mobile PWA *SajiCheck* 15 detik + PCI + Mode Mandiri + EXIF strip, dan **F4** Graduated Hold Engine (`LOCAL_HOLD` → `PRECAUTIONARY_HOLD`). |
-| **Sprint 2 - Transparency, Command UI, Sandbox & Deploy** | **8 - 15 Des 2026** | *(Daftar Gel. II maks 8-9 Des)* **F4** *Blast-Radius Graph* & Command Center, **F5** Papan Transparansi *Janji vs. Saji* + Peta Semarang + Tiket Warga *Zero-PII* + Hak Jawab, **F6** SHA-256 Verifier & Ekspor PDF Formulir 1, **F7** *Judge Sandbox* (3 skenario + Reset), Visual Polish (*Best Visual Aesthetics*), & Deploy Production (Vercel + Convex Prod). |
+| **Sprint 2 - Transparency, Command UI, Polish & Deploy** | **8 - 15 Des 2026** | **F4** *Blast-Radius Graph* & Command Center, **F5** Papan Transparansi *Janji vs. Saji* + Peta Semarang + Tiket Warga *Zero-PII* + Hak Jawab, **F6** SHA-256 Verifier & Ekspor PDF Formulir 1, Visual Polish (*Best Visual Aesthetics*, *production-ready copy*), & Deploy Production (Vercel + Convex Prod) dengan dataset seed Semarang siap pakai. |
 | **Presentasi, Video Editing & Submission** | **16 - 18 Des 2026** | Code freeze (hanya *bugfix* kritis), QA multi-perangkat (Laptop + 2 HP HTTPS), rekam & edit **Video Demo 3:35 (bobot 20%)**, finalisasi materi presentasi & README, verifikasi publik link (Web, GitHub Monorepo, Drive *viewer*), & submit sebelum **18 Des 2026 23.59 WIB**. |
 
 ---

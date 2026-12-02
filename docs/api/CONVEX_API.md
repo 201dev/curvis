@@ -25,7 +25,7 @@ Seluruh mutasi non-publik wajib memanggil server-side guard (`convex/lib/guards.
 ### `convex/auth.ts` *(Sprint 1)*
 - `mutation login({ email, password, expectedRole? })` → verifikasi PBKDF2-SHA256 & membuat token sesi ter-hash SHA-256 di `sessions`.
 - `mutation loginSchoolPic({ schoolId, pin })` → login ringan PIC Sekolah berbasis pilihan sekolah/NPSN + PIN ter-hash PBKDF2-SHA256.
-- `mutation switchSandboxRole({ role, schoolId?, kitchenId? })` → login instan khusus lingkungan **F7 Judge Sandbox** (`isSandbox: true`) agar juri menguji semua peran dalam 5 detik.
+- `mutation switchSandboxRole({ role, schoolId?, kitchenId? })` → utilitas opsional backend/CLI khusus partisi `isSandbox: true` *(tidak diekspos ke UI publik; demo berjalan natural lewat `login` & `loginSchoolPic` pada data seed utama)*.
 - `mutation logout({ sessionToken })` → menghapus sesi aktif dari `sessions`.
 - `query currentUser({ sessionToken })` → mengembalikan profil ringkas user aktif (tanpa `passwordHash`).
 - `query listLoginSchools({ isSandbox })` → daftar sekolah Zero-PII untuk dropdown login PIC Sekolah.
@@ -69,8 +69,7 @@ Seluruh mutasi non-publik wajib memanggil server-side guard (`convex/lib/guards.
 - `mutation submitPublicReport({ deliveryId, sppgId, category, noteEnum, photoId?, isSandbox })` → **Zero-PII** (tidak menyimpan nama/email/HP/IP; tidak pernah mengubah `foodBatches.status`).
 - `mutation submitSppgClarification({ sessionToken, sppgId, targetBatchId, responseText, supportingPhotoId? })` → guard `requireRole(['sppg_operator'])` → simpan **Hak Jawab** + `recordAuditEvent('SPPG_CLARIFIED')`.
 
-### `convex/auditTrail.ts` & `convex/sandbox.ts` *(F6 & F7 - Sprint 2)*
+### `convex/auditTrail.ts` & `convex/sandbox.ts` *(F6 Sprint 2 + Utilitas CLI)*
 - `query verifyChain({ isSandbox })` → memverifikasi seluruh rantai `auditLogs` via `verifyAuditChain()` (`src/lib/hashChain.ts`).
 - `query getIncidentDossier({ batchId })` → data lengkap Formulir 1 Permenkes 2/2013 + PCI + Hak Jawab + SHA-256 untuk cetak/PDF.
-- `mutation resetSandbox()` → menghapus & menanam ulang seluruh baris `isSandbox === true` (6 SPPG Kota/Kab. Semarang, 18 sekolah, batch aktif 3 sekolah untuk simulasi Kill-Switch, & rantai SHA-256 valid dalam 1 transaksi).
-- `mutation fastForwardBatchTimer({ batchId, targetMinutesElapsed })` → khusus `isSandbox === true` untuk simulasi +2j15m / +4j10m <5 detik.
+- `mutation resetSandbox()` → utilitas backend/CLI terisolasi untuk mereset partisi `isSandbox === true` tanpa UI sandbox di web publik.

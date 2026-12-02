@@ -88,10 +88,7 @@ export function getConvexErrorMessage(
   error: unknown,
   fallback = 'Terjadi kesalahan pada server.',
 ): string {
-  const parsed = extractConvexError(error, fallback)
-  return parsed.code && parsed.code !== 'CLIENT_ERROR' && parsed.code !== 'UNKNOWN_ERROR'
-    ? `[${parsed.code}] ${parsed.message}`
-    : parsed.message
+  return extractConvexError(error, fallback).message
 }
 
 export function useAuth(): AuthContextValue {

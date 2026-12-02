@@ -7,7 +7,7 @@ Target pengumpulan penyisihan TECHCOMFEST 2027 adalah **18 Desember 2026 pukul 2
 | Fase | Tanggal | Fokus |
 | :--- | :--- | :--- |
 | Sprint 1 | 1-7 Des 2026 | Fondasi repo, auth/guards, audit chain, dan alur preventif inti (F1-F4) |
-| Sprint 2 | 8-15 Des 2026 | Papan transparansi publik, verifikasi audit/PDF, sandbox juri, polish UI, deploy (F5-F7) |
+| Sprint 2 | 8-15 Des 2026 | Papan transparansi publik, verifikasi audit/PDF, polish UI website jadi, deploy (F5-F6) |
 | Presentasi & Video | 16-18 Des 2026 | Code freeze, uji lintas perangkat, rekam/edit video demo, finalisasi slide, submit |
 
 ---
@@ -43,20 +43,20 @@ Target akhir Sprint 1: alur end-to-end berjalan di Convex nyata dari dapur SPPG 
 
 ---
 
-## Sprint 2 (8-15 Desember 2026) - Transparansi, Audit, Sandbox & Deploy
+## Sprint 2 (8-15 Desember 2026) - Transparansi, Audit, Polish & Deploy
 
-Target akhir Sprint 2: semua fitur F1-F7 selesai dan stabil di URL produksi (Vercel + Convex Prod), siap direkam untuk video demo.
+Target akhir Sprint 2: semua fitur F1-F6 selesai dan stabil di URL produksi (Vercel + Convex Prod) dengan dataset seed Semarang yang tampil natural seperti website jadi, siap direkam untuk video demo.
 
 ### Backend (Convex)
 - [ ] `convex/transparency.ts` (F5): query publik tanpa login (tanpa akses `users`/`reporterIdentities`), laporan warga anonim tanpa PII, mutasi Hak Jawab SPPG, dan agregasi skor ketepatan waktu + rata-rata PCI
 - [ ] `convex/auditTrail.ts` (F6): verifikasi rantai SHA-256 dan agregasi data Incident Dossier
-- [ ] `convex/sandbox.ts` (F7): 3 skenario cepat (fast-forward timer HACCP, simulasi quorum hold, toggle SLHS) dan reset data `isSandbox === true`
 
-### Frontend Publik, Audit & Sandbox
+### Frontend Publik & Audit
 - [ ] `PublicTransparencyPage` (F5): peta SPPG Semarang, komparator foto menu acuan vs porsi sekolah + pagu Rp13.000/Rp15.000 + skor PCI + alergen, form laporan anonim, dan panel Hak Jawab SPPG
 - [ ] Panel verifier SHA-256 dan tampilan cetak/PDF Incident Dossier format Formulir 1 Permenkes (F6)
-- [ ] `JudgeSandboxDrawer` (F7) agar pengujian 3 skenario + reset bisa dilakukan dalam <60 detik
 - [ ] Penanganan state offline PWA (draf pre-check lokal + indikator offline)
+
+> **Catatan Kebijakan UI:** UI *Judge Sandbox* / halaman `/evaluasi` dihapus sengaja agar aplikasi tampil 100% seperti website layanan publik jadi; demo dan penjurian berjalan natural langsung di atas data seed `convex/seed.ts`.
 
 ### Administrasi, Polish & Deploy
 - [x] Daftar Gelombang II dan unggah `WebApplication-NamaTim.pdf` (Issue #3 selesai)

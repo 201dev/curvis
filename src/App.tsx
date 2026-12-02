@@ -1,7 +1,6 @@
 import { BrowserRouter, Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import {
   AlertTriangle,
-  CheckCircle2,
   ClipboardCheck,
   KeyRound,
   LogOut,
@@ -9,7 +8,6 @@ import {
   Utensils,
 } from 'lucide-react'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
-import { convexClient } from '@/lib/convex'
 import { BGN_BUDGET_TIERS } from '@/lib/haccp'
 import { computeRequiredQuorum } from '@/lib/quorum'
 import { cn, formatIdr } from '@/lib/utils'
@@ -22,40 +20,40 @@ const ROLE_ROUTES = [
   {
     to: '/transparansi',
     title: 'Papan Transparansi Publik',
-    tag: 'F1 & F5 · Zero-Login',
-    desc: 'Status SLHS SPPG Semarang real-time, skor IKL 5 indikator, & transparansi publik Zero-PII.',
+    tag: 'Akses Terbuka',
+    desc: 'Pantau status SLHS dapur SPPG Semarang, kelengkapan IKL 5 indikator, dan keterbukaan layanan.',
     icon: ShieldCheck,
   },
   {
     to: '/dapur',
     title: 'Portal Dapur SPPG',
-    tag: 'F1-F2 · SLHS Gate',
-    desc: 'Gerbang SLHS biner real-time, UI hard-lock otomatis, & verifikasi server HTTP 403.',
+    tag: 'Operator SPPG',
+    desc: 'Verifikasi kepatuhan SLHS harian, kesiapan dapur, dan penerbitan Batch Passport QR.',
     icon: Utensils,
   },
   {
     to: '/sekolah',
-    title: 'PWA Sekolah / Guru UKS',
-    tag: 'F3-F4 · 15s SajiCheck',
-    desc: 'Login NPSN + PIN, scan QR / Mode Cek Mandiri, cek organoleptik 6 poin, & Hold & Inspect.',
+    title: 'Layanan Sekolah & UKS',
+    tag: 'PIC Sekolah',
+    desc: 'Pemeriksaan penerimaan makanan 15 detik, kesesuaian komponen porsi, dan peringatan cepat.',
     icon: ClipboardCheck,
   },
   {
     to: '/pengawas',
-    title: 'Command Center Pengawas',
-    tag: 'F1, F4, F6, F7',
-    desc: 'Registri SPPG & 5 item IKL, kontrol status SLHS berantai SHA-256, & Judge Sandbox.',
+    title: 'Pusat Pengawasan',
+    tag: 'BGN · Dinkes · BPOM',
+    desc: 'Registri SPPG & inspeksi IKL, pembaruan status SLHS real-time, dan rekam jejak audit SHA-256.',
     icon: AlertTriangle,
   },
 ] as const
 
 function TopBar() {
   const { pathname } = useLocation()
-  const { user, logout, isSandbox } = useAuth()
+  const { user, logout } = useAuth()
 
   const navItems = [
     { to: '/transparansi', label: 'Publik' },
-    { to: '/dapur', label: 'SPPG' },
+    { to: '/dapur', label: 'Dapur SPPG' },
     { to: '/sekolah', label: 'Sekolah' },
     { to: '/pengawas', label: 'Pengawas' },
   ] as const
@@ -69,8 +67,8 @@ function TopBar() {
         >
           <img src="/favicon.svg" alt="" className="h-8 w-8 rounded-lg" />
           <span className="text-lg">Curvis</span>
-          <span className="hidden rounded-full border border-border bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground md:inline-block">
-            {isSandbox ? 'Mode Sandbox' : 'SDG 16 · MBG Governance'}
+          <span className="hidden rounded-full border border-border bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground md:inline-block">
+            Pengawasan Pangan MBG
           </span>
         </Link>
 
@@ -126,41 +124,51 @@ function TopBar() {
   )
 }
 
-function LandingShell() {
-  const isConvexReady = convexClient !== null
+function SiteFooter() {
   return (
-    <main className="site-container py-8 sm:py-10">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
-        <div className="flex items-center gap-2">
-          <CheckCircle2 className={isConvexReady ? 'h-4 w-4 text-safe' : 'h-4 w-4 text-caution'} />
-          <span>
-            {isConvexReady
-              ? 'Convex backend terhubung — Autentikasi RBAC 4 Peran & Gerbang SLHS Biner aktif real-time.'
-              : 'Mode Foundation (VITE_CONVEX_URL belum diisi) - jalankan `bunx convex dev` untuk mengaktifkan Convex.'}
-          </span>
-        </div>
-        <Link
-          to="/masuk"
-          className="tabular-data inline-flex min-h-9 items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground"
-        >
-          Masuk Multi-Peran
-        </Link>
+    <footer className="mt-auto border-t border-border bg-card">
+      <div className="site-container py-4 text-xs text-muted-foreground">
+        <p>
+          © 2026 Curvis · Platform Pengawasan Keamanan Pangan &amp; Transparansi Porsi MBG Wilayah
+          Kota &amp; Kab. Semarang. Data entitas yang ditampilkan merupakan data simulasi.
+        </p>
       </div>
+    </footer>
+  )
+}
 
+function LandingShell() {
+  return (
+    <main className="site-container py-8 sm:py-12">
       <section className="rounded-2xl border border-border bg-card p-6 sm:p-10">
         <p className="text-xs font-semibold uppercase tracking-widest text-safe">
-          TECHCOMFEST 2027 · Smart Governance &amp; Public Service
+          Tata Kelola Preventif Keamanan Pangan · MBG
         </p>
         <h1 className="mt-2 max-w-3xl text-3xl font-bold tracking-tight text-primary sm:text-4xl">
           Tahan Sebelum Dimakan. Kawal Keamanan Pangan &amp; Transparansi Porsi MBG secara Real-Time.
         </h1>
         <p className="mt-4 max-w-2xl text-base text-muted-foreground">
-          Curvis menutup celah antara dapur SPPG dan ompreng siswa melalui Gerbang SLHS Biner,
-          hitung mundur 4 jam SE Kepala BGN No. 16/2026, pemeriksaan 15 detik SajiCheck + PCI
-          0-100%, serta Penundaan Distribusi Serentak Lintas Sekolah berantai audit SHA-256.
+          Curvis menghubungkan verifikasi sertifikat SLHS dapur SPPG, hitung mundur 4 jam sesuai SE
+          Kepala BGN No. 16/2026, pemeriksaan penerimaan di sekolah, serta penundaan distribusi
+          preventif lintas sekolah yang tercatat dalam jejak audit SHA-256.
         </p>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link
+            to="/transparansi"
+            className="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:opacity-95"
+          >
+            Buka Papan Transparansi
+          </Link>
+          <Link
+            to="/masuk"
+            className="inline-flex min-h-11 items-center rounded-xl border border-border bg-secondary px-5 text-sm font-semibold text-primary hover:bg-background"
+          >
+            Masuk Portal Operasional
+          </Link>
+        </div>
+
+        <div className="mt-8 grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-safe-border bg-safe-bg p-4">
             <p className="text-xs font-medium text-safe">Pagu Bahan Baku Resmi BGN</p>
             <p className="tabular-data mt-1 text-xl font-bold text-primary">
@@ -168,23 +176,23 @@ function LandingShell() {
               {formatIdr(BGN_BUDGET_TIERS.LARGE_15K.rawFoodBudgetIdr)}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Total Rp13.000 / Rp15.000 per porsi (+ops &amp; fasilitas)
+              Total Rp13.000 / Rp15.000 per porsi (+operasional &amp; fasilitas)
             </p>
           </div>
           <div className="rounded-xl border border-caution-border bg-caution-bg p-4">
-            <p className="text-xs font-medium text-caution">Jendela Aman HACCP</p>
+            <p className="text-xs font-medium text-caution">Jendela Aman Konsumsi</p>
             <p className="tabular-data mt-1 text-xl font-bold text-primary">04:00:00</p>
             <p className="mt-1 text-xs text-muted-foreground">
               Maks 4 jam suhu ruang · 1 jam suhu &gt;32°C · keluar dapur ≥60°C
             </p>
           </div>
           <div className="rounded-xl border border-critical-border bg-critical-bg p-4">
-            <p className="text-xs font-medium text-critical">Kuorum Anti-Sabotase (6 Sekolah)</p>
+            <p className="text-xs font-medium text-critical">Ambang Tahan Lintas Sekolah</p>
             <p className="tabular-data mt-1 text-xl font-bold text-primary">
-              Q(6) = {computeRequiredQuorum(6)} Sekolah
+              {computeRequiredQuorum(6)} dari 6 Sekolah
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Atau Clinical Override ≥2 siswa + dual sign-off (Permenkes 2/2013)
+              Atau verifikasi gejala klinis ≥2 siswa sesuai Permenkes No. 2/2013
             </p>
           </div>
         </div>
@@ -201,7 +209,7 @@ function LandingShell() {
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary text-primary">
                 <Icon className="h-5 w-5" />
               </div>
-              <span className="tabular-data rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground">
+              <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 {tag}
               </span>
             </div>
@@ -216,41 +224,44 @@ function LandingShell() {
   )
 }
 
-function SchoolWorkspacePlaceholder() {
+function SchoolWorkspacePage() {
   const { user } = useAuth()
   return (
     <main className="site-container py-10">
-      <div className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-        <span className="tabular-data rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
-          Sprint 1 · S1-E5 (F3 Mobile Pre-Check)
-        </span>
-        <h1 className="mt-3 text-2xl font-bold text-primary">
-          PWA Sekolah — 15-Second SajiCheck &amp; PCI
+      <div className="mx-auto max-w-3xl rounded-2xl border border-border bg-card p-6 sm:p-8">
+        <p className="text-xs font-semibold uppercase tracking-widest text-safe">
+          Layanan Sekolah &amp; UKS
+        </p>
+        <h1 className="mt-1.5 text-2xl font-bold text-primary">
+          Pemeriksaan Penerimaan Makanan Sekolah (SajiCheck)
         </h1>
         {user?.role === 'school_pic' ? (
-          <p className="mt-2 rounded-xl border border-safe-border bg-safe-bg px-4 py-3 text-sm text-safe">
-            Sesi PIC Sekolah terverifikasi: <strong>{user.schoolName ?? user.entityCode}</strong>{' '}
-            (<span className="tabular-data">NPSN {user.entityCode}</span>). Scanner QR &amp; form
-            SajiCheck 15 detik akan aktif pada Epic S1-E5.
-          </p>
+          <div className="mt-4 rounded-xl border border-safe-border bg-safe-bg px-4 py-3.5 text-sm text-safe">
+            <p className="font-semibold">
+              Akun terverifikasi: {user.schoolName ?? user.entityCode}
+            </p>
+            <p className="tabular-data mt-0.5 text-xs">NPSN {user.entityCode}</p>
+          </div>
         ) : (
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Masuk menggunakan tab <strong>PIC Sekolah (Pilih Sekolah + PIN)</strong> untuk
-            mengautentikasi akun sekolah Anda sebelum pemindaian QR batch.
+          <p className="mt-2 text-sm text-muted-foreground">
+            Masuk dengan akun PIC Sekolah (pilih satuan pendidikan dan PIN) untuk melakukan
+            pemeriksaan penerimaan makanan dan memantau notifikasi penundaan distribusi.
           </p>
         )}
         <div className="mt-6 flex flex-wrap gap-3">
+          {user?.role !== 'school_pic' && (
+            <Link
+              to="/masuk?tab=school"
+              className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+            >
+              Masuk PIC Sekolah
+            </Link>
+          )}
           <Link
-            to="/masuk?tab=school"
-            className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
-          >
-            Login PIC Sekolah
-          </Link>
-          <Link
-            to="/"
+            to="/transparansi"
             className="inline-flex min-h-11 items-center rounded-xl border border-border bg-secondary px-4 text-sm font-semibold text-primary"
           >
-            Kembali ke Beranda
+            Lihat Status SPPG Wilayah
           </Link>
         </div>
       </div>
@@ -258,19 +269,20 @@ function SchoolWorkspacePlaceholder() {
   )
 }
 
-function BatchScanPlaceholder() {
+function BatchScanPage() {
   const { qrToken } = useParams()
   return (
     <main className="site-container py-10">
-      <div className="rounded-2xl border border-border bg-card p-8">
-        <span className="tabular-data rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
-          Sprint 1 · S1-E5 Mobile Pre-Check
-        </span>
-        <h1 className="mt-3 text-2xl font-bold text-primary">
-          Batch Passport Scan ({qrToken ?? 'unknown'})
+      <div className="mx-auto max-w-3xl rounded-2xl border border-border bg-card p-8">
+        <p className="text-xs font-semibold uppercase tracking-widest text-safe">
+          Verifikasi Paspor Pengiriman
+        </p>
+        <h1 className="mt-1.5 text-2xl font-bold text-primary">
+          Kode Pengiriman <span className="tabular-data">{qrToken ?? '-'}</span>
         </h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Lookup QR delivery token &amp; SajiCheck 15 detik akan dihubungkan pada Epic S1-E5.
+        <p className="mt-2 text-sm text-muted-foreground">
+          Silakan masuk menggunakan akun PIC Sekolah penerima untuk mencatat hasil pemeriksaan
+          penerimaan makanan.
         </p>
         <Link
           to="/masuk?tab=school"
@@ -283,20 +295,48 @@ function BatchScanPlaceholder() {
   )
 }
 
+function NotFoundPage() {
+  return (
+    <main className="site-container py-14">
+      <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-8 text-center">
+        <p className="tabular-data text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          404 · Halaman Tidak Ditemukan
+        </p>
+        <h1 className="mt-2 text-2xl font-bold text-primary">
+          Tautan yang Anda buka tidak tersedia
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Periksa kembali alamat halaman atau kembali ke beranda layanan Curvis.
+        </p>
+        <Link
+          to="/"
+          className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
+        >
+          Kembali ke Beranda
+        </Link>
+      </div>
+    </main>
+  )
+}
+
 export default function App() {
   return (
     <BrowserRouter>
-      <div className="min-h-svh bg-background text-foreground">
+      <div className="flex min-h-svh flex-col bg-background text-foreground">
         <TopBar />
-        <Routes>
-          <Route path="/" element={<LandingShell />} />
-          <Route path="/masuk" element={<LoginPage />} />
-          <Route path="/transparansi" element={<PublicTransparencyPage />} />
-          <Route path="/dapur" element={<KitchenPortalPage />} />
-          <Route path="/sekolah" element={<SchoolWorkspacePlaceholder />} />
-          <Route path="/scan/:qrToken" element={<BatchScanPlaceholder />} />
-          <Route path="/pengawas" element={<CommandCenterPage />} />
-        </Routes>
+        <div className="flex-1">
+          <Routes>
+            <Route path="/" element={<LandingShell />} />
+            <Route path="/masuk" element={<LoginPage />} />
+            <Route path="/transparansi" element={<PublicTransparencyPage />} />
+            <Route path="/dapur" element={<KitchenPortalPage />} />
+            <Route path="/sekolah" element={<SchoolWorkspacePage />} />
+            <Route path="/scan/:qrToken" element={<BatchScanPage />} />
+            <Route path="/pengawas" element={<CommandCenterPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </div>
+        <SiteFooter />
       </div>
     </BrowserRouter>
   )

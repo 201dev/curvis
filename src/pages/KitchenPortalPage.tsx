@@ -6,33 +6,19 @@ import {
   KeyRound,
   Lock,
   QrCode,
-  ShieldAlert,
   ShieldBan,
   ShieldCheck,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
-import type { Id } from '../../convex/_generated/dataModel'
 import { formatRoleLabel, getConvexErrorMessage, useAuth } from '@/app/authContext'
-import {
-  IklChecklistGrid,
-  PartitionNoticeBar,
-  SlhsStatusBadge,
-} from '@/components/StatusBadge'
+import { IklChecklistGrid, SlhsStatusBadge } from '@/components/StatusBadge'
 import { getEffectiveSlhsStatus } from '@/lib/slhs'
 import { formatWib } from '@/lib/utils'
 
 export function KitchenPortalPage() {
-  const {
-    isConvexReady,
-    sessionToken,
-    user,
-    isLoadingUser,
-    isSandbox,
-    setIsSandbox,
-    switchSandboxRole,
-  } = useAuth()
+  const { isConvexReady, sessionToken, user, isLoadingUser } = useAuth()
 
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [checkingGate, setCheckingGate] = useState(false)
@@ -54,11 +40,6 @@ export function KitchenPortalPage() {
     isConvexReady && isOperator && sessionToken ? { sessionToken } : 'skip',
   )
 
-  const sandboxKitchens = useQuery(
-    api.kitchens.listKitchens,
-    isConvexReady && isSandbox && !isOperator ? { isSandbox: true } : 'skip',
-  )
-
   const checkGateMutation = useMutation(api.kitchens.checkBatchCreationGate)
   const currentGateKey = gateData
     ? `${gateData.kitchen._id}:${gateData.kitchen.slhsStatus}:${gateData.kitchen.slhsExpiresAt}`
@@ -74,13 +55,13 @@ export function KitchenPortalPage() {
         sessionToken,
         kitchenId: gateData.kitchen._id,
       })
-      const message = `Gerbang SLHS Server LOLOS (${res.kitchenCode} · ${res.slhsNumber}). Form penerbitan Batch Passport & Nonce siap pada S1-E4.`
+      const message = `Kepatuhan SLHS ${res.kitchenCode} (${res.slhsNumber}) terverifikasi aktif. Dapur siap menerbitkan Batch Passport.`
       setGateProbeResult({ gateKey: currentGateKey, kind: 'allowed', message })
       toast.success(message)
     } catch (err) {
       const message = getConvexErrorMessage(
         err,
-        'Penerbitan Batch QR ditolak oleh server (HTTP 403).',
+        'Penerbitan Batch QR ditolak karena status SLHS tidak valid.',
       )
       setGateProbeResult({ gateKey: currentGateKey, kind: 'blocked', message })
       toast.error(message)
@@ -89,47 +70,31 @@ export function KitchenPortalPage() {
     }
   }
 
-  async function handleQuickOperatorSandbox(kitchenId: Id<'sppgKitchens'>, label: string) {
-    try {
-      await switchSandboxRole({ role: 'sppg_operator', kitchenId })
-      toast.success(`Masuk sebagai Operator ${label}.`)
-    } catch (err) {
-      toast.error(getConvexErrorMessage(err, 'Gagal berpindah ke akun SPPG Sandbox.'))
-    }
-  }
-
   return (
     <main className="site-container py-6 sm:py-8">
       <div className="mx-auto max-w-5xl space-y-5">
-        <PartitionNoticeBar
-          isSandbox={isSandbox}
-          onToggle={setIsSandbox}
-          lockedBySession={Boolean(user)}
-        />
-
         {!isConvexReady ? (
-          <div className="rounded-2xl border border-caution-border bg-caution-bg p-6 text-sm text-caution">
-            Convex belum terhubung (`VITE_CONVEX_URL` kosong). Jalankan <code>bunx convex dev</code>{' '}
-            untuk mengaktifkan Portal Dapur SPPG real-time.
+          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
+            Layanan data sedang tidak terhubung. Muat ulang halaman beberapa saat lagi.
           </div>
         ) : isLoadingUser ? (
           <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Memverifikasi sesi Operator SPPG...
+            Memuat profil dapur SPPG...
           </div>
         ) : !isOperator ? (
           <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
             <p className="text-xs font-semibold uppercase tracking-widest text-safe">
-              Portal Dapur SPPG · F1 Binary SLHS Gate
+              Portal Dapur SPPG
             </p>
             <h1 className="mt-1.5 text-2xl font-bold text-primary">
-              Masuk sebagai Operator SPPG untuk Mengakses Gerbang Batch QR
+              Masuk sebagai Operator SPPG
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
               {user
-                ? `Sesi aktif Anda saat ini adalah ${formatRoleLabel(user.role)} (${user.entityCode}). Portal ini dikunci oleh RBAC server khusus untuk peran sppg_operator.`
-                : 'Setiap akun Operator SPPG terikat pada satu entitas dapur (ownership check server) dan berlangganan status SLHS secara real-time.'}
+                ? `Anda sedang masuk sebagai ${formatRoleLabel(user.role)} (${user.entityCode}). Halaman ini dikhususkan bagi akun Operator Dapur SPPG.`
+                : 'Kelola kepatuhan SLHS, checklist inspeksi kesehatan lingkungan, dan penerbitan Batch QR pengiriman ke sekolah binaan.'}
             </p>
-            <div className="mt-5 flex flex-wrap gap-3">
+            <div className="mt-5">
               <Link
                 to="/masuk?tab=sppg"
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
@@ -137,51 +102,11 @@ export function KitchenPortalPage() {
                 <KeyRound className="h-4 w-4" />
                 <span>Masuk Operator SPPG</span>
               </Link>
-              {!isSandbox && (
-                <button
-                  type="button"
-                  onClick={() => setIsSandbox(true)}
-                  className="min-h-11 rounded-xl border border-caution-border bg-caution-bg px-4 text-sm font-semibold text-caution"
-                >
-                  Coba Mode Sandbox (1-Klik)
-                </button>
-              )}
             </div>
-
-            {isSandbox && sandboxKitchens && sandboxKitchens.length > 0 && (
-              <div className="mt-6 border-t border-border pt-5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Pilih Dapur Sandbox (1-Klik Masuk)
-                </p>
-                <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                  {sandboxKitchens.map((kitchen) => (
-                    <button
-                      key={kitchen._id}
-                      type="button"
-                      onClick={() => void handleQuickOperatorSandbox(kitchen._id, kitchen.name)}
-                      className="rounded-xl border border-border bg-background p-3.5 text-left transition hover:border-primary/40"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="tabular-data text-xs font-bold text-primary">
-                          {kitchen.kitchenCode}
-                        </span>
-                        <SlhsStatusBadge
-                          status={kitchen.slhsStatus}
-                          expiresAt={kitchen.slhsExpiresAt}
-                          nowMs={nowMs}
-                        />
-                      </div>
-                      <p className="mt-1.5 text-sm font-semibold text-primary">{kitchen.name}</p>
-                      <p className="text-xs text-muted-foreground">{kitchen.district}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </section>
         ) : !gateData ? (
           <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Memuat status Gerbang SLHS dapur Anda secara real-time...
+            Memuat status sertifikasi SLHS dapur Anda...
           </div>
         ) : (
           (() => {
@@ -207,9 +132,6 @@ export function KitchenPortalPage() {
                       </div>
                       <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="tabular-data rounded-md bg-critical px-2.5 py-0.5 text-xs font-bold text-white">
-                            HARD-LOCK AKTIF · HTTP 403
-                          </span>
                           <SlhsStatusBadge
                             status={kitchen.slhsStatus}
                             expiresAt={kitchen.slhsExpiresAt}
@@ -217,26 +139,24 @@ export function KitchenPortalPage() {
                           />
                         </div>
                         <h1 className="text-xl font-bold text-critical sm:text-2xl">
-                          Penerbitan Batch QR Diblokir — Status SLHS Tidak Valid
+                          Penerbitan Batch QR Dihentikan Sementara
                         </h1>
                         <p className="text-sm text-foreground">
                           Sesuai <strong>Perbadan BGN No. 4/2026</strong> dan{' '}
-                          <strong>SE Kemenkes HK.02.02/C.I/4202/2025</strong>, dapur dengan status{' '}
-                          <strong className="tabular-data">{effectiveStatus}</strong> tidak
-                          diizinkan menerbitkan Batch Passport baru hingga regulator memperbarui
-                          verifikasi SLHS menjadi <strong className="text-safe">VALID</strong>.
+                          <strong>SE Kemenkes HK.02.02/C.I/4202/2025</strong>, dapur dengan status
+                          SLHS <strong className="tabular-data">{effectiveStatus}</strong> tidak
+                          diizinkan menerbitkan Batch Passport baru hingga status SLHS kembali
+                          terverifikasi <strong className="text-safe">VALID</strong>.
                         </p>
                         <div className="rounded-xl border border-critical-border bg-card p-3.5 text-xs">
-                          <p className="font-semibold text-primary">
-                            Catatan Regulator Terakhir:
-                          </p>
+                          <p className="font-semibold text-primary">Catatan Pengawas Terakhir:</p>
                           <p className="mt-1 text-foreground">
                             {kitchen.latestSlhsReason ??
                               'Status sertifikat SLHS tidak aktif atau telah melewati masa berlaku.'}
                           </p>
                           {kitchen.latestSlhsUpdatedAt && (
                             <p className="tabular-data mt-1 text-muted-foreground">
-                              Dicatat pada {formatWib(kitchen.latestSlhsUpdatedAt)} · Sertifikat{' '}
+                              Diperbarui pada {formatWib(kitchen.latestSlhsUpdatedAt)} · Sertifikat{' '}
                               {kitchen.slhsNumber}
                             </p>
                           )}
@@ -246,34 +166,27 @@ export function KitchenPortalPage() {
                   </section>
                 ) : (
                   <section className="rounded-2xl border border-safe-border bg-safe-bg p-5 sm:p-6">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-safe text-white">
-                          <ShieldCheck className="h-6 w-6" />
-                        </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="tabular-data rounded-md bg-safe px-2.5 py-0.5 text-xs font-bold text-white">
-                              GERBANG SLHS LOLOS
-                            </span>
-                            <SlhsStatusBadge
-                              status={kitchen.slhsStatus}
-                              expiresAt={kitchen.slhsExpiresAt}
-                              nowMs={nowMs}
-                            />
-                          </div>
-                          <h1 className="mt-1.5 text-xl font-bold text-primary sm:text-2xl">
-                            {kitchen.name} Siap Menerbitkan Batch QR
-                          </h1>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            Sertifikat <strong className="tabular-data">{kitchen.slhsNumber}</strong>{' '}
-                            aktif hingga{' '}
-                            <strong className="tabular-data">
-                              {formatWib(kitchen.slhsExpiresAt)}
-                            </strong>
-                            . Sinkronisasi status real-time aktif tanpa reload.
-                          </p>
-                        </div>
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-safe text-white">
+                        <ShieldCheck className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <SlhsStatusBadge
+                          status={kitchen.slhsStatus}
+                          expiresAt={kitchen.slhsExpiresAt}
+                          nowMs={nowMs}
+                        />
+                        <h1 className="mt-1.5 text-xl font-bold text-primary sm:text-2xl">
+                          {kitchen.name} Siap Beroperasi
+                        </h1>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Sertifikat <strong className="tabular-data">{kitchen.slhsNumber}</strong>{' '}
+                          berlaku hingga{' '}
+                          <strong className="tabular-data">
+                            {formatWib(kitchen.slhsExpiresAt)}
+                          </strong>
+                          .
+                        </p>
                       </div>
                     </div>
                   </section>
@@ -286,49 +199,35 @@ export function KitchenPortalPage() {
                         {kitchen.kitchenCode} · {kitchen.district}
                       </p>
                       <h2 className="mt-0.5 text-lg font-bold text-primary">
-                        Penerbitan Batch Passport &amp; QR Sekolah
+                        Penerbitan Batch Passport &amp; QR Pengiriman
                       </h2>
                       <p className="mt-1 text-sm text-muted-foreground">
                         {isGateBlocked
-                          ? 'Tombol dikunci otomatis mengikuti status SLHS real-time dari Command Center Regulator.'
-                          : 'Gerbang kepatuhan biner terpenuhi. Verifikasi server siap untuk segel Batch Passport.'}
+                          ? 'Akses penerbitan batch dikunci otomatis hingga verifikasi SLHS selesai.'
+                          : 'Kepatuhan SLHS terpenuhi untuk segel kloter masak dan distribusi sekolah.'}
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={isGateBlocked || checkingGate}
-                        aria-disabled={isGateBlocked}
-                        onClick={() => void handleCheckServerGate()}
-                        className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-95 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
-                      >
-                        {isGateBlocked ? (
-                          <Lock className="h-4 w-4 text-critical" />
-                        ) : (
-                          <QrCode className="h-4 w-4" />
-                        )}
-                        <span>
-                          {isGateBlocked
-                            ? 'Terbitkan Batch QR (Terkunci SLHS)'
-                            : checkingGate
-                              ? 'Memverifikasi Gerbang Server...'
-                              : 'Terbitkan Batch QR'}
-                        </span>
-                      </button>
-
-                      {isGateBlocked && (
-                        <button
-                          type="button"
-                          disabled={checkingGate}
-                          onClick={() => void handleCheckServerGate()}
-                          className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-critical-border bg-card px-4 text-xs font-semibold text-critical hover:bg-critical-bg disabled:opacity-50"
-                        >
-                          <ShieldAlert className="h-4 w-4" />
-                          <span>Uji Tolak Server (HTTP 403)</span>
-                        </button>
+                    <button
+                      type="button"
+                      disabled={isGateBlocked || checkingGate}
+                      aria-disabled={isGateBlocked}
+                      onClick={() => void handleCheckServerGate()}
+                      className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-95 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+                    >
+                      {isGateBlocked ? (
+                        <Lock className="h-4 w-4 text-critical" />
+                      ) : (
+                        <QrCode className="h-4 w-4" />
                       )}
-                    </div>
+                      <span>
+                        {isGateBlocked
+                          ? 'Terbitkan Batch QR (Terkunci)'
+                          : checkingGate
+                            ? 'Memverifikasi SLHS...'
+                            : 'Terbitkan Batch QR'}
+                      </span>
+                    </button>
                   </div>
 
                   {visibleGateProbe && (
@@ -353,7 +252,7 @@ export function KitchenPortalPage() {
                 <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
                   <div className="mb-3 flex items-center justify-between">
                     <h2 className="text-base font-bold text-primary">
-                      Status Checklist IKL Dapur ({kitchen.iklScore}/5)
+                      Checklist Inspeksi Kesehatan Lingkungan ({kitchen.iklScore}/5)
                     </h2>
                     <span className="tabular-data text-xs text-muted-foreground">
                       Kapasitas {kitchen.dailyCapacity} porsi/hari
@@ -365,7 +264,7 @@ export function KitchenPortalPage() {
                 <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
                   <h2 className="flex items-center gap-2 text-base font-bold text-primary">
                     <Building2 className="h-4 w-4" />
-                    <span>Daftar Sekolah Penerima Terikat ({assignedSchools.length})</span>
+                    <span>Sekolah Penerima Terdaftar ({assignedSchools.length})</span>
                   </h2>
                   <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
                     {assignedSchools.map((school) => (
@@ -378,7 +277,9 @@ export function KitchenPortalPage() {
                         </p>
                         <p className="mt-1 font-semibold text-primary">{school.name}</p>
                         <p className="tabular-data mt-1.5 text-xs text-muted-foreground">
-                          {school.educationTier === 'SMALL_13K' ? 'Porsi Kecil Rp13k' : 'Porsi Besar Rp15k'}{' '}
+                          {school.educationTier === 'SMALL_13K'
+                            ? 'Porsi Kecil Rp13.000'
+                            : 'Porsi Besar Rp15.000'}{' '}
                           · {school.studentCount} siswa
                         </p>
                       </div>

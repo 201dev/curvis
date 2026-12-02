@@ -46,3 +46,12 @@ Curvis menggabungkan dua karakter fungsional yang saling melengkapi:
 - **Desktop Pengawas & Publik (`≥1024px`):**
   - *Split-screen* sinkron antara Peta SPPG Semarang + Panel *Janji vs. Saji* + *Live Blast-Radius Recall Graph*.
 - **Aksesibilitas Wajib:** `focus-visible` jelas, `prefers-reduced-motion` dihormati, label eksplisit untuk semua input & status (warna selalu didampingi ikon dan teks status - ramah buta warna).
+
+---
+
+## 5. Aturan Copy & Presentasi Website Jadi (*Production-Ready Civic UI*)
+
+1. **Bebas Label Mode Uji, Sandbox & AI:** Antarmuka web utama tidak boleh menampilkan banner "Mode Simulasi", "Mode Uji", "Evaluasi Sistem", tombol isi cepat akun demo, atau penyebutan/branding AI di mana pun.
+2. **Bebas Kode Internal & Jargon Developer:** Dilarang menampilkan kode fitur (`F1`–`F6`, `S1-E*`, `Sprint`), nama lomba (`TECHCOMFEST`), status backend (`Convex terhubung`), atau istilah teknis (`HTTP 403`, `PBKDF2`, `isSandbox=true`) di copy pengguna.
+3. **Pesan Error Bahasa Manusia:** Setiap alert/toast error hanya menampilkan kalimat Bahasa Indonesia yang ramah dan jelas (mis. *"Email atau kata sandi tidak valid."*), tanpa prefix kode error mentah seperti `[INVALID_CREDENTIALS]` atau `[FORBIDDEN]`.
+4. **Nama Entitas Natural + Disclaimer Halus di Footer:** Nama SPPG, sekolah, dan menu ditampilkan natural tanpa imbuhan `(Data Simulasi)` / `(Sandbox)` di tiap kartu; penanda data simulasi cukup ditulis rapi 1 baris di footer global (`SiteFooter`).

@@ -1,10 +1,8 @@
 import {
   CheckCircle2,
   ClockAlert,
-  FlaskConical,
   HelpCircle,
   ShieldBan,
-  ShieldCheck,
   XCircle,
 } from 'lucide-react'
 import {
@@ -125,77 +123,6 @@ export function IklChecklistGrid({
           </div>
         )
       })}
-    </div>
-  )
-}
-
-export function PartitionNoticeBar({
-  isSandbox,
-  onToggle,
-  lockedBySession = false,
-}: {
-  isSandbox: boolean
-  onToggle: (next: boolean) => void
-  lockedBySession?: boolean
-}) {
-  return (
-    <div
-      className={cn(
-        'flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs',
-        isSandbox
-          ? 'border-caution-border bg-caution-bg text-caution'
-          : 'border-border bg-card text-muted-foreground',
-      )}
-    >
-      <div className="flex items-center gap-2">
-        {isSandbox ? (
-          <FlaskConical className="h-4 w-4 shrink-0 text-caution" />
-        ) : (
-          <ShieldCheck className="h-4 w-4 shrink-0 text-safe" />
-        )}
-        <span>
-          {isSandbox ? (
-            <>
-              <strong>Mode Simulasi Sandbox</strong> — Data terisolasi (<code>isSandbox=true</code>
-              ), aman untuk uji coba juri &amp; 1-klik reset.
-            </>
-          ) : (
-            <>
-              <strong>Data Simulasi Demonstrasi (Kota &amp; Kab. Semarang)</strong> — Seluruh
-              entitas SPPG dan sekolah adalah data simulasi kompetisi.
-            </>
-          )}
-        </span>
-      </div>
-
-      {!lockedBySession && (
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-0.5">
-          <button
-            type="button"
-            onClick={() => onToggle(false)}
-            className={cn(
-              'min-h-8 rounded-md px-2.5 text-[11px] font-semibold transition',
-              !isSandbox
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            Utama
-          </button>
-          <button
-            type="button"
-            onClick={() => onToggle(true)}
-            className={cn(
-              'min-h-8 rounded-md px-2.5 text-[11px] font-semibold transition',
-              isSandbox
-                ? 'bg-caution text-white'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            Sandbox
-          </button>
-        </div>
-      )}
     </div>
   )
 }

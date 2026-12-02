@@ -85,7 +85,7 @@ const SEMARANG_KITCHENS: readonly KitchenSeedDef[] = [
   {
     key: 'tembalang',
     codeSuffix: 'SMG-01',
-    name: 'SPPG Tembalang 01 (Data Simulasi)',
+    name: 'SPPG Tembalang 01',
     district: 'Kec. Tembalang, Kota Semarang',
     lat: -7.0528,
     lng: 110.4392,
@@ -104,7 +104,7 @@ const SEMARANG_KITCHENS: readonly KitchenSeedDef[] = [
   {
     key: 'banyumanik',
     codeSuffix: 'SMG-02',
-    name: 'SPPG Banyumanik 02 (Data Simulasi)',
+    name: 'SPPG Banyumanik 02',
     district: 'Kec. Banyumanik, Kota Semarang',
     lat: -7.0684,
     lng: 110.4158,
@@ -123,7 +123,7 @@ const SEMARANG_KITCHENS: readonly KitchenSeedDef[] = [
   {
     key: 'pedurungan',
     codeSuffix: 'SMG-03',
-    name: 'SPPG Pedurungan 03 (Data Simulasi)',
+    name: 'SPPG Pedurungan 03',
     district: 'Kec. Pedurungan, Kota Semarang',
     lat: -7.0076,
     lng: 110.4718,
@@ -142,7 +142,7 @@ const SEMARANG_KITCHENS: readonly KitchenSeedDef[] = [
   {
     key: 'semarang_tengah',
     codeSuffix: 'SMG-04',
-    name: 'SPPG Semarang Tengah 04 (Data Simulasi)',
+    name: 'SPPG Semarang Tengah 04',
     district: 'Kec. Semarang Tengah, Kota Semarang',
     lat: -6.9825,
     lng: 110.4165,
@@ -161,7 +161,7 @@ const SEMARANG_KITCHENS: readonly KitchenSeedDef[] = [
   {
     key: 'gunungpati',
     codeSuffix: 'SMG-05',
-    name: 'SPPG Gunungpati 05 (Data Simulasi)',
+    name: 'SPPG Gunungpati 05',
     district: 'Kec. Gunungpati, Kota Semarang',
     lat: -7.1052,
     lng: 110.391,
@@ -177,12 +177,12 @@ const SEMARANG_KITCHENS: readonly KitchenSeedDef[] = [
       handlerCertified: true,
     },
     slhsAuditReason:
-      'Penangguhan sementara menunggu verifikasi ulang peralatan pemanas >60°C (Data Simulasi).',
+      'Penangguhan sementara menunggu verifikasi ulang peralatan pemanas >60°C dan sanitasi dapur.',
   },
   {
     key: 'ungaran',
     codeSuffix: 'KSMG-06',
-    name: 'SPPG Ungaran 06 (Data Simulasi)',
+    name: 'SPPG Ungaran 06',
     district: 'Kec. Ungaran Barat, Kab. Semarang',
     lat: -7.1398,
     lng: 110.405,
@@ -198,7 +198,7 @@ const SEMARANG_KITCHENS: readonly KitchenSeedDef[] = [
       handlerCertified: false,
     },
     slhsAuditReason:
-      'Masa berlaku sertifikat SLHS telah berakhir; penerbitan batch dikunci hingga perpanjangan Dinkes (Data Simulasi).',
+      'Masa berlaku sertifikat SLHS telah berakhir; penerbitan batch dihentikan hingga perpanjangan Dinkes.',
   },
 ]
 
@@ -588,7 +588,7 @@ export async function populateSemarangPartition(
 
     const kitchenId = await ctx.db.insert('sppgKitchens', {
       kitchenCode,
-      name: isSandbox ? def.name.replace('(Data Simulasi)', '(Sandbox Simulasi)') : def.name,
+      name: def.name,
       district: def.district,
       lat: def.lat,
       lng: def.lng,
@@ -640,7 +640,7 @@ export async function populateSemarangPartition(
 
     const schoolId = await ctx.db.insert('schools', {
       npsn,
-      name: isSandbox ? def.name.replace('(Simulasi)', '(Sandbox)') : def.name,
+      name: def.name.replace(' (Simulasi)', ''),
       educationTier: def.educationTier,
       district: def.district,
       studentCount: def.studentCount,
@@ -694,7 +694,7 @@ export async function populateSemarangPartition(
     portionTier: 'LARGE_15K',
     budgetTotalIdr: BGN_BUDGET_TIERS.LARGE_15K.budgetTotalIdr,
     rawFoodBudgetIdr: BGN_BUDGET_TIERS.LARGE_15K.rawFoodBudgetIdr,
-    menuName: `Nasi Putih, Semur Daging Sapi, Tumis Labu Siam, Tempe Goreng, Semangka (${tag})`,
+    menuName: 'Nasi Putih, Semur Daging Sapi, Tumis Labu Siam, Tempe Goreng, Semangka',
     allergens: ['Kedelai'],
     plannedComponents: {
       stapleCarb: 'Nasi Putih 150g',
@@ -794,7 +794,7 @@ export async function populateSemarangPartition(
       'Indikasi anomali aroma pada 2 sekolah penerima (kuorum Q(3)=2); verifikasi Bank Sampel 2×24 jam menyatakan bahan aman, penundaan dinyatakan selesai.',
     affectedSchoolsCount: 3,
     clearanceNote:
-      'Pemeriksaan organoleptik ulang & Bank Sampel 4°C oleh petugas Dinkes tidak menemukan kontaminasi; aroma berasal dari bumbu rempah semur yang pekat (Data Simulasi).',
+      'Pemeriksaan organoleptik ulang & Bank Sampel 4°C oleh petugas Dinkes tidak menemukan kontaminasi; aroma berasal dari bumbu rempah semur yang pekat.',
     triggeredAt: b4CookedAt + 35 * MINUTE_MS,
     resolvedAt: b4CookedAt + 65 * MINUTE_MS,
     isSandbox,
@@ -827,7 +827,7 @@ export async function populateSemarangPartition(
     sppgId: kitchenIds.semarang_tengah,
     targetBatchId: b4Id,
     responseText:
-      'SPPG Semarang Tengah 04 telah menyerahkan Bank Sampel 2×24 jam ke Dinkes untuk verifikasi. Hasil pemeriksaan menyatakan seluruh sampel layak; takaran bumbu rempah akan disesuaikan pada jadwal berikutnya (Data Simulasi).',
+      'SPPG Semarang Tengah 04 telah menyerahkan Bank Sampel 2×24 jam ke Dinkes untuk verifikasi. Hasil pemeriksaan menyatakan seluruh sampel layak; takaran bumbu rempah akan disesuaikan pada jadwal berikutnya.',
     createdAt: b4CookedAt + 70 * MINUTE_MS,
     isSandbox,
   })
@@ -867,7 +867,7 @@ export async function populateSemarangPartition(
     portionTier: 'SMALL_13K',
     budgetTotalIdr: BGN_BUDGET_TIERS.SMALL_13K.budgetTotalIdr,
     rawFoodBudgetIdr: BGN_BUDGET_TIERS.SMALL_13K.rawFoodBudgetIdr,
-    menuName: `Nasi Pulen, Telur Semur, Sayur Bening Bayam, Tahu Kukus, Jeruk Lokal (${tag})`,
+    menuName: 'Nasi Pulen, Telur Semur, Sayur Bening Bayam, Tahu Kukus, Jeruk Lokal',
     allergens: ['Telur', 'Kedelai'],
     plannedComponents: {
       stapleCarb: 'Nasi Pulen 110g',
@@ -963,7 +963,7 @@ export async function populateSemarangPartition(
     portionTier: 'LARGE_15K',
     budgetTotalIdr: BGN_BUDGET_TIERS.LARGE_15K.budgetTotalIdr,
     rawFoodBudgetIdr: BGN_BUDGET_TIERS.LARGE_15K.rawFoodBudgetIdr,
-    menuName: `Nasi Putih, Ikan Kembung Balado, Capcay Sayur, Tahu Goreng, Pepaya Potong (${tag})`,
+    menuName: 'Nasi Putih, Ikan Kembung Balado, Capcay Sayur, Tahu Goreng, Pepaya Potong',
     allergens: ['Ikan', 'Kedelai'],
     plannedComponents: {
       stapleCarb: 'Nasi Putih 150g',
@@ -1080,7 +1080,7 @@ export async function populateSemarangPartition(
     sppgId: kitchenIds.pedurungan,
     targetBatchId: b3Id,
     responseText:
-      'SPPG Pedurungan 03 mencatat kendala pasokan buah segar pagi ini untuk sebagian kloter pengiriman. Selisih komponen buah akan dikompensasi dengan porsi buah potong ganda pada pengiriman hari kerja berikutnya (Data Simulasi).',
+      'SPPG Pedurungan 03 mencatat kendala pasokan buah segar pagi ini untuk sebagian kloter pengiriman. Selisih komponen buah akan dikompensasi dengan porsi buah potong ganda pada pengiriman hari kerja berikutnya.',
     createdAt: b3CookedAt + 68 * MINUTE_MS,
     isSandbox,
   })
@@ -1107,7 +1107,7 @@ export async function populateSemarangPartition(
     portionTier: 'LARGE_15K',
     budgetTotalIdr: BGN_BUDGET_TIERS.LARGE_15K.budgetTotalIdr,
     rawFoodBudgetIdr: BGN_BUDGET_TIERS.LARGE_15K.rawFoodBudgetIdr,
-    menuName: `Nasi Putih, Ayam Bakar Kecap, Tumis Buncis Wortel, Tempe Bacem, Pisang Cavendish (${tag})`,
+    menuName: 'Nasi Putih, Ayam Bakar Kecap, Tumis Buncis Wortel, Tempe Bacem, Pisang Cavendish',
     allergens: ['Kedelai'],
     plannedComponents: {
       stapleCarb: 'Nasi Putih 150g',
@@ -1212,5 +1212,27 @@ export async function upgradeLegacyDemoPasswords(
       upgraded += 1
     }
   }
+
+  // Strip legacy parenthetical simulation suffixes from existing dev display names.
+  for await (const kitchen of ctx.db
+    .query('sppgKitchens')
+    .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', isSandbox))) {
+    const cleanName = kitchen.name
+      .replace(' (Data Simulasi)', '')
+      .replace(' (Sandbox Simulasi)', '')
+    if (cleanName !== kitchen.name) {
+      await ctx.db.patch(kitchen._id, { name: cleanName })
+    }
+  }
+
+  for await (const school of ctx.db
+    .query('schools')
+    .withIndex('by_sandbox', (q) => q.eq('isSandbox', isSandbox))) {
+    const cleanName = school.name.replace(' (Simulasi)', '').replace(' (Sandbox)', '')
+    if (cleanName !== school.name) {
+      await ctx.db.patch(school._id, { name: cleanName })
+    }
+  }
+
   return upgraded
 }
