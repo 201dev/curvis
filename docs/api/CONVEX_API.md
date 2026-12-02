@@ -66,5 +66,5 @@ Seluruh mutasi non-publik wajib memanggil server-side guard (`convex/lib/guards.
 ### `convex/auditTrail.ts` & `convex/sandbox.ts` *(F6 & F7 - Sprint 2)*
 - `query verifyChain({ isSandbox })` → memverifikasi seluruh rantai `auditLogs` via `verifyAuditChain()` (`src/lib/hashChain.ts`).
 - `query getIncidentDossier({ batchId })` → data lengkap Formulir 1 Permenkes 2/2013 + PCI + Hak Jawab + SHA-256 untuk cetak/PDF.
-- `mutation resetSandbox()` → menghapus & menanam ulang seluruh baris `isSandbox === true` (4 SPPG Semarang, 8 sekolah, batch aktif, & skenario siap uji).
+- `mutation resetSandbox()` → menghapus & menanam ulang seluruh baris `isSandbox === true` (6 SPPG Kota/Kab. Semarang, 18 sekolah, batch aktif 3 sekolah untuk simulasi Kill-Switch, & rantai SHA-256 valid dalam 1 transaksi).
 - `mutation fastForwardBatchTimer({ batchId, targetMinutesElapsed })` → khusus `isSandbox === true` untuk simulasi +2j15m / +4j10m <5 detik.

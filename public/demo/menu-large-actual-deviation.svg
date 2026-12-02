@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Porsi Riil Sekolah Indikasi Deviasi Porsi">
+  <rect width="640" height="420" fill="#FFFBEB" rx="16"/>
+  <rect x="24" y="20" width="592" height="44" rx="10" fill="#B45309"/>
+  <text x="40" y="47" fill="#FFFFFF" font-family="system-ui,sans-serif" font-size="14" font-weight="700">PORSI RIIL SEKOLAH · PCI 62/100 (INDIKASI DEVIASI KOMPONEN)</text>
+  <rect x="480" y="30" width="124" height="24" rx="12" fill="#0F172A"/>
+  <text x="542" y="46" text-anchor="middle" fill="#FFFFFF" font-family="monospace" font-size="11" font-weight="700">DATA SIMULASI</text>
+
+  <rect x="36" y="80" width="568" height="292" rx="22" fill="#CBD5E1" stroke="#D97706" stroke-width="3"/>
+  <rect x="46" y="90" width="548" height="272" rx="16" fill="#E2E8F0"/>
+
+  <!-- Reduced animal protein -->
+  <rect x="60" y="104" width="172" height="114" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" stroke-dasharray="6 4"/>
+  <ellipse cx="146" cy="156" rx="26" ry="14" fill="#B45309"/>
+  <text x="146" y="206" text-anchor="middle" fill="#991B1B" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Hewani Minimal (12/25)</text>
+
+  <rect x="244" y="104" width="164" height="114" rx="12" fill="#F0FDF4" stroke="#94A3B8" stroke-width="2"/>
+  <circle cx="308" cy="152" r="20" fill="#15803D"/>
+  <circle cx="334" cy="150" r="18" fill="#16A34A"/>
+  <text x="326" y="206" text-anchor="middle" fill="#0F172A" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Sayur Lengkap (15/15)</text>
+
+  <rect x="420" y="104" width="160" height="114" rx="12" fill="#FEFCE8" stroke="#94A3B8" stroke-width="2"/>
+  <rect x="468" y="136" width="44" height="38" rx="6" fill="#CA8A04"/>
+  <text x="500" y="206" text-anchor="middle" fill="#0F172A" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Nabati Lengkap (10/10)</text>
+
+  <rect x="60" y="230" width="320" height="118" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2"/>
+  <ellipse cx="220" cy="284" rx="86" ry="32" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <text x="220" y="336" text-anchor="middle" fill="#0F172A" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Pokok Lengkap (15/15) · Menu Berbeda dari Acuan (0/15)</text>
+
+  <!-- Generic unbranded UPF snack instead of fresh fruit -->
+  <rect x="392" y="230" width="188" height="118" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" stroke-dasharray="6 4"/>
+  <rect x="450" y="254" width="72" height="52" rx="6" fill="#FCA5A5" stroke="#B91C1C" stroke-width="2"/>
+  <text x="486" y="285" text-anchor="middle" fill="#7F1D1D" font-family="monospace" font-size="11" font-weight="700">UPF</text>
+  <text x="486" y="336" text-anchor="middle" fill="#991B1B" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Substitusi UPF (0/10)</text>
+
+  <text x="320" y="398" text-anchor="middle" fill="#92400E" font-family="monospace" font-size="11">TERBUKA UNTUK HAK JAWAB SPPG · TANPA MEREK KOMERSIAL · EXIF STRIPPED</text>
+</svg>

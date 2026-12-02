@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Menu Acuan Porsi Besar Data Simulasi Curvis">
+  <rect width="640" height="420" fill="#F1F5F9" rx="16"/>
+  <rect x="24" y="20" width="592" height="44" rx="10" fill="#0F172A"/>
+  <text x="40" y="47" fill="#F8FAFC" font-family="system-ui,sans-serif" font-size="14" font-weight="700">MENU ACUAN DAPUR · PORSI BESAR (Rp15.000 / Bahan Rp10.000)</text>
+  <rect x="480" y="30" width="124" height="24" rx="12" fill="#0F766E"/>
+  <text x="542" y="46" text-anchor="middle" fill="#FFFFFF" font-family="monospace" font-size="11" font-weight="700">DATA SIMULASI</text>
+
+  <!-- Stainless ompreng tray -->
+  <rect x="36" y="80" width="568" height="292" rx="22" fill="#CBD5E1" stroke="#64748B" stroke-width="3"/>
+  <rect x="46" y="90" width="548" height="272" rx="16" fill="#E2E8F0"/>
+
+  <!-- Top row: Animal protein, Vegetable, Plant protein -->
+  <rect x="60" y="104" width="172" height="114" rx="12" fill="#FFF7ED" stroke="#94A3B8" stroke-width="2"/>
+  <ellipse cx="146" cy="154" rx="54" ry="30" fill="#B45309"/>
+  <ellipse cx="140" cy="148" rx="34" ry="16" fill="#D97706"/>
+  <text x="146" y="206" text-anchor="middle" fill="#0F172A" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Lauk Hewani (Penuh)</text>
+
+  <rect x="244" y="104" width="164" height="114" rx="12" fill="#F0FDF4" stroke="#94A3B8" stroke-width="2"/>
+  <circle cx="305" cy="152" r="22" fill="#15803D"/>
+  <circle cx="335" cy="148" r="20" fill="#16A34A"/>
+  <circle cx="320" cy="166" r="18" fill="#22C55E"/>
+  <rect x="336" y="156" width="22" height="10" rx="4" fill="#EA580C"/>
+  <text x="326" y="206" text-anchor="middle" fill="#0F172A" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Sayur Buncis Wortel</text>
+
+  <rect x="420" y="104" width="160" height="114" rx="12" fill="#FEFCE8" stroke="#94A3B8" stroke-width="2"/>
+  <rect x="456" y="132" width="44" height="44" rx="6" fill="#A16207"/>
+  <rect x="506" y="140" width="40" height="36" rx="6" fill="#CA8A04"/>
+  <text x="500" y="206" text-anchor="middle" fill="#0F172A" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Lauk Nabati (Tempe)</text>
+
+  <!-- Bottom row: Staple carb & Fresh fruit -->
+  <rect x="60" y="230" width="320" height="118" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2"/>
+  <ellipse cx="220" cy="284" rx="92" ry="34" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <circle cx="195" cy="278" r="4" fill="#CBD5E1"/>
+  <circle cx="225" cy="272" r="4" fill="#CBD5E1"/>
+  <circle cx="250" cy="286" r="4" fill="#CBD5E1"/>
+  <text x="220" y="336" text-anchor="middle" fill="#0F172A" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Makanan Pokok · Nasi Putih (Standar Porsi Besar)</text>
+
+  <rect x="392" y="230" width="188" height="118" rx="12" fill="#FEF9C3" stroke="#94A3B8" stroke-width="2"/>
+  <path d="M438 296 Q486 254 536 276 Q492 316 438 296 Z" fill="#EAB308" stroke="#A16207" stroke-width="2"/>
+  <text x="486" y="336" text-anchor="middle" fill="#0F172A" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Buah Segar (Non-UPF)</text>
+
+  <text x="320" y="398" text-anchor="middle" fill="#475569" font-family="monospace" font-size="11">ACUAN ISI PIRINGKU BGN · BEBAS MEREK KOMERSIAL · EXIF STRIPPED</text>
+</svg>
