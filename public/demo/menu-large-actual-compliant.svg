@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Porsi Riil Sekolah Patuh Standar Porsi Besar">
+  <rect width="640" height="420" fill="#ECFDF5" rx="16"/>
+  <rect x="24" y="20" width="592" height="44" rx="10" fill="#0F766E"/>
+  <text x="40" y="47" fill="#FFFFFF" font-family="system-ui,sans-serif" font-size="14" font-weight="700">PORSI RIIL SEKOLAH · PCI 100/100 (PATUH STANDAR BGN)</text>
+  <rect x="480" y="30" width="124" height="24" rx="12" fill="#0F172A"/>
+  <text x="542" y="46" text-anchor="middle" fill="#FFFFFF" font-family="monospace" font-size="11" font-weight="700">DATA SIMULASI</text>
+
+  <rect x="36" y="80" width="568" height="292" rx="22" fill="#CBD5E1" stroke="#0F766E" stroke-width="3"/>
+  <rect x="46" y="90" width="548" height="272" rx="16" fill="#E2E8F0"/>
+
+  <rect x="60" y="104" width="172" height="114" rx="12" fill="#FFF7ED" stroke="#0F766E" stroke-width="2"/>
+  <ellipse cx="146" cy="154" rx="52" ry="28" fill="#B45309"/>
+  <ellipse cx="142" cy="148" rx="32" ry="15" fill="#D97706"/>
+  <text x="146" y="206" text-anchor="middle" fill="#065F46" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Hewani 25/25 ✓</text>
+
+  <rect x="244" y="104" width="164" height="114" rx="12" fill="#F0FDF4" stroke="#0F766E" stroke-width="2"/>
+  <circle cx="305" cy="152" r="21" fill="#15803D"/>
+  <circle cx="335" cy="148" r="19" fill="#16A34A"/>
+  <circle cx="320" cy="166" r="17" fill="#22C55E"/>
+  <text x="326" y="206" text-anchor="middle" fill="#065F46" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Sayur 15/15 ✓</text>
+
+  <rect x="420" y="104" width="160" height="114" rx="12" fill="#FEFCE8" stroke="#0F766E" stroke-width="2"/>
+  <rect x="458" y="132" width="42" height="42" rx="6" fill="#A16207"/>
+  <rect x="506" y="140" width="38" height="34" rx="6" fill="#CA8A04"/>
+  <text x="500" y="206" text-anchor="middle" fill="#065F46" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Nabati 10/10 ✓</text>
+
+  <rect x="60" y="230" width="320" height="118" rx="12" fill="#FFFFFF" stroke="#0F766E" stroke-width="2"/>
+  <ellipse cx="220" cy="284" rx="90" ry="33" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <text x="220" y="336" text-anchor="middle" fill="#065F46" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Pokok 15/15 ✓ · Label SE 16/2026 &amp; Alergen Lengkap</text>
+
+  <rect x="392" y="230" width="188" height="118" rx="12" fill="#FEF9C3" stroke="#0F766E" stroke-width="2"/>
+  <path d="M438 296 Q486 254 536 276 Q492 316 438 296 Z" fill="#EAB308" stroke="#A16207" stroke-width="2"/>
+  <text x="486" y="336" text-anchor="middle" fill="#065F46" font-family="system-ui,sans-serif" font-size="12" font-weight="700">Buah Segar 10/10 ✓</text>
+
+  <text x="320" y="398" text-anchor="middle" fill="#065F46" font-family="monospace" font-size="11">SAJICHECK PASS · FOKUS OMPRENG TANPA WAJAH SISWA · EXIF STRIPPED</text>
+</svg>

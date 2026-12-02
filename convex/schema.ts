@@ -46,6 +46,7 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index('by_email', ['email'])
+    .index('by_sandbox', ['isSandbox'])
     .index('by_role_sandbox', ['role', 'isSandbox']),
 
   sessions: defineTable({
@@ -68,7 +69,8 @@ export default defineSchema({
     isSandbox: v.boolean(),
   })
     .index('by_user', ['userId'])
-    .index('by_school', ['schoolId']),
+    .index('by_school', ['schoolId'])
+    .index('by_sandbox', ['isSandbox']),
 
   // Zero-Individual-Naming (Putusan MK 105/2024): institutional codes only
   sppgKitchens: defineTable({
@@ -115,7 +117,8 @@ export default defineSchema({
     consumedAt: v.optional(v.number()),
     isSandbox: v.boolean(),
   })
-    .index('by_kitchen_nonce', ['kitchenId', 'nonce']),
+    .index('by_kitchen_nonce', ['kitchenId', 'nonce'])
+    .index('by_sandbox', ['isSandbox']),
 
   foodBatches: defineTable({
     batchCode: v.string(),
@@ -177,7 +180,8 @@ export default defineSchema({
     .index('by_batch', ['batchId'])
     .index('by_qr_token', ['qrToken'])
     .index('by_batch_school', ['batchId', 'schoolId'])
-    .index('by_school_sandbox', ['schoolId', 'isSandbox']),
+    .index('by_school_sandbox', ['schoolId', 'isSandbox'])
+    .index('by_sandbox', ['isSandbox']),
 
   // Zero-Child-PII: aggregate affectedCount only; EXIF-stripped photo only
   schoolPrechecks: defineTable({
@@ -227,7 +231,8 @@ export default defineSchema({
   })
     .index('by_delivery', ['deliveryId'])
     .index('by_batch', ['batchId'])
-    .index('by_school', ['schoolId']),
+    .index('by_school', ['schoolId'])
+    .index('by_sandbox', ['isSandbox']),
 
   recallEvents: defineTable({
     batchId: v.id('foodBatches'),
@@ -281,7 +286,8 @@ export default defineSchema({
     isSandbox: v.boolean(),
   })
     .index('by_sppg', ['sppgId'])
-    .index('by_target_batch', ['targetBatchId']),
+    .index('by_target_batch', ['targetBatchId'])
+    .index('by_sandbox', ['isSandbox']),
 
   // Strictly append-only SHA-256 hash-chained audit trail
   auditLogs: defineTable({

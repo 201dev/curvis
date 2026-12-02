@@ -15,7 +15,7 @@
 | **Kompetisi Target** | Web Application Competition TECHCOMFEST 2027 (UKM PCC Politeknik Negeri Semarang) |
 | **Tema Utama & Lomba** | *"CHAMPIONS OF THE DEEP: Pioneer of Ultimate Tech Core"* / *"Dive into the Ultimate Tech Core of Digital Innovation"* |
 | **Sub-Tema & SDG** | **Sub-Tema 1 - Smart Governance & Public Service** (*Web Innovation for Efficient and Transparent Public Services*) · **SDG 16** (*Peace, Justice, and Strong Institutions* - Target 16.6 & 16.7) |
-| **Tech Stack** | **Bun + React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + PWA + Convex** (1 Monorepo GitHub) |
+| **Tech Stack** | **Bun + React 19 + Vite 6 + TypeScript + Tailwind CSS v4 + PWA + Convex** (1 Monorepo GitHub) |
 | **Status Dokumen** | Final MVP |
 
 ### Ringkasan Eksekutif (*Executive Summary*)
@@ -176,8 +176,8 @@ stateDiagram-v2
 
 ### 7.1 Keputusan Arsitektur
 1. **Audit Trail:** Menggunakan **Off-Chain SHA-256 Hash-Chain** (`@noble/hashes`) pada tabel `auditLogs` append-only di Convex (blockchain ditangguhkan untuk MVP).
-2. **Tech Stack:** **Bun + React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + Radix UI + PWA + Convex** dalam 1 Monorepo GitHub + *atomic deploy* Vercel (`vercel.json`).
-3. **Dataset Demo:** Simulasi terkurasi wilayah **Kota Semarang** (Tembalang, Banyumanik, Pedurungan, Semarang Selatan) berlabel eksplisit *"Data Simulasi Demonstrasi"*.
+2. **Tech Stack:** **Bun + React 19 + Vite 6 + TypeScript + Tailwind CSS v4 + Radix UI + PWA + Convex** dalam 1 Monorepo GitHub + *atomic deploy* Vercel (`vercel.json`).
+3. **Dataset Demo:** Simulasi terkurasi wilayah **Kota & Kabupaten Semarang** (Tembalang, Banyumanik, Pedurungan, Semarang Tengah, Gunungpati, Ungaran) berlabel eksplisit *"Data Simulasi Demonstrasi"*.
 4. **Pendekatan Logika Inti:** Seluruh aturan HACCP, kuorum, PCI, dan verifikasi hash berjalan deterministik tanpa ketergantungan API LLM eksternal.
 
 ### 7.2 Peta Jalan 2 Sprint + Presentasi (1-18 Desember 2026)

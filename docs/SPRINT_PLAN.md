@@ -17,7 +17,7 @@ Target pengumpulan penyisihan TECHCOMFEST 2027 adalah **18 Desember 2026 pukul 2
 Target akhir Sprint 1: alur end-to-end berjalan di Convex nyata dari dapur SPPG (`SLHS VALID`) sampai 2 sekolah melaporkan anomali dan sekolah ke-3 menerima peringatan `PRECAUTIONARY_HOLD` secara real-time (<2 detik), dengan seluruh transisi tercatat di `auditLogs`.
 
 ### Backend (Convex)
-- [ ] Inisialisasi deployment Convex (`bunx convex dev`) dan generate `convex/_generated/*`
+- [x] Inisialisasi deployment Convex (`bunx convex dev`) dan generate `convex/_generated/*`
 - [ ] `convex/auth.ts`: login sesi dan demo role switcher terisolasi untuk sandbox
 - [ ] `convex/kitchens.ts` (F1): query daftar SPPG, update status SLHS biner, validasi `requireValidSlhs`
 - [ ] `convex/batches.ts` (F2): generator 4-digit nonce, `createBatch` dengan server timestamp `cookingFinishedAt`, validasi suhu >=60°C, upload URL foto menu & Bank Sampel 2x24 jam, jadwal `ctx.scheduler.runAt` untuk auto-hold 4 jam / 1 jam
@@ -31,7 +31,7 @@ Target akhir Sprint 1: alur end-to-end berjalan di Convex nyata dari dapur SPPG 
 - [ ] Layar `PRECAUTIONARY_HOLD` full-screen dengan notifikasi audio/getar dan tombol konfirmasi amankan ompreng
 
 ### Command Center & Data Awal
-- [ ] Siapkan seed data simulasi Semarang (4 SPPG, 8 sekolah di Tembalang, Banyumanik, Pedurungan, Semarang Selatan, serta foto contoh)
+- [x] Siapkan seed data simulasi Kota & Kab. Semarang (6 SPPG, 18 sekolah di Tembalang, Banyumanik, Pedurungan, Semarang Tengah, Gunungpati, Ungaran, serta aset visual contoh)
 - [ ] `CommandCenterPage` inti (F1 & F4): toggle status SLHS biner dan grafik topologi `1 SPPG -> N Sekolah` (*Blast-Radius Graph*)
 - [ ] `LandingPage` dengan ringkasan data dan navigasi cepat ke tiap peran
 
@@ -59,7 +59,7 @@ Target akhir Sprint 2: semua fitur F1-F7 selesai dan stabil di URL produksi (Ver
 - [ ] Penanganan state offline PWA (draf pre-check lokal + indikator offline)
 
 ### Administrasi, Polish & Deploy
-- [ ] Daftar Gelombang II dan unggah `WebApplication-NamaTim.pdf` (maks 8-9 Des)
+- [x] Daftar Gelombang II dan unggah `WebApplication-NamaTim.pdf` (Issue #3 selesai)
 - [ ] Perapian UI di viewport 375px dan 1440px, kontras warna, tap target >=44px, loading/empty/error state
 - [ ] Audit Lighthouse (target Performance >=90) dan deploy ke Vercel + Convex Production
 - [ ] Code freeze pada **15 Desember 2026 malam** (setelah ini hanya perbaikan bug kritis)

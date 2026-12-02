@@ -1,6 +1,6 @@
 # System Architecture - Curvis
 
-**Stack:** Bun + React 19 + Vite 8 + TypeScript 6 + Tailwind CSS v4 + Radix UI + PWA (`public/manifest.webmanifest` + `public/sw.js`) + **Convex** (Reactive Database, `ctx.scheduler`, File Storage) dalam **1 Monorepo GitHub** dengan *atomic deploy* Vercel (`vercel.json`).
+**Stack:** Bun + React 19 + Vite 6 + TypeScript 5.8 + Tailwind CSS v4 + Radix UI + PWA (`public/manifest.webmanifest` + `public/sw.js`) + **Convex** (Reactive Database, `ctx.scheduler`, File Storage) dalam **1 Monorepo GitHub** dengan *atomic deploy* Vercel (`vercel.json`).
 
 ---
 
@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart TB
-    subgraph Client["React 19 + Vite 8 + PWA (Browser & Mobile 375px)"]
+    subgraph Client["React 19 + Vite 6 + PWA (Browser & Mobile 375px)"]
         UI["4 Role Surfaces<br/>(Public Zero-Login · SPPG · School PWA · Command Center)"]
         LIB["Pure Domain Logic (src/lib/)<br/>haccp · quorum · pci · hashChain · imagePrivacy"]
         SW["Service Worker + Offline Draft Queue"]

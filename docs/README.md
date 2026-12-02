@@ -19,6 +19,7 @@ Dokumentasi teknis dan perencanaan pengerjaan **Curvis** untuk Web Application C
 - [`domain/ALGORITHMS.md`](domain/ALGORITHMS.md) - Spesifikasi rumus murni di `src/lib/` (HACCP, kuorum, PCI, SHA-256)
 
 ### Arsitektur, API & Keamanan
+- [`api-contract.md`](api-contract.md) - Kesepakatan stack, struktur monorepo, aturan branch/PR, & payload realtime (Issue #2)
 - [`architecture/ARCHITECTURE.md`](architecture/ARCHITECTURE.md) - Arsitektur React + Vite + PWA + Convex
 - [`api/CONVEX_API.md`](api/CONVEX_API.md) - Kontrak query, mutation, dan error code Convex
 - [`security/SECURITY_LEGAL.md`](security/SECURITY_LEGAL.md) - Referensi regulasi MBG, aspek hukum 2026, privasi UU PDP, dan kontrol akses
