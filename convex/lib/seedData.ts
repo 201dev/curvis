@@ -10,7 +10,7 @@ import {
 import { canonicalizePayload } from '../../src/lib/hashChain'
 import { DEFAULT_PCI_INPUT, computePci, type PciInput } from '../../src/lib/pci'
 import { recordAuditEvent } from './audit'
-import { hashToken } from './tokens'
+import { hashPassword, hashToken } from './tokens'
 
 const DAY_MS = 24 * 60 * 60_000
 const MINUTE_MS = 60_000
@@ -570,7 +570,7 @@ export async function populateSemarangPartition(
   // 1. Regulator / Auditor demo account
   await ctx.db.insert('users', {
     email: `${emailPrefix}auditor@curvis.sim`,
-    passwordHash: hashToken('curvis-auditor-demo-2026'),
+    passwordHash: await hashPassword('curvis-auditor-demo-2026'),
     role: 'regulator_auditor',
     entityCode: `${codePrefix}REG-SMG-01`,
     status: 'active',
@@ -603,7 +603,7 @@ export async function populateSemarangPartition(
 
     await ctx.db.insert('users', {
       email: `${emailPrefix}sppg0${i + 1}@curvis.sim`,
-      passwordHash: hashToken(`curvis-sppg0${i + 1}-demo`),
+      passwordHash: await hashPassword(`curvis-sppg0${i + 1}-demo`),
       role: 'sppg_operator',
       entityCode: kitchenCode,
       kitchenId,
@@ -653,7 +653,7 @@ export async function populateSemarangPartition(
 
     const userId = await ctx.db.insert('users', {
       email: `${emailPrefix}pic-${def.key.replace('_', '')}@curvis.sim`,
-      passwordHash: hashToken(def.picPin),
+      passwordHash: await hashPassword(def.picPin),
       role: 'school_pic',
       entityCode: npsn,
       schoolId,
@@ -1179,4 +1179,38 @@ export async function populateSemarangPartition(
     clarifications: clarificationsCount,
     auditLogs: auditLogsCount,
   }
+}
+
+/**
+ * Upgrades any legacy unsalted demo hashes (`*.curvis.sim`) created prior to
+ * PBKDF2-SHA256 hardening so seeded demo accounts work seamlessly across dev environments.
+ */
+export async function upgradeLegacyDemoPasswords(
+  ctx: MutationCtx,
+  isSandbox: boolean,
+): Promise<number> {
+  const emailPrefix = isSandbox ? 'sandbox-' : ''
+  const expectedSecrets: Record<string, string> = {
+    [`${emailPrefix}auditor@curvis.sim`]: 'curvis-auditor-demo-2026',
+  }
+  for (let i = 0; i < SEMARANG_KITCHENS.length; i += 1) {
+    expectedSecrets[`${emailPrefix}sppg0${i + 1}@curvis.sim`] = `curvis-sppg0${i + 1}-demo`
+  }
+  for (const def of SEMARANG_SCHOOLS) {
+    expectedSecrets[`${emailPrefix}pic-${def.key.replace('_', '')}@curvis.sim`] = def.picPin
+  }
+
+  let upgraded = 0
+  for await (const user of ctx.db
+    .query('users')
+    .withIndex('by_sandbox', (q) => q.eq('isSandbox', isSandbox))) {
+    const secret = expectedSecrets[user.email]
+    if (secret && !user.passwordHash.startsWith('pbkdf2-sha256$')) {
+      await ctx.db.patch(user._id, {
+        passwordHash: await hashPassword(secret),
+      })
+      upgraded += 1
+    }
+  }
+  return upgraded
 }

@@ -18,8 +18,8 @@ Target akhir Sprint 1: alur end-to-end berjalan di Convex nyata dari dapur SPPG 
 
 ### Backend (Convex)
 - [x] Inisialisasi deployment Convex (`bunx convex dev`) dan generate `convex/_generated/*`
-- [ ] `convex/auth.ts`: login sesi dan demo role switcher terisolasi untuk sandbox
-- [ ] `convex/kitchens.ts` (F1): query daftar SPPG, update status SLHS biner, validasi `requireValidSlhs`
+- [x] `convex/auth.ts`: login sesi dan demo role switcher terisolasi untuk sandbox
+- [x] `convex/kitchens.ts` (F1): query daftar SPPG, update status SLHS biner, validasi `requireValidSlhs`
 - [ ] `convex/batches.ts` (F2): generator 4-digit nonce, `createBatch` dengan server timestamp `cookingFinishedAt`, validasi suhu >=60°C, upload URL foto menu & Bank Sampel 2x24 jam, jadwal `ctx.scheduler.runAt` untuk auto-hold 4 jam / 1 jam
 - [ ] `convex/prechecks.ts` & `convex/killswitch.ts` (F3-F4): validasi SPS-3 (`requireBatchRecipient`), Mode Cek Mandiri, perhitungan skor PCI, transisi `LOCAL_HOLD` -> `PRECAUTIONARY_HOLD` via kuorum `Q(N)` / clinical override, serta `autoExpireBatch`
 - [ ] Integration test untuk F1-F4 dan integritas `auditLogs` (`bun run test:convex`)
@@ -36,7 +36,7 @@ Target akhir Sprint 1: alur end-to-end berjalan di Convex nyata dari dapur SPPG 
 - [ ] `LandingPage` dengan ringkasan data dan navigasi cepat ke tiap peran
 
 ### Checklist Selesai Sprint 1 (7 Des)
-- [ ] Dapur non-`VALID` ditolak saat membuat batch di UI maupun server (`SLHS_NOT_VALID`)
+- [x] Dapur non-`VALID` ditolak saat membuat batch di UI maupun server (`SLHS_NOT_VALID`)
 - [ ] Sekolah di luar daftar penerima ditolak mutasi (`FORBIDDEN_NOT_BATCH_RECIPIENT`)
 - [ ] Uji 3 tab/perangkat: laporan ke-1 masuk `LOCAL_HOLD`, laporan ke-2 memicu `PRECAUTIONARY_HOLD` di perangkat ke-3 <2 detik tanpa refresh
 - [ ] `bun run lint`, `bun test`, `bun run test:convex`, dan `bun run build` lulus

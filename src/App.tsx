@@ -1,66 +1,125 @@
-import { BrowserRouter, Link, Route, Routes, useParams } from 'react-router-dom'
-import { AlertTriangle, CheckCircle2, ClipboardCheck, ShieldCheck, Utensils } from 'lucide-react'
+import { BrowserRouter, Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardCheck,
+  KeyRound,
+  LogOut,
+  ShieldCheck,
+  Utensils,
+} from 'lucide-react'
+import { formatRoleLabel, useAuth } from '@/app/authContext'
 import { convexClient } from '@/lib/convex'
 import { BGN_BUDGET_TIERS } from '@/lib/haccp'
 import { computeRequiredQuorum } from '@/lib/quorum'
-import { formatIdr } from '@/lib/utils'
+import { cn, formatIdr } from '@/lib/utils'
+import { CommandCenterPage } from '@/pages/CommandCenterPage'
+import { KitchenPortalPage } from '@/pages/KitchenPortalPage'
+import { LoginPage } from '@/pages/LoginPage'
+import { PublicTransparencyPage } from '@/pages/PublicTransparencyPage'
 
 const ROLE_ROUTES = [
   {
     to: '/transparansi',
     title: 'Papan Transparansi Publik',
-    tag: 'F5 · Zero-Login',
-    desc: 'Peta SPPG Semarang, komparator Janji vs. Saji, PCI 0-100%, & Hak Jawab.',
+    tag: 'F1 & F5 · Zero-Login',
+    desc: 'Status SLHS SPPG Semarang real-time, skor IKL 5 indikator, & transparansi publik Zero-PII.',
     icon: ShieldCheck,
   },
   {
     to: '/dapur',
     title: 'Portal Dapur SPPG',
     tag: 'F1-F2 · SLHS Gate',
-    desc: 'Gerbang SLHS biner, segel Batch Passport server-locked, Nonce & Bank Sampel.',
+    desc: 'Gerbang SLHS biner real-time, UI hard-lock otomatis, & verifikasi server HTTP 403.',
     icon: Utensils,
   },
   {
     to: '/sekolah',
     title: 'PWA Sekolah / Guru UKS',
     tag: 'F3-F4 · 15s SajiCheck',
-    desc: 'Scan QR atau Mode Cek Mandiri, cek organoleptik 6 poin, & layar Hold & Inspect.',
+    desc: 'Login NPSN + PIN, scan QR / Mode Cek Mandiri, cek organoleptik 6 poin, & Hold & Inspect.',
     icon: ClipboardCheck,
   },
   {
     to: '/pengawas',
     title: 'Command Center Pengawas',
     tag: 'F1, F4, F6, F7',
-    desc: 'Blast-Radius Graph real-time, toggle SLHS, Verifier SHA-256, & Judge Sandbox.',
+    desc: 'Registri SPPG & 5 item IKL, kontrol status SLHS berantai SHA-256, & Judge Sandbox.',
     icon: AlertTriangle,
   },
 ] as const
 
 function TopBar() {
+  const { pathname } = useLocation()
+  const { user, logout, isSandbox } = useAuth()
+
+  const navItems = [
+    { to: '/transparansi', label: 'Publik' },
+    { to: '/dapur', label: 'SPPG' },
+    { to: '/sekolah', label: 'Sekolah' },
+    { to: '/pengawas', label: 'Pengawas' },
+  ] as const
+
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur">
-      <div className="site-container flex h-16 items-center justify-between gap-4">
-        <Link to="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-primary">
+      <div className="site-container flex min-h-16 flex-wrap items-center justify-between gap-2 py-2">
+        <Link
+          to="/"
+          className="flex items-center gap-2 font-semibold tracking-tight text-primary"
+        >
           <img src="/favicon.svg" alt="" className="h-8 w-8 rounded-lg" />
           <span className="text-lg">Curvis</span>
-          <span className="hidden rounded-full border border-border bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline-block">
-            SDG 16 · MBG Preventive Governance
+          <span className="hidden rounded-full border border-border bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground md:inline-block">
+            {isSandbox ? 'Mode Sandbox' : 'SDG 16 · MBG Governance'}
           </span>
         </Link>
 
-        <nav className="flex items-center gap-1 text-sm">
-          <Link to="/transparansi" className="rounded-lg px-3 py-2 text-muted-foreground hover:bg-secondary hover:text-foreground">
-            Publik
-          </Link>
-          <Link to="/dapur" className="rounded-lg px-3 py-2 text-muted-foreground hover:bg-secondary hover:text-foreground">
-            SPPG
-          </Link>
-          <Link to="/sekolah" className="rounded-lg px-3 py-2 text-muted-foreground hover:bg-secondary hover:text-foreground">
-            Sekolah
-          </Link>
-          <Link to="/pengawas" className="rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground hover:opacity-95">
-            Pengawas
-          </Link>
+        <nav aria-label="Navigasi utama" className="flex flex-wrap items-center gap-1 text-sm">
+          {navItems.map((item) => {
+            const active = pathname === item.to
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={cn(
+                  'inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs font-medium transition sm:px-3 sm:text-sm',
+                  active
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+                )}
+              >
+                {item.label}
+              </Link>
+            )
+          })}
+
+          {user ? (
+            <div className="ml-1 flex items-center gap-1.5 rounded-xl border border-border bg-secondary px-2.5 py-1">
+              <span className="tabular-data hidden text-xs font-semibold text-primary sm:inline">
+                {user.entityCode}
+              </span>
+              <span className="hidden text-[11px] text-muted-foreground lg:inline">
+                ({formatRoleLabel(user.role)})
+              </span>
+              <button
+                type="button"
+                aria-label="Keluar dari sesi"
+                onClick={() => void logout()}
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-card px-2 text-xs font-semibold text-foreground hover:bg-background"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Keluar</span>
+              </button>
+            </div>
+          ) : (
+            <Link
+              to="/masuk"
+              className="ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-primary bg-card px-3 text-xs font-semibold text-primary hover:bg-secondary sm:text-sm"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>Masuk</span>
+            </Link>
+          )}
         </nav>
       </div>
     </header>
@@ -70,19 +129,22 @@ function TopBar() {
 function LandingShell() {
   const isConvexReady = convexClient !== null
   return (
-    <main className="site-container py-10">
+    <main className="site-container py-8 sm:py-10">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
         <div className="flex items-center gap-2">
           <CheckCircle2 className={isConvexReady ? 'h-4 w-4 text-safe' : 'h-4 w-4 text-caution'} />
           <span>
             {isConvexReady
-              ? 'Convex backend terhubung - siap menjalankan alur real-time Sprint 1.'
+              ? 'Convex backend terhubung — Autentikasi RBAC 4 Peran & Gerbang SLHS Biner aktif real-time.'
               : 'Mode Foundation (VITE_CONVEX_URL belum diisi) - jalankan `bunx convex dev` untuk mengaktifkan Convex.'}
           </span>
         </div>
-        <span className="tabular-data rounded-md bg-secondary px-2 py-1 text-xs text-muted-foreground">
-          Sprint 1: 1-7 Des · Sprint 2: 8-15 Des
-        </span>
+        <Link
+          to="/masuk"
+          className="tabular-data inline-flex min-h-9 items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground"
+        >
+          Masuk Multi-Peran
+        </Link>
       </div>
 
       <section className="rounded-2xl border border-border bg-card p-6 sm:p-10">
@@ -154,25 +216,43 @@ function LandingShell() {
   )
 }
 
-function RolePlaceholderPage({ title, sprintNote }: { title: string; sprintNote: string }) {
+function SchoolWorkspacePlaceholder() {
+  const { user } = useAuth()
   return (
     <main className="site-container py-10">
-      <div className="rounded-2xl border border-border bg-card p-8">
+      <div className="rounded-2xl border border-border bg-card p-6 sm:p-8">
         <span className="tabular-data rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
-          {sprintNote}
+          Sprint 1 · S1-E5 (F3 Mobile Pre-Check)
         </span>
-        <h1 className="mt-3 text-2xl font-bold text-primary">{title}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Rute fondasi siap diisi pada Sprint aktif. Lihat spesifikasi kontrak query/mutasi di{' '}
-          <code>docs/api/CONVEX_API.md</code> dan pembagian tugas di{' '}
-          <code>docs/SPRINT_PLAN.md</code>.
-        </p>
-        <Link
-          to="/"
-          className="mt-6 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-        >
-          Kembali ke Beranda Curvis
-        </Link>
+        <h1 className="mt-3 text-2xl font-bold text-primary">
+          PWA Sekolah — 15-Second SajiCheck &amp; PCI
+        </h1>
+        {user?.role === 'school_pic' ? (
+          <p className="mt-2 rounded-xl border border-safe-border bg-safe-bg px-4 py-3 text-sm text-safe">
+            Sesi PIC Sekolah terverifikasi: <strong>{user.schoolName ?? user.entityCode}</strong>{' '}
+            (<span className="tabular-data">NPSN {user.entityCode}</span>). Scanner QR &amp; form
+            SajiCheck 15 detik akan aktif pada Epic S1-E5.
+          </p>
+        ) : (
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            Masuk menggunakan tab <strong>PIC Sekolah (Pilih Sekolah + PIN)</strong> untuk
+            mengautentikasi akun sekolah Anda sebelum pemindaian QR batch.
+          </p>
+        )}
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link
+            to="/masuk?tab=school"
+            className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+          >
+            Login PIC Sekolah
+          </Link>
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center rounded-xl border border-border bg-secondary px-4 text-sm font-semibold text-primary"
+          >
+            Kembali ke Beranda
+          </Link>
+        </div>
       </div>
     </main>
   )
@@ -181,10 +261,25 @@ function RolePlaceholderPage({ title, sprintNote }: { title: string; sprintNote:
 function BatchScanPlaceholder() {
   const { qrToken } = useParams()
   return (
-    <RolePlaceholderPage
-      title={`Batch Passport Scan (${qrToken ?? 'unknown'})`}
-      sprintNote="Sprint 1 · F3 Mobile Pre-Check"
-    />
+    <main className="site-container py-10">
+      <div className="rounded-2xl border border-border bg-card p-8">
+        <span className="tabular-data rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
+          Sprint 1 · S1-E5 Mobile Pre-Check
+        </span>
+        <h1 className="mt-3 text-2xl font-bold text-primary">
+          Batch Passport Scan ({qrToken ?? 'unknown'})
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+          Lookup QR delivery token &amp; SajiCheck 15 detik akan dihubungkan pada Epic S1-E5.
+        </p>
+        <Link
+          to="/masuk?tab=school"
+          className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+        >
+          Masuk sebagai PIC Sekolah
+        </Link>
+      </div>
+    </main>
   )
 }
 
@@ -195,43 +290,12 @@ export default function App() {
         <TopBar />
         <Routes>
           <Route path="/" element={<LandingShell />} />
-          <Route
-            path="/transparansi"
-            element={
-              <RolePlaceholderPage
-                title="Papan Transparansi Publik (Janji vs. Saji)"
-                sprintNote="Sprint 2 · F5 Zero-Login & Hak Jawab"
-              />
-            }
-          />
-          <Route
-            path="/dapur"
-            element={
-              <RolePlaceholderPage
-                title="Portal Dapur SPPG & Binary SLHS Gate"
-                sprintNote="Sprint 1 · F1-F2 Batch Passport"
-              />
-            }
-          />
-          <Route
-            path="/sekolah"
-            element={
-              <RolePlaceholderPage
-                title="PWA Sekolah - 15-Second SajiCheck & PCI"
-                sprintNote="Sprint 1 · F3-F4 Mobile PWA"
-              />
-            }
-          />
+          <Route path="/masuk" element={<LoginPage />} />
+          <Route path="/transparansi" element={<PublicTransparencyPage />} />
+          <Route path="/dapur" element={<KitchenPortalPage />} />
+          <Route path="/sekolah" element={<SchoolWorkspacePlaceholder />} />
           <Route path="/scan/:qrToken" element={<BatchScanPlaceholder />} />
-          <Route
-            path="/pengawas"
-            element={
-              <RolePlaceholderPage
-                title="Command Center Pengawas & Judge Sandbox"
-                sprintNote="Sprint 1-2 · F1, F4, F6, F7"
-              />
-            }
-          />
+          <Route path="/pengawas" element={<CommandCenterPage />} />
         </Routes>
       </div>
     </BrowserRouter>

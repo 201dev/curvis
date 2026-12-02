@@ -15,12 +15,13 @@ Status di bawah hanya ditandai selesai jika kode, guard server, penulisan `audit
 ## Sprint 1 (1-7 Des 2026)
 - [x] Setup project Convex (`bunx convex dev` & `convex/_generated/*`)
 - [x] Seed data simulasi Kota & Kab. Semarang idempoten (`convex/seed.ts`) & 1-transaksi reset sandbox (`convex/sandbox.ts`) + aset visual bebas lisensi (`public/demo/`) + tes integrasi (`convex/seed.test.ts`)
-- [ ] `convex/auth.ts` + demo role switcher sandbox
-- [ ] F1 - Registri SPPG & Binary SLHS Gate (`convex/kitchens.ts` + UI)
+- [x] `convex/auth.ts` + demo role switcher sandbox (PBKDF2-SHA256, login email/password, login PIC sekolah + PIN, & `LoginPage`)
+- [x] F1 - Registri SPPG, 5 indikator IKL & Binary SLHS Gate (`convex/kitchens.ts`, `CommandCenterPage`, `KitchenPortalPage` hard-lock, & `PublicTransparencyPage` live badge)
 - [ ] F2 - Batch Passport, Nonce, Bank Sampel 2x24 jam, & 4-hour scheduler (`convex/batches.ts` + `KitchenPortalPage`)
 - [ ] F3 - Mobile PWA 15s SajiCheck, PCI 0-100%, Mode Cek Mandiri, QR scanner, & EXIF strip (`convex/prechecks.ts` + `SchoolScannerPage`)
 - [ ] F4 (Core) - Graduated Hold engine (`LOCAL_HOLD` -> `PRECAUTIONARY_HOLD`) + Full-Screen Hold Overlay (`convex/killswitch.ts`)
-- [ ] Integration test Convex untuk F1-F4 (`bun run test:convex`)
+- [x] Integration test Convex untuk Auth/RBAC & F1 Binary SLHS Gate (`convex/auth-kitchens.test.ts`)
+- [ ] Integration test Convex untuk F2-F4 (`bun run test:convex`)
 
 ## Sprint 2 (8-15 Des 2026)
 - [x] Daftar Gelombang II & unggah `WebApplication-NamaTim.pdf` (Issue #3 selesai)

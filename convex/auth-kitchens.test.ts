@@ -1,0 +1,312 @@
+/// <reference types="vite/client" />
+import { convexTest } from 'convex-test'
+import { ConvexError, type Value } from 'convex/values'
+import { describe, expect, it } from 'vitest'
+import { api, internal } from './_generated/api'
+import schema from './schema'
+import { verifyAuditChain } from '../src/lib/hashChain'
+
+const modules = import.meta.glob(['./**/*.ts', '!./**/*.test.ts'])
+
+async function expectConvexErrorCode(
+  promise: Promise<unknown>,
+  expectedCode: string,
+  expectedStatus?: number,
+) {
+  try {
+    await promise
+    expect.unreachable(`Expected ConvexError(${expectedCode})`)
+  } catch (err) {
+    expect(err).toBeInstanceOf(ConvexError)
+    const rawData = (err as ConvexError<Value>).data
+    const data = (
+      typeof rawData === 'string' ? JSON.parse(rawData) : rawData
+    ) as { code: string; status?: number; message: string }
+    expect(data.code).toBe(expectedCode)
+    if (expectedStatus !== undefined) {
+      expect(data.status).toBe(expectedStatus)
+    }
+  }
+}
+
+describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11-#12)', () => {
+  it('authenticates all 3 operational roles with PBKDF2 hashes, keeps public queries unauthenticated, and isolates sandbox role switch', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(internal.seed.seedAll, {})
+
+    // Public endpoints work without any auth token
+    const publicKitchens = await t.query(api.kitchens.listKitchens, { isSandbox: false })
+    expect(publicKitchens).toHaveLength(6)
+    const publicSchools = await t.query(api.auth.listLoginSchools, { isSandbox: false })
+    expect(publicSchools).toHaveLength(18)
+
+    // 1. sppg_operator email + password login
+    const sppgSession = await t.mutation(api.auth.login, {
+      email: 'sppg01@curvis.sim',
+      password: 'curvis-sppg01-demo',
+      expectedRole: 'sppg_operator',
+    })
+    expect(sppgSession.user.role).toBe('sppg_operator')
+    expect(sppgSession.user.isSandbox).toBe(false)
+    expect(sppgSession.user.kitchenId).toBeDefined()
+    expect('passwordHash' in sppgSession.user).toBe(false)
+
+    // Mismatched role tab rejected with 403 FORBIDDEN
+    await expectConvexErrorCode(
+      t.mutation(api.auth.login, {
+        email: 'sppg01@curvis.sim',
+        password: 'curvis-sppg01-demo',
+        expectedRole: 'regulator_auditor',
+      }),
+      'FORBIDDEN',
+      403,
+    )
+
+    // Wrong password rejected with 401 INVALID_CREDENTIALS
+    await expectConvexErrorCode(
+      t.mutation(api.auth.login, {
+        email: 'sppg01@curvis.sim',
+        password: 'wrong-password',
+      }),
+      'INVALID_CREDENTIALS',
+      401,
+    )
+
+    // 2. school_pic login with school selector + hashed PIN
+    const firstSchool = publicSchools.find((s) => s.npsn === '90330101')!
+    const picSession = await t.mutation(api.auth.loginSchoolPic, {
+      schoolId: firstSchool._id,
+      pin: '202601',
+    })
+    expect(picSession.user.role).toBe('school_pic')
+    expect(picSession.user.schoolId).toBe(firstSchool._id)
+
+    await expectConvexErrorCode(
+      t.mutation(api.auth.loginSchoolPic, {
+        schoolId: firstSchool._id,
+        pin: '999999',
+      }),
+      'INVALID_CREDENTIALS',
+      401,
+    )
+
+    // 3. regulator_auditor login + logout revokes session
+    const regSession = await t.mutation(api.auth.login, {
+      email: 'auditor@curvis.sim',
+      password: 'curvis-auditor-demo-2026',
+      expectedRole: 'regulator_auditor',
+    })
+    expect(regSession.user.role).toBe('regulator_auditor')
+
+    const resolved = await t.query(api.auth.currentUser, {
+      sessionToken: regSession.sessionToken,
+    })
+    expect(resolved?.entityCode).toBe('REG-SMG-01')
+
+    const logoutRes = await t.mutation(api.auth.logout, {
+      sessionToken: regSession.sessionToken,
+    })
+    expect(logoutRes.revoked).toBe(true)
+
+    const afterLogout = await t.query(api.auth.currentUser, {
+      sessionToken: regSession.sessionToken,
+    })
+    expect(afterLogout).toBeNull()
+
+    // 4. Sandbox role switcher strictly stays within isSandbox === true
+    const sbxReg = await t.mutation(api.auth.switchSandboxRole, {
+      role: 'regulator_auditor',
+    })
+    expect(sbxReg.user.isSandbox).toBe(true)
+    expect(sbxReg.user.role).toBe('regulator_auditor')
+  })
+
+  it('enforces server-side RBAC, kitchen ownership, partition isolation, and HTTP 403 SLHS hard-lock with SHA-256 audit logging', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(internal.seed.seedAll, {})
+
+    const kitchens = await t.query(api.kitchens.listKitchens, { isSandbox: false })
+    const tembalang = kitchens.find((k) => k.kitchenCode === 'SPPG-SMG-01')!
+    const banyumanik = kitchens.find((k) => k.kitchenCode === 'SPPG-SMG-02')!
+    const gunungpati = kitchens.find((k) => k.kitchenCode === 'SPPG-SMG-05')!
+    const ungaran = kitchens.find((k) => k.kitchenCode === 'SPPG-KSMG-06')!
+
+    const regSession = await t.mutation(api.auth.login, {
+      email: 'auditor@curvis.sim',
+      password: 'curvis-auditor-demo-2026',
+    })
+    const sppg1Session = await t.mutation(api.auth.login, {
+      email: 'sppg01@curvis.sim',
+      password: 'curvis-sppg01-demo',
+    })
+    const sppg5Session = await t.mutation(api.auth.login, {
+      email: 'sppg05@curvis.sim',
+      password: 'curvis-sppg05-demo',
+    })
+    const sppg6Session = await t.mutation(api.auth.login, {
+      email: 'sppg06@curvis.sim',
+      password: 'curvis-sppg06-demo',
+    })
+
+    // Cross-role attack: sppg_operator cannot mutate SLHS status (403 FORBIDDEN)
+    await expectConvexErrorCode(
+      t.mutation(api.kitchens.updateSlhsStatus, {
+        sessionToken: sppg1Session.sessionToken,
+        kitchenId: tembalang._id,
+        slhsStatus: 'SUSPENDED',
+        reason: 'Percobaan ubah status lintas peran oleh operator',
+      }),
+      'FORBIDDEN',
+      403,
+    )
+
+    // Unauthenticated call rejected with 401 AUTH_REQUIRED
+    await expectConvexErrorCode(
+      t.mutation(api.kitchens.updateSlhsStatus, {
+        sessionToken: 'invalid-token',
+        kitchenId: tembalang._id,
+        slhsStatus: 'SUSPENDED',
+        reason: 'Percobaan tanpa sesi valid',
+      }),
+      'AUTH_REQUIRED',
+      401,
+    )
+
+    // Cross-partition attack: Sandbox regulator cannot mutate production kitchen (403 FORBIDDEN)
+    const sbxRegSession = await t.mutation(api.auth.switchSandboxRole, {
+      role: 'regulator_auditor',
+    })
+    await expectConvexErrorCode(
+      t.mutation(api.kitchens.updateSlhsStatus, {
+        sessionToken: sbxRegSession.sessionToken,
+        kitchenId: tembalang._id,
+        slhsStatus: 'SUSPENDED',
+        reason: 'Percobaan lintas partisi sandbox ke produksi',
+      }),
+      'FORBIDDEN',
+      403,
+    )
+
+    // Cross-kitchen ownership attack: SPPG-01 operator cannot check gate for SPPG-02 (403 FORBIDDEN)
+    await expectConvexErrorCode(
+      t.mutation(api.kitchens.checkBatchCreationGate, {
+        sessionToken: sppg1Session.sessionToken,
+        kitchenId: banyumanik._id,
+      }),
+      'FORBIDDEN',
+      403,
+    )
+
+    // Baseline F1 Binary SLHS Gate: VALID passes, SUSPENDED & EXPIRED fail with HTTP 403 SLHS_NOT_VALID
+    const allowed = await t.mutation(api.kitchens.checkBatchCreationGate, {
+      sessionToken: sppg1Session.sessionToken,
+      kitchenId: tembalang._id,
+    })
+    expect(allowed.allowed).toBe(true)
+
+    await expectConvexErrorCode(
+      t.mutation(api.kitchens.checkBatchCreationGate, {
+        sessionToken: sppg5Session.sessionToken,
+        kitchenId: gunungpati._id,
+      }),
+      'SLHS_NOT_VALID',
+      403,
+    )
+
+    await expectConvexErrorCode(
+      t.mutation(api.kitchens.checkBatchCreationGate, {
+        sessionToken: sppg6Session.sessionToken,
+        kitchenId: ungaran._id,
+      }),
+      'SLHS_NOT_VALID',
+      403,
+    )
+
+    // Regulator suspends SPPG-01 & updates IKL -> immediately hard-locks SPPG-01 and logs SHA-256 audit
+    const suspendReason =
+      'Inspeksi mendadak menemukan kegagalan penahan suhu panas >60°C di ruang pengemasan.'
+    const updateRes = await t.mutation(api.kitchens.updateSlhsStatus, {
+      sessionToken: regSession.sessionToken,
+      kitchenId: tembalang._id,
+      slhsStatus: 'SUSPENDED',
+      iklChecklist: {
+        kitchenHygiene: true,
+        rawCookedSeparation: true,
+        tempControlReady: false,
+        cleanWaterVerified: true,
+        handlerCertified: true,
+      },
+      reason: suspendReason,
+    })
+    expect(updateRes.slhsStatus).toBe('SUSPENDED')
+
+    // SPPG-01 batch gate is now hard-blocked with 403 SLHS_NOT_VALID
+    await expectConvexErrorCode(
+      t.mutation(api.kitchens.checkBatchCreationGate, {
+        sessionToken: sppg1Session.sessionToken,
+        kitchenId: tembalang._id,
+      }),
+      'SLHS_NOT_VALID',
+      403,
+    )
+
+    // Live operator gate query and public detail query immediately reflect SUSPENDED + reason + IKL 4/5
+    const myGate = await t.query(api.kitchens.getMyKitchenGateStatus, {
+      sessionToken: sppg1Session.sessionToken,
+    })
+    expect(myGate.kitchen.slhsStatus).toBe('SUSPENDED')
+    expect(myGate.kitchen.iklScore).toBe(4)
+    expect(myGate.kitchen.latestSlhsReason).toBe(suspendReason)
+
+    const publicDetail = await t.query(api.kitchens.getKitchenDetail, {
+      kitchenId: tembalang._id,
+    })
+    expect(publicDetail?.kitchen.slhsStatus).toBe('SUSPENDED')
+    expect(publicDetail?.slhsAuditHistory[0]?.reason).toBe(suspendReason)
+
+    // Even if status is set to VALID, an expired slhsExpiresAt timestamp STILL blocks with 403 SLHS_NOT_VALID
+    await t.mutation(api.kitchens.updateSlhsStatus, {
+      sessionToken: regSession.sessionToken,
+      kitchenId: tembalang._id,
+      slhsStatus: 'VALID',
+      slhsExpiresAt: Date.now() - 60_000,
+      reason: 'Uji tepi: status VALID tetapi tanggal kedaluwarsa sudah lewat.',
+    })
+
+    await expectConvexErrorCode(
+      t.mutation(api.kitchens.checkBatchCreationGate, {
+        sessionToken: sppg1Session.sessionToken,
+        kitchenId: tembalang._id,
+      }),
+      'SLHS_NOT_VALID',
+      403,
+    )
+
+    // Entire SHA-256 hash-chain remains unbroken after multiple SLHS_UPDATED mutations
+    await t.run(async (ctx) => {
+      const logs = await ctx.db
+        .query('auditLogs')
+        .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', false))
+        .order('asc')
+        .collect()
+      const check = verifyAuditChain(
+        logs.map((row) => ({
+          prevHash: row.prevHash,
+          eventType: row.eventType,
+          entityType: row.entityType,
+          entityId: row.entityId,
+          actorRole: row.actorRole,
+          payloadCanonical: row.payloadJson,
+          createdAt: row.createdAt,
+          sha256Hash: row.sha256Hash,
+        })),
+      )
+      expect(check).toEqual({
+        valid: true,
+        checkedCount: logs.length,
+        brokenIndex: null,
+        reason: null,
+      })
+    })
+  })
+})

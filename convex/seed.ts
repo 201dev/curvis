@@ -3,11 +3,13 @@ import { internalMutation } from './_generated/server'
 import {
   populateSemarangPartition,
   seedCountsValidator,
+  upgradeLegacyDemoPasswords,
 } from './lib/seedData'
 
 const seedResultValidator = v.object({
   seeded: v.boolean(),
   alreadySeeded: v.boolean(),
+  upgradedDemoHashes: v.number(),
   datasetLabel: v.string(),
   counts: v.union(seedCountsValidator, v.null()),
 })
@@ -27,9 +29,11 @@ export const seedProduction = internalMutation({
       .first()
 
     if (existing) {
+      const upgradedDemoHashes = await upgradeLegacyDemoPasswords(ctx, false)
       return {
         seeded: false,
         alreadySeeded: true,
+        upgradedDemoHashes,
         datasetLabel: 'Data Simulasi Demonstrasi (Kota & Kab. Semarang)',
         counts: null,
       }
@@ -39,6 +43,7 @@ export const seedProduction = internalMutation({
     return {
       seeded: true,
       alreadySeeded: false,
+      upgradedDemoHashes: 0,
       datasetLabel: 'Data Simulasi Demonstrasi (Kota & Kab. Semarang)',
       counts,
     }
@@ -65,12 +70,14 @@ export const seedAll = internalMutation({
       ? {
           seeded: false,
           alreadySeeded: true,
+          upgradedDemoHashes: await upgradeLegacyDemoPasswords(ctx, false),
           datasetLabel: 'Data Simulasi Demonstrasi (Kota & Kab. Semarang)',
           counts: null,
         }
       : {
           seeded: true,
           alreadySeeded: false,
+          upgradedDemoHashes: 0,
           datasetLabel: 'Data Simulasi Demonstrasi (Kota & Kab. Semarang)',
           counts: await populateSemarangPartition(ctx, false),
         }
@@ -84,12 +91,14 @@ export const seedAll = internalMutation({
       ? {
           seeded: false,
           alreadySeeded: true,
+          upgradedDemoHashes: await upgradeLegacyDemoPasswords(ctx, true),
           datasetLabel: 'Mode Simulasi Sandbox (Kota & Kab. Semarang)',
           counts: null,
         }
       : {
           seeded: true,
           alreadySeeded: false,
+          upgradedDemoHashes: 0,
           datasetLabel: 'Mode Simulasi Sandbox (Kota & Kab. Semarang)',
           counts: await populateSemarangPartition(ctx, true),
         }
