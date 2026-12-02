@@ -23,13 +23,19 @@ Seluruh mutasi non-publik wajib memanggil server-side guard (`convex/lib/guards.
 ## 2. Kontrak Modul Convex
 
 ### `convex/auth.ts` *(Sprint 1)*
-- `mutation login({ email, password })` → membuat token sesi ter-hash SHA-256 di `sessions`.
-- `mutation switchSandboxRole({ role, schoolId?, kitchenId? })` → login instan khusus lingkungan **F7 Judge Sandbox** (`isSandbox: true`) agar juri menguji semua peran dalam 5 detik.
-- `query currentUser({ sessionToken })` → mengembalikan profil ringkas user aktif (tanpa hash password).
+- `mutation login({ email, password, expectedRole? })` → verifikasi PBKDF2-SHA256 & membuat token sesi ter-hash SHA-256 di `sessions`.
+- `mutation loginSchoolPic({ schoolId, pin })` → login ringan PIC Sekolah berbasis pilihan sekolah/NPSN + PIN ter-hash PBKDF2-SHA256.
+- `mutation switchSandboxRole({ role, schoolId?, kitchenId? })` → utilitas opsional backend/CLI khusus partisi `isSandbox: true` *(tidak diekspos ke UI publik; demo berjalan natural lewat `login` & `loginSchoolPic` pada data seed utama)*.
+- `mutation logout({ sessionToken })` → menghapus sesi aktif dari `sessions`.
+- `query currentUser({ sessionToken })` → mengembalikan profil ringkas user aktif (tanpa `passwordHash`).
+- `query listLoginSchools({ isSandbox })` → daftar sekolah Zero-PII untuk dropdown login PIC Sekolah.
 
 ### `convex/kitchens.ts` *(F1 - Sprint 1)*
-- `query listKitchens({ isSandbox, slhsStatus? })` → daftar entitas SPPG (zero nama individu).
-- `mutation updateSlhsStatus({ sessionToken, kitchenId, slhsStatus, slhsNumber, slhsExpiresAt, reason })` → guard `requireRole(['regulator_auditor'])` → update status + `recordAuditEvent('SLHS_UPDATED')`.
+- `query listKitchens({ isSandbox, slhsStatus?, district? })` → daftar publik entitas SPPG (zero-login, zero nama individu).
+- `query getKitchenDetail({ kitchenId })` → detail publik SLHS, 5 indikator IKL, sekolah binaan, & riwayat audit SHA-256.
+- `query getMyKitchenGateStatus({ sessionToken })` → langganan WebSocket real-time `sppg_operator` untuk hard-lock gerbang SLHS tanpa reload.
+- `mutation updateSlhsStatus({ sessionToken, kitchenId, slhsStatus, slhsNumber?, slhsExpiresAt?, iklChecklist?, reason })` → guard `requireRole(['regulator_auditor'])` + `requirePartitionMatch` → update status/IKL + `recordAuditEvent('SLHS_UPDATED')`.
+- `mutation checkBatchCreationGate({ sessionToken, kitchenId })` → guard `requireRole(['sppg_operator'])` + `requireKitchenOwnership` + `assertSppgSlhsValid` (menolak HTTP 403 `SLHS_NOT_VALID` bila non-VALID/kedaluwarsa).
 
 ### `convex/batches.ts` *(F2 - Sprint 1)*
 - `mutation generateUploadUrl({ sessionToken })` → menghasilkan signed URL Convex File Storage.
@@ -63,8 +69,7 @@ Seluruh mutasi non-publik wajib memanggil server-side guard (`convex/lib/guards.
 - `mutation submitPublicReport({ deliveryId, sppgId, category, noteEnum, photoId?, isSandbox })` → **Zero-PII** (tidak menyimpan nama/email/HP/IP; tidak pernah mengubah `foodBatches.status`).
 - `mutation submitSppgClarification({ sessionToken, sppgId, targetBatchId, responseText, supportingPhotoId? })` → guard `requireRole(['sppg_operator'])` → simpan **Hak Jawab** + `recordAuditEvent('SPPG_CLARIFIED')`.
 
-### `convex/auditTrail.ts` & `convex/sandbox.ts` *(F6 & F7 - Sprint 2)*
+### `convex/auditTrail.ts` & `convex/sandbox.ts` *(F6 Sprint 2 + Utilitas CLI)*
 - `query verifyChain({ isSandbox })` → memverifikasi seluruh rantai `auditLogs` via `verifyAuditChain()` (`src/lib/hashChain.ts`).
 - `query getIncidentDossier({ batchId })` → data lengkap Formulir 1 Permenkes 2/2013 + PCI + Hak Jawab + SHA-256 untuk cetak/PDF.
-- `mutation resetSandbox()` → menghapus & menanam ulang seluruh baris `isSandbox === true` (4 SPPG Semarang, 8 sekolah, batch aktif, & skenario siap uji).
-- `mutation fastForwardBatchTimer({ batchId, targetMinutesElapsed })` → khusus `isSandbox === true` untuk simulasi +2j15m / +4j10m <5 detik.
+- `mutation resetSandbox()` → utilitas backend/CLI terisolasi untuk mereset partisi `isSandbox === true` tanpa UI sandbox di web publik.

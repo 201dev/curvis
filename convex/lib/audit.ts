@@ -25,6 +25,7 @@ export interface AuditEventInput {
   readonly actorRole: string
   readonly payload: Record<string, unknown>
   readonly isSandbox: boolean
+  readonly createdAt?: number
 }
 
 /**
@@ -42,7 +43,9 @@ export async function recordAuditEvent(
     .first()
 
   const prevHash = latest?.sha256Hash ?? GENESIS_PREV_HASH
-  const createdAt = Date.now()
+  // Keep timestamps strictly monotonic so index order always matches hash-chain order.
+  const requestedAt = input.createdAt ?? Date.now()
+  const createdAt = latest ? Math.max(requestedAt, latest.createdAt + 1) : requestedAt
   const payloadCanonical = canonicalizePayload(input.payload)
   const sha256Hash = computeAuditHash({
     prevHash,

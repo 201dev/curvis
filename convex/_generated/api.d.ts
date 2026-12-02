@@ -8,9 +8,14 @@
  * @module
  */
 
+import type * as auth from "../auth.js";
+import type * as kitchens from "../kitchens.js";
 import type * as lib_audit from "../lib/audit.js";
 import type * as lib_guards from "../lib/guards.js";
+import type * as lib_seedData from "../lib/seedData.js";
 import type * as lib_tokens from "../lib/tokens.js";
+import type * as sandbox from "../sandbox.js";
+import type * as seed from "../seed.js";
 
 import type {
   ApiFromModules,
@@ -19,9 +24,14 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  auth: typeof auth;
+  kitchens: typeof kitchens;
   "lib/audit": typeof lib_audit;
   "lib/guards": typeof lib_guards;
+  "lib/seedData": typeof lib_seedData;
   "lib/tokens": typeof lib_tokens;
+  sandbox: typeof sandbox;
+  seed: typeof seed;
 }>;
 
 /**

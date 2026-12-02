@@ -7,7 +7,7 @@ Target pengumpulan penyisihan TECHCOMFEST 2027 adalah **18 Desember 2026 pukul 2
 | Fase | Tanggal | Fokus |
 | :--- | :--- | :--- |
 | Sprint 1 | 1-7 Des 2026 | Fondasi repo, auth/guards, audit chain, dan alur preventif inti (F1-F4) |
-| Sprint 2 | 8-15 Des 2026 | Papan transparansi publik, verifikasi audit/PDF, sandbox juri, polish UI, deploy (F5-F7) |
+| Sprint 2 | 8-15 Des 2026 | Papan transparansi publik, verifikasi audit/PDF, polish UI website jadi, deploy (F5-F6) |
 | Presentasi & Video | 16-18 Des 2026 | Code freeze, uji lintas perangkat, rekam/edit video demo, finalisasi slide, submit |
 
 ---
@@ -17,9 +17,9 @@ Target pengumpulan penyisihan TECHCOMFEST 2027 adalah **18 Desember 2026 pukul 2
 Target akhir Sprint 1: alur end-to-end berjalan di Convex nyata dari dapur SPPG (`SLHS VALID`) sampai 2 sekolah melaporkan anomali dan sekolah ke-3 menerima peringatan `PRECAUTIONARY_HOLD` secara real-time (<2 detik), dengan seluruh transisi tercatat di `auditLogs`.
 
 ### Backend (Convex)
-- [ ] Inisialisasi deployment Convex (`bunx convex dev`) dan generate `convex/_generated/*`
-- [ ] `convex/auth.ts`: login sesi dan demo role switcher terisolasi untuk sandbox
-- [ ] `convex/kitchens.ts` (F1): query daftar SPPG, update status SLHS biner, validasi `requireValidSlhs`
+- [x] Inisialisasi deployment Convex (`bunx convex dev`) dan generate `convex/_generated/*`
+- [x] `convex/auth.ts`: login sesi dan demo role switcher terisolasi untuk sandbox
+- [x] `convex/kitchens.ts` (F1): query daftar SPPG, update status SLHS biner, validasi `requireValidSlhs`
 - [ ] `convex/batches.ts` (F2): generator 4-digit nonce, `createBatch` dengan server timestamp `cookingFinishedAt`, validasi suhu >=60°C, upload URL foto menu & Bank Sampel 2x24 jam, jadwal `ctx.scheduler.runAt` untuk auto-hold 4 jam / 1 jam
 - [ ] `convex/prechecks.ts` & `convex/killswitch.ts` (F3-F4): validasi SPS-3 (`requireBatchRecipient`), Mode Cek Mandiri, perhitungan skor PCI, transisi `LOCAL_HOLD` -> `PRECAUTIONARY_HOLD` via kuorum `Q(N)` / clinical override, serta `autoExpireBatch`
 - [ ] Integration test untuk F1-F4 dan integritas `auditLogs` (`bun run test:convex`)
@@ -31,35 +31,35 @@ Target akhir Sprint 1: alur end-to-end berjalan di Convex nyata dari dapur SPPG 
 - [ ] Layar `PRECAUTIONARY_HOLD` full-screen dengan notifikasi audio/getar dan tombol konfirmasi amankan ompreng
 
 ### Command Center & Data Awal
-- [ ] Siapkan seed data simulasi Semarang (4 SPPG, 8 sekolah di Tembalang, Banyumanik, Pedurungan, Semarang Selatan, serta foto contoh)
+- [x] Siapkan seed data simulasi Kota & Kab. Semarang (6 SPPG, 18 sekolah di Tembalang, Banyumanik, Pedurungan, Semarang Tengah, Gunungpati, Ungaran, serta aset visual contoh)
 - [ ] `CommandCenterPage` inti (F1 & F4): toggle status SLHS biner dan grafik topologi `1 SPPG -> N Sekolah` (*Blast-Radius Graph*)
 - [ ] `LandingPage` dengan ringkasan data dan navigasi cepat ke tiap peran
 
 ### Checklist Selesai Sprint 1 (7 Des)
-- [ ] Dapur non-`VALID` ditolak saat membuat batch di UI maupun server (`SLHS_NOT_VALID`)
+- [x] Dapur non-`VALID` ditolak saat membuat batch di UI maupun server (`SLHS_NOT_VALID`)
 - [ ] Sekolah di luar daftar penerima ditolak mutasi (`FORBIDDEN_NOT_BATCH_RECIPIENT`)
 - [ ] Uji 3 tab/perangkat: laporan ke-1 masuk `LOCAL_HOLD`, laporan ke-2 memicu `PRECAUTIONARY_HOLD` di perangkat ke-3 <2 detik tanpa refresh
 - [ ] `bun run lint`, `bun test`, `bun run test:convex`, dan `bun run build` lulus
 
 ---
 
-## Sprint 2 (8-15 Desember 2026) - Transparansi, Audit, Sandbox & Deploy
+## Sprint 2 (8-15 Desember 2026) - Transparansi, Audit, Polish & Deploy
 
-Target akhir Sprint 2: semua fitur F1-F7 selesai dan stabil di URL produksi (Vercel + Convex Prod), siap direkam untuk video demo.
+Target akhir Sprint 2: semua fitur F1-F6 selesai dan stabil di URL produksi (Vercel + Convex Prod) dengan dataset seed Semarang yang tampil natural seperti website jadi, siap direkam untuk video demo.
 
 ### Backend (Convex)
 - [ ] `convex/transparency.ts` (F5): query publik tanpa login (tanpa akses `users`/`reporterIdentities`), laporan warga anonim tanpa PII, mutasi Hak Jawab SPPG, dan agregasi skor ketepatan waktu + rata-rata PCI
 - [ ] `convex/auditTrail.ts` (F6): verifikasi rantai SHA-256 dan agregasi data Incident Dossier
-- [ ] `convex/sandbox.ts` (F7): 3 skenario cepat (fast-forward timer HACCP, simulasi quorum hold, toggle SLHS) dan reset data `isSandbox === true`
 
-### Frontend Publik, Audit & Sandbox
+### Frontend Publik & Audit
 - [ ] `PublicTransparencyPage` (F5): peta SPPG Semarang, komparator foto menu acuan vs porsi sekolah + pagu Rp13.000/Rp15.000 + skor PCI + alergen, form laporan anonim, dan panel Hak Jawab SPPG
 - [ ] Panel verifier SHA-256 dan tampilan cetak/PDF Incident Dossier format Formulir 1 Permenkes (F6)
-- [ ] `JudgeSandboxDrawer` (F7) agar pengujian 3 skenario + reset bisa dilakukan dalam <60 detik
 - [ ] Penanganan state offline PWA (draf pre-check lokal + indikator offline)
 
+> **Catatan Kebijakan UI:** UI *Judge Sandbox* / halaman `/evaluasi` dihapus sengaja agar aplikasi tampil 100% seperti website layanan publik jadi; demo dan penjurian berjalan natural langsung di atas data seed `convex/seed.ts`.
+
 ### Administrasi, Polish & Deploy
-- [ ] Daftar Gelombang II dan unggah `WebApplication-NamaTim.pdf` (maks 8-9 Des)
+- [x] Daftar Gelombang II dan unggah `WebApplication-NamaTim.pdf` (Issue #3 selesai)
 - [ ] Perapian UI di viewport 375px dan 1440px, kontras warna, tap target >=44px, loading/empty/error state
 - [ ] Audit Lighthouse (target Performance >=90) dan deploy ke Vercel + Convex Production
 - [ ] Code freeze pada **15 Desember 2026 malam** (setelah ini hanya perbaikan bug kritis)
