@@ -139,3 +139,5 @@ export function HaccpCountdownGauge({
     </div>
   )
 }
+
+export const HaccpCountdownTimer = HaccpCountdownGauge

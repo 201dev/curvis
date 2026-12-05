@@ -5,6 +5,7 @@ import {
   ShieldBan,
   XCircle,
 } from 'lucide-react'
+import { SemanticBadge } from '@/components/ui/SemanticBadge'
 import {
   IKL_ITEMS,
   getEffectiveSlhsStatus,
@@ -26,36 +27,36 @@ export function SlhsStatusBadge({
 
   if (effective === 'VALID') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-safe-border bg-safe-bg px-2.5 py-1 text-xs font-bold text-safe">
+      <SemanticBadge tone="safe">
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
         <span>SLHS VALID</span>
-      </span>
+      </SemanticBadge>
     )
   }
 
   if (effective === 'SUSPENDED') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-critical-border bg-critical-bg px-2.5 py-1 text-xs font-bold text-critical">
+      <SemanticBadge tone="critical">
         <ShieldBan className="h-3.5 w-3.5 shrink-0" />
         <span>SLHS DITANGGUHKAN</span>
-      </span>
+      </SemanticBadge>
     )
   }
 
   if (effective === 'EXPIRED') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-critical-border bg-critical-bg px-2.5 py-1 text-xs font-bold text-critical">
+      <SemanticBadge tone="critical">
         <ClockAlert className="h-3.5 w-3.5 shrink-0" />
         <span>SLHS KEDALUWARSA</span>
-      </span>
+      </SemanticBadge>
     )
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-caution-border bg-caution-bg px-2.5 py-1 text-xs font-bold text-caution">
+    <SemanticBadge tone="caution">
       <HelpCircle className="h-3.5 w-3.5 shrink-0" />
       <span>BELUM TERVERIFIKASI</span>
-    </span>
+    </SemanticBadge>
   )
 }
 

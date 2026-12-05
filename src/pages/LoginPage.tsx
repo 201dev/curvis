@@ -12,6 +12,7 @@ import {
   useAuth,
   type UserRole,
 } from '@/app/authContext'
+import { EditorialCard } from '@/components/ui'
 
 type LoginTab = 'sppg' | 'school' | 'regulator'
 
@@ -129,18 +130,11 @@ export function LoginPage() {
 
         <div className="grid gap-6 lg:grid-cols-12">
           <section className="space-y-4 lg:col-span-5">
-            <div className="rounded-2xl border border-border bg-card p-6">
-              <p className="text-xs font-semibold uppercase tracking-widest text-safe">
-                Portal Akses Terverifikasi
-              </p>
-              <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-primary">
-                Masuk ke Layanan Curvis
-              </h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Pilih peran sesuai kewenangan Anda untuk mengelola sertifikasi dapur SPPG,
-                pemeriksaan penerimaan makanan sekolah, atau pengawasan kepatuhan wilayah.
-              </p>
-
+            <EditorialCard
+              eyebrow="Portal Akses Terverifikasi"
+              title="Masuk ke Layanan Curvis"
+              description="Pilih peran sesuai kewenangan Anda untuk mengelola sertifikasi dapur SPPG, pemeriksaan penerimaan makanan sekolah, atau pengawasan kepatuhan wilayah."
+            >
               <Link
                 to="/transparansi"
                 className="mt-6 flex min-h-12 items-center justify-between rounded-xl border border-safe-border bg-safe-bg px-4 py-3 text-sm font-semibold text-safe transition hover:opacity-95"
@@ -155,7 +149,7 @@ export function LoginPage() {
                 Orang tua dan masyarakat dapat memantau kepatuhan SLHS dapur SPPG tanpa perlu
                 masuk.
               </p>
-            </div>
+            </EditorialCard>
           </section>
 
           <section className="rounded-2xl border border-border bg-card p-5 sm:p-7 lg:col-span-7">

@@ -15,6 +15,7 @@ import { BatchPassportForm } from '@/components/BatchPassportForm'
 import { BatchQrCard } from '@/components/BatchQrCard'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { IklChecklistGrid, SlhsStatusBadge } from '@/components/StatusBadge'
+import { EmptyState, SkeletonCard, TouchButton } from '@/components/ui'
 import { getEffectiveSlhsStatus } from '@/lib/slhs'
 import { formatIdr, formatWib } from '@/lib/utils'
 
@@ -45,13 +46,12 @@ export function KitchenPortalPage() {
     <main className="site-container py-6 sm:py-8">
       <div className="mx-auto max-w-5xl space-y-5">
         {!isConvexReady ? (
-          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Layanan data sedang tidak terhubung. Muat ulang halaman beberapa saat lagi.
-          </div>
+          <EmptyState
+            title="Layanan data sedang tidak terhubung"
+            description="Muat ulang halaman beberapa saat lagi."
+          />
         ) : isLoadingUser ? (
-          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Memuat profil dapur SPPG...
-          </div>
+          <SkeletonCard lines={3} />
         ) : !isOperator ? (
           <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
             <p className="text-xs font-semibold uppercase tracking-widest text-safe">
@@ -66,19 +66,16 @@ export function KitchenPortalPage() {
                 : 'Kelola kepatuhan SLHS, checklist inspeksi kesehatan lingkungan, dan penerbitan Batch QR pengiriman ke sekolah binaan.'}
             </p>
             <div className="mt-5">
-              <Link
-                to="/masuk?tab=sppg"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
-              >
-                <KeyRound className="h-4 w-4" />
-                <span>Masuk Operator SPPG</span>
-              </Link>
+              <TouchButton asChild variant="primary">
+                <Link to="/masuk?tab=sppg">
+                  <KeyRound className="h-4 w-4" />
+                  <span>Masuk Operator SPPG</span>
+                </Link>
+              </TouchButton>
             </div>
           </section>
         ) : !gateData ? (
-          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Memuat status sertifikasi SLHS dapur Anda...
-          </div>
+          <SkeletonCard lines={4} />
         ) : (
           (() => {
             const { kitchen, assignedSchools } = gateData
@@ -195,13 +192,16 @@ export function KitchenPortalPage() {
                   </div>
 
                   {!batches ? (
-                    <p className="mt-4 text-sm text-muted-foreground">
-                      Memuat daftar batch dapur...
-                    </p>
+                    <div className="mt-4">
+                      <SkeletonCard lines={3} />
+                    </div>
                   ) : batches.length === 0 ? (
-                    <p className="mt-4 rounded-xl border border-border bg-background p-4 text-sm text-muted-foreground">
-                      Belum ada Batch Passport yang diterbitkan untuk dapur ini.
-                    </p>
+                    <EmptyState
+                      className="mt-4"
+                      icon={<QrCode className="h-5 w-5" />}
+                      title="Belum ada Batch Passport diterbitkan"
+                      description="Lengkapi formulir di atas untuk menyegel kloter masak dan menerbitkan kartu QR sekolah."
+                    />
                   ) : (
                     <div className="mt-4 space-y-6">
                       {batches.map((batch) => (

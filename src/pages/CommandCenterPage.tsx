@@ -17,6 +17,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatRoleLabel, getConvexErrorMessage, useAuth, type SafeUser } from '@/app/authContext'
 import { IklChecklistGrid, SlhsStatusBadge } from '@/components/StatusBadge'
+import { EmptyState, SkeletonCard } from '@/components/ui'
 import { getEffectiveSlhsStatus, type IklChecklist, type SlhsStatus } from '@/lib/slhs'
 import { cn, formatWib } from '@/lib/utils'
 
@@ -420,9 +421,10 @@ export function CommandCenterPage() {
         </section>
 
         {!isConvexReady ? (
-          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Layanan data sedang tidak terhubung. Muat ulang halaman beberapa saat lagi.
-          </div>
+          <EmptyState
+            title="Layanan data sedang tidak terhubung"
+            description="Muat ulang halaman beberapa saat lagi untuk mengakses pusat pengawasan."
+          />
         ) : (
           <>
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5">
@@ -456,13 +458,16 @@ export function CommandCenterPage() {
             <section className="grid gap-5 lg:grid-cols-12">
               <div className="min-w-0 space-y-3 lg:col-span-5">
                 {!kitchens ? (
-                  <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
-                    Memuat daftar dapur SPPG...
+                  <div className="space-y-3">
+                    <SkeletonCard lines={2} />
+                    <SkeletonCard lines={2} />
                   </div>
                 ) : kitchens.length === 0 ? (
-                  <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
-                    Tidak ada dapur SPPG yang cocok dengan filter saat ini.
-                  </div>
+                  <EmptyState
+                    icon={<Building2 className="h-5 w-5" />}
+                    title="Tidak ada dapur SPPG yang cocok"
+                    description="Ubah filter status SLHS atau pencarian kecamatan."
+                  />
                 ) : (
                   kitchens.map((kitchen) => {
                     const isSelected = kitchen._id === activeKitchenId
@@ -514,9 +519,11 @@ export function CommandCenterPage() {
 
               <div className="min-w-0 space-y-5 lg:col-span-7">
                 {!detail ? (
-                  <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-                    Pilih salah satu entitas dapur SPPG untuk melihat detail IKL dan status SLHS.
-                  </div>
+                  <EmptyState
+                    icon={<ClipboardList className="h-5 w-5" />}
+                    title="Pilih entitas dapur SPPG"
+                    description="Pilih salah satu dapur di panel kiri untuk melihat detail IKL, status SLHS, dan jejak audit SHA-256."
+                  />
                 ) : (
                   <>
                     <KitchenControlCard

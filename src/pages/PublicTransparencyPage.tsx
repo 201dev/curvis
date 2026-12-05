@@ -4,6 +4,7 @@ import { MapPin, ShieldCheck } from 'lucide-react'
 import { api } from '../../convex/_generated/api'
 import { useAuth } from '@/app/authContext'
 import { SlhsStatusBadge } from '@/components/StatusBadge'
+import { EmptyState, SkeletonCard } from '@/components/ui'
 import type { SlhsStatus } from '@/lib/slhs'
 import { cn, formatWib } from '@/lib/utils'
 
@@ -78,17 +79,22 @@ export function PublicTransparencyPage() {
         </section>
 
         {!isConvexReady ? (
-          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Layanan data sedang tidak terhubung. Muat ulang halaman beberapa saat lagi.
-          </div>
+          <EmptyState
+            title="Layanan data sedang tidak terhubung"
+            description="Muat ulang halaman beberapa saat lagi untuk menampilkan data kepatuhan SLHS."
+          />
         ) : !kitchens ? (
-          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Memuat data kepatuhan SLHS...
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <SkeletonCard lines={4} />
+            <SkeletonCard lines={4} />
+            <SkeletonCard lines={4} />
           </div>
         ) : kitchens.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Tidak ada entitas dapur SPPG yang cocok dengan filter tersebut.
-          </div>
+          <EmptyState
+            icon={<MapPin className="h-5 w-5" />}
+            title="Tidak ada dapur SPPG yang cocok"
+            description="Coba ubah filter status SLHS atau kata kunci kecamatan Semarang."
+          />
         ) : (
           <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {kitchens.map((kitchen) => (

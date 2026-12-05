@@ -13,6 +13,7 @@ import { api } from '../../convex/_generated/api'
 import { useAuth } from '@/app/authContext'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { SchoolPrecheckForm } from '@/components/SchoolPrecheckForm'
+import { EmptyState, SkeletonCard, TouchButton } from '@/components/ui'
 import { evaluateHaccpWindow } from '@/lib/haccp'
 import { formatIdr, formatWib } from '@/lib/utils'
 
@@ -31,8 +32,11 @@ export function BatchScanPage() {
   if (!isConvexReady) {
     return (
       <main className="site-container py-8">
-        <div className="mx-auto max-w-3xl rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-          Layanan data sedang tidak terhubung. Muat ulang halaman beberapa saat lagi.
+        <div className="mx-auto max-w-3xl">
+          <EmptyState
+            title="Layanan data sedang tidak terhubung"
+            description="Muat ulang halaman beberapa saat lagi."
+          />
         </div>
       </main>
     )
@@ -41,8 +45,8 @@ export function BatchScanPage() {
   if (lookup === undefined) {
     return (
       <main className="site-container py-8">
-        <div className="mx-auto max-w-3xl rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-          Memverifikasi paspor pengiriman QR...
+        <div className="mx-auto max-w-3xl">
+          <SkeletonCard lines={4} />
         </div>
       </main>
     )
@@ -51,24 +55,20 @@ export function BatchScanPage() {
   if (lookup === null) {
     return (
       <main className="site-container py-10">
-        <div className="mx-auto max-w-2xl rounded-2xl border border-critical-border bg-card p-6 sm:p-8">
-          <p className="text-xs font-bold uppercase tracking-wider text-critical">
-            Token QR Tidak Ditemukan
-          </p>
-          <h1 className="mt-1.5 text-xl font-bold text-primary">
-            Kode Pengiriman <span className="tabular-data">{qrToken || '-'}</span> tidak terdaftar
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Periksa kembali kode pada Kartu Passport Pangan atau pilih pengiriman langsung dari
-            daftar sekolah.
-          </p>
-          <Link
-            to="/sekolah"
-            className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Kembali ke Layanan Sekolah</span>
-          </Link>
+        <div className="mx-auto max-w-2xl">
+          <EmptyState
+            icon={<ShieldBan className="h-5 w-5 text-critical" />}
+            title={`Kode Pengiriman ${qrToken || '-'} tidak terdaftar`}
+            description="Periksa kembali kode pada Kartu Passport Pangan atau pilih pengiriman langsung dari daftar sekolah."
+            action={
+              <TouchButton asChild variant="primary">
+                <Link to="/sekolah">
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>Kembali ke Layanan Sekolah</span>
+                </Link>
+              </TouchButton>
+            }
+          />
         </div>
       </main>
     )
@@ -214,13 +214,14 @@ export function BatchScanPage() {
               <span className="tabular-data">{school.npsn}</span>). Masuk menggunakan akun PIC
               sekolah tersebut untuk mengirimkan hasil SajiCheck 15 detik.
             </p>
-            <Link
-              to="/masuk?tab=school"
-              className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
-            >
-              <KeyRound className="h-4 w-4" />
-              <span>Masuk PIC Sekolah</span>
-            </Link>
+            <div className="mt-4">
+              <TouchButton asChild variant="primary">
+                <Link to="/masuk?tab=school">
+                  <KeyRound className="h-4 w-4" />
+                  <span>Masuk PIC Sekolah</span>
+                </Link>
+              </TouchButton>
+            </div>
           </section>
         ) : !isAuthorizedRecipient ? (
           <section
