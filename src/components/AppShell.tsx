@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { KeyRound, LogOut } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
+import { SchoolHoldOverlay } from '@/components/SchoolHoldOverlay'
 import { LivePulseIndicator } from '@/components/ui/SemanticBadge'
 import { cn } from '@/lib/utils'
 
@@ -82,6 +83,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </div>
       </header>
+
+      <SchoolHoldOverlay />
 
       <div className="flex-1">{children}</div>
 

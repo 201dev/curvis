@@ -7,6 +7,7 @@ import {
   Hash,
   Lock,
   MapPin,
+  Network,
   Save,
   ShieldAlert,
   ShieldCheck,
@@ -16,6 +17,7 @@ import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatRoleLabel, getConvexErrorMessage, useAuth, type SafeUser } from '@/app/authContext'
+import { BlastRadiusGraph } from '@/components/BlastRadiusGraph'
 import { IklChecklistGrid, SlhsStatusBadge } from '@/components/StatusBadge'
 import { EmptyState, SkeletonCard } from '@/components/ui'
 import { getEffectiveSlhsStatus, type IklChecklist, type SlhsStatus } from '@/lib/slhs'
@@ -316,6 +318,7 @@ export function CommandCenterPage() {
   const [statusFilter, setStatusFilter] = useState<SlhsStatus | 'ALL'>('ALL')
   const [districtFilter, setDistrictFilter] = useState('')
   const [selectedKitchenId, setSelectedKitchenId] = useState<Id<'sppgKitchens'> | null>(null)
+  const [activeView, setActiveView] = useState<'blast' | 'registry'>('blast')
   const [nowMs] = useState(() => Date.now())
 
   const kitchens = useQuery(
@@ -427,6 +430,43 @@ export function CommandCenterPage() {
           />
         ) : (
           <>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveView('blast')}
+                className={cn(
+                  'inline-flex min-h-12 items-center gap-2 rounded-xl border px-4 text-xs font-bold transition sm:text-sm',
+                  activeView === 'blast'
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border bg-card text-primary hover:bg-secondary',
+                )}
+              >
+                <Network className="h-4 w-4" />
+                <span>Peta Dampak &amp; Penundaan Lintas Sekolah</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView('registry')}
+                className={cn(
+                  'inline-flex min-h-12 items-center gap-2 rounded-xl border px-4 text-xs font-bold transition sm:text-sm',
+                  activeView === 'registry'
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border bg-card text-primary hover:bg-secondary',
+                )}
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>Registri SPPG &amp; Gerbang SLHS</span>
+              </button>
+            </div>
+
+            {activeView === 'blast' ? (
+              <BlastRadiusGraph
+                isSandbox={isSandbox}
+                isRegulator={isRegulator}
+                sessionToken={sessionToken}
+              />
+            ) : (
+              <>
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5">
               <div className="flex flex-wrap gap-1.5">
                 {STATUS_FILTERS.map((item) => (
@@ -601,6 +641,8 @@ export function CommandCenterPage() {
                 )}
               </div>
             </section>
+              </>
+            )}
           </>
         )}
       </div>
