@@ -1,16 +1,10 @@
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
-import {
-  AlertTriangle,
-  ClipboardCheck,
-  KeyRound,
-  LogOut,
-  ShieldCheck,
-  Utensils,
-} from 'lucide-react'
-import { formatRoleLabel, useAuth } from '@/app/authContext'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { AlertTriangle, ClipboardCheck, ShieldCheck, Utensils } from 'lucide-react'
+import { AppShell } from '@/components/AppShell'
+import { EditorialCard, TouchButton } from '@/components/ui'
 import { BGN_BUDGET_TIERS } from '@/lib/haccp'
 import { computeRequiredQuorum } from '@/lib/quorum'
-import { cn, formatIdr } from '@/lib/utils'
+import { formatIdr } from '@/lib/utils'
 import { BatchScanPage } from '@/pages/BatchScanPage'
 import { CommandCenterPage } from '@/pages/CommandCenterPage'
 import { KitchenPortalPage } from '@/pages/KitchenPortalPage'
@@ -49,100 +43,10 @@ const ROLE_ROUTES = [
   },
 ] as const
 
-function TopBar() {
-  const { pathname } = useLocation()
-  const { user, logout } = useAuth()
-
-  const navItems = [
-    { to: '/transparansi', label: 'Publik' },
-    { to: '/dapur', label: 'Dapur SPPG' },
-    { to: '/sekolah', label: 'Sekolah' },
-    { to: '/pengawas', label: 'Pengawas' },
-  ] as const
-
-  return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur">
-      <div className="site-container flex min-h-16 flex-wrap items-center justify-between gap-2 py-2">
-        <Link
-          to="/"
-          className="flex items-center gap-2 font-semibold tracking-tight text-primary"
-        >
-          <img src="/favicon.svg" alt="" className="h-8 w-8 rounded-lg" />
-          <span className="text-lg">Curvis</span>
-          <span className="hidden rounded-full border border-border bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground md:inline-block">
-            Pengawasan Pangan MBG
-          </span>
-        </Link>
-
-        <nav aria-label="Navigasi utama" className="flex flex-wrap items-center gap-1 text-sm">
-          {navItems.map((item) => {
-            const active = pathname === item.to
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={cn(
-                  'inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs font-medium transition sm:px-3 sm:text-sm',
-                  active
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
-                )}
-              >
-                {item.label}
-              </Link>
-            )
-          })}
-
-          {user ? (
-            <div className="ml-1 flex items-center gap-1.5 rounded-xl border border-border bg-secondary px-2.5 py-1">
-              <span className="tabular-data hidden text-xs font-semibold text-primary sm:inline">
-                {user.entityCode}
-              </span>
-              <span className="hidden text-[11px] text-muted-foreground lg:inline">
-                ({formatRoleLabel(user.role)})
-              </span>
-              <button
-                type="button"
-                aria-label="Keluar dari sesi"
-                onClick={() => void logout()}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-card px-2 text-xs font-semibold text-foreground hover:bg-background"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Keluar</span>
-              </button>
-            </div>
-          ) : (
-            <Link
-              to="/masuk"
-              className="ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-primary bg-card px-3 text-xs font-semibold text-primary hover:bg-secondary sm:text-sm"
-            >
-              <KeyRound className="h-3.5 w-3.5" />
-              <span>Masuk</span>
-            </Link>
-          )}
-        </nav>
-      </div>
-    </header>
-  )
-}
-
-function SiteFooter() {
-  return (
-    <footer className="mt-auto border-t border-border bg-card">
-      <div className="site-container py-4 text-xs text-muted-foreground">
-        <p>
-          © 2026 Curvis · Platform Pengawasan Keamanan Pangan &amp; Transparansi Porsi MBG Wilayah
-          Kota &amp; Kab. Semarang. Data entitas yang ditampilkan merupakan data simulasi.
-        </p>
-      </div>
-    </footer>
-  )
-}
-
 function LandingShell() {
   return (
     <main className="site-container py-8 sm:py-12">
-      <section className="rounded-2xl border border-border bg-card p-6 sm:p-10">
+      <EditorialCard className="p-6 sm:p-10">
         <p className="text-xs font-semibold uppercase tracking-widest text-safe">
           Tata Kelola Preventif Keamanan Pangan · MBG
         </p>
@@ -156,18 +60,12 @@ function LandingShell() {
         </p>
 
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link
-            to="/transparansi"
-            className="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:opacity-95"
-          >
-            Buka Papan Transparansi
-          </Link>
-          <Link
-            to="/masuk"
-            className="inline-flex min-h-11 items-center rounded-xl border border-border bg-secondary px-5 text-sm font-semibold text-primary hover:bg-background"
-          >
-            Masuk Portal Operasional
-          </Link>
+          <TouchButton asChild variant="primary">
+            <Link to="/transparansi">Buka Papan Transparansi</Link>
+          </TouchButton>
+          <TouchButton asChild variant="secondary">
+            <Link to="/masuk">Masuk Portal Operasional</Link>
+          </TouchButton>
         </div>
 
         <div className="mt-8 grid gap-3 sm:grid-cols-3">
@@ -198,7 +96,7 @@ function LandingShell() {
             </p>
           </div>
         </div>
-      </section>
+      </EditorialCard>
 
       <section className="mt-8 grid gap-4 sm:grid-cols-2">
         {ROLE_ROUTES.map(({ to, title, tag, desc, icon: Icon }) => (
@@ -229,7 +127,7 @@ function LandingShell() {
 function NotFoundPage() {
   return (
     <main className="site-container py-14">
-      <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-8 text-center">
+      <EditorialCard className="mx-auto max-w-xl p-8 text-center">
         <p className="tabular-data text-xs font-semibold uppercase tracking-widest text-muted-foreground">
           404 · Halaman Tidak Ditemukan
         </p>
@@ -239,13 +137,12 @@ function NotFoundPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           Periksa kembali alamat halaman atau kembali ke beranda layanan Curvis.
         </p>
-        <Link
-          to="/"
-          className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
-        >
-          Kembali ke Beranda
-        </Link>
-      </div>
+        <div className="mt-6 flex justify-center">
+          <TouchButton asChild variant="primary">
+            <Link to="/">Kembali ke Beranda</Link>
+          </TouchButton>
+        </div>
+      </EditorialCard>
     </main>
   )
 }
@@ -253,22 +150,21 @@ function NotFoundPage() {
 export default function App() {
   return (
     <BrowserRouter>
-      <div className="flex min-h-svh flex-col bg-background text-foreground">
-        <TopBar />
-        <div className="flex-1">
-          <Routes>
-            <Route path="/" element={<LandingShell />} />
-            <Route path="/masuk" element={<LoginPage />} />
-            <Route path="/transparansi" element={<PublicTransparencyPage />} />
-            <Route path="/dapur" element={<KitchenPortalPage />} />
-            <Route path="/sekolah" element={<SchoolScannerPage />} />
-            <Route path="/scan/:qrToken" element={<BatchScanPage />} />
-            <Route path="/pengawas" element={<CommandCenterPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </div>
-        <SiteFooter />
-      </div>
+      <AppShell>
+        <Routes>
+          <Route path="/" element={<LandingShell />} />
+          <Route path="/masuk" element={<LoginPage />} />
+          <Route path="/transparansi" element={<PublicTransparencyPage />} />
+          <Route path="/dapur" element={<KitchenPortalPage />} />
+          <Route path="/sppg/*" element={<Navigate to="/dapur" replace />} />
+          <Route path="/sekolah" element={<SchoolScannerPage />} />
+          <Route path="/scan" element={<Navigate to="/sekolah" replace />} />
+          <Route path="/scan/:qrToken" element={<BatchScanPage />} />
+          <Route path="/pengawas" element={<CommandCenterPage />} />
+          <Route path="/regulator/*" element={<Navigate to="/pengawas" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </AppShell>
     </BrowserRouter>
   )
 }

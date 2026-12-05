@@ -14,6 +14,7 @@ import { formatRoleLabel, useAuth } from '@/app/authContext'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { QrCameraScanner } from '@/components/QrCameraScanner'
 import { SchoolPrecheckForm } from '@/components/SchoolPrecheckForm'
+import { EmptyState, SkeletonCard, TouchButton } from '@/components/ui'
 import { cn, formatIdr, formatWib } from '@/lib/utils'
 
 export function SchoolScannerPage() {
@@ -41,13 +42,12 @@ export function SchoolScannerPage() {
     <main className="site-container py-6 sm:py-8">
       <div className="mx-auto max-w-4xl space-y-5">
         {!isConvexReady ? (
-          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Layanan data sedang tidak terhubung. Muat ulang halaman beberapa saat lagi.
-          </div>
+          <EmptyState
+            title="Layanan data sedang tidak terhubung"
+            description="Muat ulang halaman beberapa saat lagi."
+          />
         ) : isLoadingUser ? (
-          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Memuat layanan sekolah...
-          </div>
+          <SkeletonCard lines={3} />
         ) : !isSchoolPic ? (
           <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
             <p className="text-xs font-semibold uppercase tracking-widest text-safe">
@@ -62,19 +62,15 @@ export function SchoolScannerPage() {
                 : 'Masuk dengan akun PIC Sekolah (pilih satuan pendidikan dan PIN) untuk memindai QR pengiriman, mengisi SajiCheck 15 detik, dan mencatat skor PCI.'}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <Link
-                to="/masuk?tab=school"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
-              >
-                <KeyRound className="h-4 w-4" />
-                <span>Masuk PIC Sekolah</span>
-              </Link>
-              <Link
-                to="/transparansi"
-                className="inline-flex min-h-11 items-center rounded-xl border border-border bg-secondary px-4 text-sm font-semibold text-primary"
-              >
-                Lihat Papan Transparansi
-              </Link>
+              <TouchButton asChild variant="primary">
+                <Link to="/masuk?tab=school">
+                  <KeyRound className="h-4 w-4" />
+                  <span>Masuk PIC Sekolah</span>
+                </Link>
+              </TouchButton>
+              <TouchButton asChild variant="secondary">
+                <Link to="/transparansi">Lihat Papan Transparansi</Link>
+              </TouchButton>
             </div>
           </section>
         ) : (
@@ -140,14 +136,25 @@ export function SchoolScannerPage() {
                   </div>
 
                   {!deliveries ? (
-                    <p className="mt-4 text-sm text-muted-foreground">
-                      Memuat daftar pengiriman sekolah...
-                    </p>
+                    <div className="mt-4">
+                      <SkeletonCard lines={3} />
+                    </div>
                   ) : deliveries.length === 0 ? (
-                    <p className="mt-4 rounded-xl border border-border bg-background p-4 text-sm text-muted-foreground">
-                      Belum ada pengiriman ber-QR untuk sekolah ini. Gunakan tab{' '}
-                      <strong>Mode Cek Mandiri</strong> jika dapur belum memakai Curvis.
-                    </p>
+                    <EmptyState
+                      className="mt-4"
+                      icon={<Utensils className="h-5 w-5" />}
+                      title="Belum ada pengiriman ber-QR untuk sekolah ini"
+                      description="Gunakan Mode Cek Mandiri apabila dapur SPPG belum menerbitkan Batch Passport QR."
+                      action={
+                        <TouchButton
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setActiveTab('unilateral')}
+                        >
+                          Buka Mode Cek Mandiri
+                        </TouchButton>
+                      }
+                    />
                   ) : (
                     <div className="mt-4 space-y-3">
                       {deliveries.map((item) => (
