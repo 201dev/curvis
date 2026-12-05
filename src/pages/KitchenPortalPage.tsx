@@ -1,32 +1,26 @@
 import { useEffect, useState } from 'react'
-import { useMutation, useQuery } from 'convex/react'
+import { useQuery } from 'convex/react'
 import {
   Building2,
-  CheckCircle2,
   KeyRound,
-  Lock,
+  Printer,
   QrCode,
   ShieldBan,
   ShieldCheck,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
-import { formatRoleLabel, getConvexErrorMessage, useAuth } from '@/app/authContext'
+import { formatRoleLabel, useAuth } from '@/app/authContext'
+import { BatchPassportForm } from '@/components/BatchPassportForm'
+import { BatchQrCard } from '@/components/BatchQrCard'
+import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { IklChecklistGrid, SlhsStatusBadge } from '@/components/StatusBadge'
 import { getEffectiveSlhsStatus } from '@/lib/slhs'
-import { formatWib } from '@/lib/utils'
+import { formatIdr, formatWib } from '@/lib/utils'
 
 export function KitchenPortalPage() {
   const { isConvexReady, sessionToken, user, isLoadingUser } = useAuth()
-
   const [nowMs, setNowMs] = useState(() => Date.now())
-  const [checkingGate, setCheckingGate] = useState(false)
-  const [gateProbeResult, setGateProbeResult] = useState<{
-    gateKey: string
-    kind: 'allowed' | 'blocked'
-    message: string
-  } | null>(null)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)
@@ -40,35 +34,12 @@ export function KitchenPortalPage() {
     isConvexReady && isOperator && sessionToken ? { sessionToken } : 'skip',
   )
 
-  const checkGateMutation = useMutation(api.kitchens.checkBatchCreationGate)
-  const currentGateKey = gateData
-    ? `${gateData.kitchen._id}:${gateData.kitchen.slhsStatus}:${gateData.kitchen.slhsExpiresAt}`
-    : ''
-  const visibleGateProbe =
-    gateProbeResult && gateProbeResult.gateKey === currentGateKey ? gateProbeResult : null
-
-  async function handleCheckServerGate() {
-    if (!sessionToken || !gateData) return
-    setCheckingGate(true)
-    try {
-      const res = await checkGateMutation({
-        sessionToken,
-        kitchenId: gateData.kitchen._id,
-      })
-      const message = `Kepatuhan SLHS ${res.kitchenCode} (${res.slhsNumber}) terverifikasi aktif. Dapur siap menerbitkan Batch Passport.`
-      setGateProbeResult({ gateKey: currentGateKey, kind: 'allowed', message })
-      toast.success(message)
-    } catch (err) {
-      const message = getConvexErrorMessage(
-        err,
-        'Penerbitan Batch QR ditolak karena status SLHS tidak valid.',
-      )
-      setGateProbeResult({ gateKey: currentGateKey, kind: 'blocked', message })
-      toast.error(message)
-    } finally {
-      setCheckingGate(false)
-    }
-  }
+  const batches = useQuery(
+    api.batches.listMyKitchenBatches,
+    isConvexReady && isOperator && sessionToken && gateData
+      ? { sessionToken, kitchenId: gateData.kitchen._id }
+      : 'skip',
+  )
 
   return (
     <main className="site-container py-6 sm:py-8">
@@ -124,7 +95,7 @@ export function KitchenPortalPage() {
                   <section
                     role="alert"
                     aria-live="assertive"
-                    className="rounded-2xl border-2 border-critical bg-critical-bg p-5 sm:p-6"
+                    className="print-hide rounded-2xl border-2 border-critical bg-critical-bg p-5 sm:p-6"
                   >
                     <div className="flex flex-wrap items-start gap-3">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-critical text-white">
@@ -165,7 +136,7 @@ export function KitchenPortalPage() {
                     </div>
                   </section>
                 ) : (
-                  <section className="rounded-2xl border border-safe-border bg-safe-bg p-5 sm:p-6">
+                  <section className="print-hide rounded-2xl border border-safe-border bg-safe-bg p-5 sm:p-6">
                     <div className="flex items-start gap-3">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-safe text-white">
                         <ShieldCheck className="h-6 w-6" />
@@ -192,64 +163,123 @@ export function KitchenPortalPage() {
                   </section>
                 )}
 
+                <BatchPassportForm
+                  sessionToken={sessionToken!}
+                  kitchenId={kitchen._id}
+                  assignedSchools={assignedSchools}
+                  isBlocked={isGateBlocked}
+                />
+
                 <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="print-hide flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="tabular-data text-xs font-semibold text-muted-foreground">
-                        {kitchen.kitchenCode} · {kitchen.district}
-                      </p>
-                      <h2 className="mt-0.5 text-lg font-bold text-primary">
-                        Penerbitan Batch Passport &amp; QR Pengiriman
+                      <h2 className="flex items-center gap-2 text-base font-bold text-primary sm:text-lg">
+                        <QrCode className="h-5 w-5" />
+                        <span>Batch Passport &amp; Kartu QR Sekolah ({batches?.length ?? 0})</span>
                       </h2>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {isGateBlocked
-                          ? 'Akses penerbitan batch dikunci otomatis hingga verifikasi SLHS selesai.'
-                          : 'Kepatuhan SLHS terpenuhi untuk segel kloter masak dan distribusi sekolah.'}
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Pantau hitung mundur jendela aman HACCP secara langsung dan unduh QR unik
+                        untuk tiap sekolah penerima.
                       </p>
                     </div>
-
-                    <button
-                      type="button"
-                      disabled={isGateBlocked || checkingGate}
-                      aria-disabled={isGateBlocked}
-                      onClick={() => void handleCheckServerGate()}
-                      className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-95 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
-                    >
-                      {isGateBlocked ? (
-                        <Lock className="h-4 w-4 text-critical" />
-                      ) : (
-                        <QrCode className="h-4 w-4" />
-                      )}
-                      <span>
-                        {isGateBlocked
-                          ? 'Terbitkan Batch QR (Terkunci)'
-                          : checkingGate
-                            ? 'Memverifikasi SLHS...'
-                            : 'Terbitkan Batch QR'}
-                      </span>
-                    </button>
+                    {batches && batches.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-background px-3.5 text-xs font-semibold text-primary hover:bg-secondary"
+                      >
+                        <Printer className="h-4 w-4" />
+                        <span>Cetak Kartu QR</span>
+                      </button>
+                    )}
                   </div>
 
-                  {visibleGateProbe && (
-                    <div
-                      role="status"
-                      className={
-                        visibleGateProbe.kind === 'allowed'
-                          ? 'mt-4 flex items-start gap-2 rounded-xl border border-safe-border bg-safe-bg p-3.5 text-sm text-safe'
-                          : 'mt-4 flex items-start gap-2 rounded-xl border border-critical-border bg-critical-bg p-3.5 text-sm text-critical'
-                      }
-                    >
-                      {visibleGateProbe.kind === 'allowed' ? (
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                      ) : (
-                        <ShieldBan className="mt-0.5 h-4 w-4 shrink-0" />
-                      )}
-                      <span>{visibleGateProbe.message}</span>
+                  {!batches ? (
+                    <p className="mt-4 text-sm text-muted-foreground">
+                      Memuat daftar batch dapur...
+                    </p>
+                  ) : batches.length === 0 ? (
+                    <p className="mt-4 rounded-xl border border-border bg-background p-4 text-sm text-muted-foreground">
+                      Belum ada Batch Passport yang diterbitkan untuk dapur ini.
+                    </p>
+                  ) : (
+                    <div className="mt-4 space-y-6">
+                      {batches.map((batch) => (
+                        <article
+                          key={batch._id}
+                          className="rounded-2xl border border-border bg-background/60 p-4 sm:p-5"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="tabular-data rounded-md bg-primary px-2.5 py-0.5 font-mono text-xs font-bold text-primary-foreground">
+                                  {batch.batchCode}
+                                </span>
+                                <span className="tabular-data rounded-md border border-border bg-card px-2 py-0.5 text-xs font-semibold text-primary">
+                                  {batch.portionTier === 'SMALL_13K'
+                                    ? 'Porsi Kecil Rp13.000'
+                                    : 'Porsi Besar Rp15.000'}
+                                </span>
+                                <span className="tabular-data rounded-md border border-safe-border bg-safe-bg px-2 py-0.5 text-xs font-semibold text-safe">
+                                  Suhu {batch.dispatchTempC.toFixed(1)} °C
+                                </span>
+                                {batch.sampleBankStored && (
+                                  <span className="rounded-md border border-safe-border bg-safe-bg px-2 py-0.5 text-xs font-semibold text-safe">
+                                    Bank Sampel 2×24j Tersimpan
+                                  </span>
+                                )}
+                              </div>
+                              <h3 className="mt-2 text-base font-bold text-primary">
+                                {batch.menuName}
+                              </h3>
+                              <p className="tabular-data mt-1 text-xs text-muted-foreground">
+                                Pagu BGN {formatIdr(batch.budgetTotalIdr)} (Bahan baku{' '}
+                                {formatIdr(batch.rawFoodBudgetIdr)}) · {batch.recipientCount}{' '}
+                                sekolah penerima
+                              </p>
+                              {batch.allergens.length > 0 && (
+                                <p className="mt-1 text-xs font-medium text-caution">
+                                  Alergen: {batch.allergens.join(', ')}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="w-full sm:w-80">
+                              <HaccpCountdownGauge
+                                cookingFinishedAt={batch.cookingFinishedAt}
+                                expiresAt={batch.expiresAt}
+                                holdingMethod={batch.holdingMethod}
+                                batchStatus={batch.status}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {batch.deliveries.map((delivery) => (
+                              <BatchQrCard
+                                key={delivery._id}
+                                qrToken={delivery.qrToken}
+                                schoolName={delivery.schoolName}
+                                npsn={delivery.npsn}
+                                portionCount={delivery.portionCount}
+                                batchCode={batch.batchCode}
+                                menuName={batch.menuName}
+                                budgetTotalIdr={batch.budgetTotalIdr}
+                                cookingFinishedAt={batch.cookingFinishedAt}
+                                expiresAt={batch.expiresAt}
+                                dispatchTempC={batch.dispatchTempC}
+                                allergens={batch.allergens}
+                                deliveryStatus={delivery.deliveryStatus}
+                              />
+                            ))}
+                          </div>
+                        </article>
+                      ))}
                     </div>
                   )}
                 </section>
 
-                <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+                <section className="print-hide rounded-2xl border border-border bg-card p-5 sm:p-6">
                   <div className="mb-3 flex items-center justify-between">
                     <h2 className="text-base font-bold text-primary">
                       Checklist Inspeksi Kesehatan Lingkungan ({kitchen.iklScore}/5)
@@ -261,7 +291,7 @@ export function KitchenPortalPage() {
                   <IklChecklistGrid checklist={kitchen.iklChecklist} />
                 </section>
 
-                <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+                <section className="print-hide rounded-2xl border border-border bg-card p-5 sm:p-6">
                   <h2 className="flex items-center gap-2 text-base font-bold text-primary">
                     <Building2 className="h-4 w-4" />
                     <span>Sekolah Penerima Terdaftar ({assignedSchools.length})</span>
