@@ -596,3 +596,194 @@ export const submitPrecheck = mutation({
     }
   },
 })
+
+const HOLD_ALERT_BATCH_STATUSES = new Set([
+  'LOCAL_HOLD',
+  'PRECAUTIONARY_HOLD',
+  'AUTO_HOLD_EXPIRED',
+  'OFFICIAL_RECALL_CLASS_I',
+])
+
+/**
+ * Confirms that the recipient school has secured all meal trays (`SECURED_ACK`)
+ * during an active hold/recall, appending `OMPRENG_SECURED_ACK` to `auditLogs`.
+ */
+export const confirmOmprengSecured = mutation({
+  args: {
+    sessionToken: v.string(),
+    deliveryId: v.id('batchDeliveries'),
+  },
+  returns: v.object({
+    deliveryId: v.id('batchDeliveries'),
+    deliveryStatus: v.literal('SECURED_ACK'),
+    securedAckAt: v.number(),
+  }),
+  handler: async (ctx, args) => {
+    const user = await requireRole(ctx, args.sessionToken, ['school_pic'])
+    if (!user.schoolId) {
+      fail('FORBIDDEN', 'Akun PIC sekolah belum terhubung ke satuan pendidikan.', 403)
+    }
+    const schoolId = user.schoolId
+    requireSchoolOwnership(user, schoolId)
+
+    const delivery = await ctx.db.get(args.deliveryId)
+    if (!delivery) {
+      fail('NOT_FOUND', 'Data pengiriman sekolah tidak ditemukan.', 404)
+    }
+    requirePartitionMatch(user, delivery.isSandbox)
+
+    const batch = await ctx.db.get(delivery.batchId)
+    if (!batch) {
+      fail('NOT_FOUND', 'Data batch pangan tidak ditemukan.', 404)
+    }
+
+    const verified = await requireBatchRecipient(ctx, batch._id, schoolId)
+    if (verified._id !== delivery._id) {
+      fail(
+        'FORBIDDEN_NOT_BATCH_RECIPIENT',
+        'Sekolah ini bukan penerima sah pengiriman tersebut.',
+        403,
+      )
+    }
+
+    if (delivery.deliveryStatus === 'SECURED_ACK' && delivery.securedAckAt) {
+      return {
+        deliveryId: delivery._id,
+        deliveryStatus: 'SECURED_ACK' as const,
+        securedAckAt: delivery.securedAckAt,
+      }
+    }
+
+    if (
+      !HOLD_ALERT_BATCH_STATUSES.has(batch.status) &&
+      delivery.deliveryStatus !== 'HOLD_LOCKED' &&
+      delivery.deliveryStatus !== 'ANOMALY_REPORTED'
+    ) {
+      fail(
+        'BATCH_NOT_IN_HOLD',
+        'Konfirmasi pengamanan ompreng hanya berlaku saat status penundaan aktif.',
+        409,
+      )
+    }
+
+    const now = Date.now()
+    const school = await ctx.db.get(schoolId)
+
+    await ctx.db.patch(delivery._id, {
+      deliveryStatus: 'SECURED_ACK',
+      securedAckAt: now,
+    })
+
+    await recordAuditEvent(ctx, {
+      entityType: 'batchDeliveries',
+      entityId: delivery._id,
+      eventType: 'OMPRENG_SECURED_ACK',
+      actorRole: 'school_pic',
+      payload: {
+        batchCode: batch.batchCode,
+        schoolNpsn: school?.npsn ?? user.entityCode,
+        deliveryId: delivery._id,
+        securedAckAt: now,
+      },
+      isSandbox: delivery.isSandbox,
+      createdAt: now,
+    })
+
+    return {
+      deliveryId: delivery._id,
+      deliveryStatus: 'SECURED_ACK' as const,
+      securedAckAt: now,
+    }
+  },
+})
+
+/**
+ * Reactive WebSocket subscription for school PIC devices (<2s broadcast).
+ * Emits `PRECAUTIONARY_HOLD` / `AUTO_HOLD_EXPIRED` / `OFFICIAL_RECALL_CLASS_I`
+ * for full-screen Hold Overlay and `LOCAL_HOLD` for silent internal inspection prompt.
+ */
+export const getSchoolActiveAlerts = query({
+  args: {
+    sessionToken: v.string(),
+  },
+  returns: v.array(
+    v.object({
+      deliveryId: v.id('batchDeliveries'),
+      batchId: v.id('foodBatches'),
+      batchCode: v.string(),
+      menuName: v.string(),
+      kitchenCode: v.string(),
+      kitchenName: v.string(),
+      stage: v.union(
+        v.literal('LOCAL_HOLD'),
+        v.literal('PRECAUTIONARY_HOLD'),
+        v.literal('AUTO_HOLD_EXPIRED'),
+        v.literal('OFFICIAL_RECALL_CLASS_I'),
+      ),
+      deliveryStatus: v.string(),
+      triggerReason: v.string(),
+      affectedSchoolsCount: v.number(),
+      triggeredAt: v.number(),
+      securedAckAt: v.union(v.number(), v.null()),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const user = await requireRole(ctx, args.sessionToken, ['school_pic'])
+    if (!user.schoolId) return []
+    const schoolId = user.schoolId
+    requireSchoolOwnership(user, schoolId)
+
+    const deliveries = await ctx.db
+      .query('batchDeliveries')
+      .withIndex('by_school_sandbox', (q) =>
+        q.eq('schoolId', schoolId).eq('isSandbox', user.isSandbox),
+      )
+      .order('desc')
+      .take(30)
+
+    const alerts = []
+    for (const delivery of deliveries) {
+      const batch = await ctx.db.get(delivery.batchId)
+      if (!batch || !HOLD_ALERT_BATCH_STATUSES.has(batch.status)) continue
+
+      const [kitchen, latestRecall] = await Promise.all([
+        ctx.db.get(batch.kitchenId),
+        ctx.db
+          .query('recallEvents')
+          .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
+          .order('desc')
+          .first(),
+      ])
+
+      const stage = batch.status as
+        | 'LOCAL_HOLD'
+        | 'PRECAUTIONARY_HOLD'
+        | 'AUTO_HOLD_EXPIRED'
+        | 'OFFICIAL_RECALL_CLASS_I'
+
+      const defaultReason =
+        stage === 'AUTO_HOLD_EXPIRED'
+          ? 'Batas waktu aman konsumsi HACCP telah terlampaui.'
+          : stage === 'LOCAL_HOLD'
+            ? 'Terdapat catatan pemeriksaan pada sekolah serumpun; lakukan SajiCheck prioritas.'
+            : 'Penundaan distribusi sementara diaktifkan untuk verifikasi sampel pangan.'
+
+      alerts.push({
+        deliveryId: delivery._id,
+        batchId: batch._id,
+        batchCode: batch.batchCode,
+        menuName: batch.menuName,
+        kitchenCode: kitchen?.kitchenCode ?? '-',
+        kitchenName: kitchen?.name ?? 'Dapur SPPG',
+        stage,
+        deliveryStatus: delivery.deliveryStatus,
+        triggerReason: latestRecall?.triggerReason ?? defaultReason,
+        affectedSchoolsCount: latestRecall?.affectedSchoolsCount ?? batch.recipientCount,
+        triggeredAt: latestRecall?.triggeredAt ?? batch.cookingFinishedAt,
+        securedAckAt: delivery.securedAckAt ?? null,
+      })
+    }
+
+    return alerts
+  },
+})

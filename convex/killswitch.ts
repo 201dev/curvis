@@ -1,8 +1,36 @@
-import { v } from 'convex/values'
-import { internalMutation } from './_generated/server'
+import { ConvexError, v } from 'convex/values'
+import { internalMutation, mutation, query } from './_generated/server'
+import { computeRequiredQuorum } from '../src/lib/quorum'
 import { recordAuditEvent } from './lib/audit'
+import { requirePartitionMatch, requireRole } from './lib/guards'
 
 const EXPIRABLE_BATCH_STATUSES = new Set(['SEALED_SAFE', 'WARNING_WINDOW', 'LOCAL_HOLD'])
+const ESCALATABLE_STATUSES = new Set([
+  'LOCAL_HOLD',
+  'PRECAUTIONARY_HOLD',
+  'AUTO_HOLD_EXPIRED',
+])
+const CLEARABLE_STATUSES = new Set([
+  'LOCAL_HOLD',
+  'PRECAUTIONARY_HOLD',
+  'AUTO_HOLD_EXPIRED',
+  'OFFICIAL_RECALL_CLASS_I',
+])
+
+const STATUS_PRIORITY: Record<string, number> = {
+  OFFICIAL_RECALL_CLASS_I: 0,
+  PRECAUTIONARY_HOLD: 1,
+  AUTO_HOLD_EXPIRED: 2,
+  LOCAL_HOLD: 3,
+  WARNING_WINDOW: 4,
+  SEALED_SAFE: 5,
+  RESOLVED_CLEARED: 6,
+  CLEARED_SERVED: 7,
+}
+
+function fail(code: string, message: string, status = 400): never {
+  throw new ConvexError({ code, message, status })
+}
 
 /**
  * Scheduled HACCP Golden-Hour auto-hold (4h AMBIENT, 1h AMBIENT_HOT_32C, 6h THERMAL_HOT_HOLD).
@@ -48,6 +76,17 @@ export const autoExpireBatch = internalMutation({
       }
     }
 
+    await ctx.db.insert('recallEvents', {
+      batchId: batch._id,
+      stage: 'PRECAUTIONARY_HOLD',
+      triggerType: 'TIME_EXPIRED',
+      triggerReason:
+        'Batas waktu aman konsumsi HACCP (SE Kepala BGN No. 16/2026) telah terlampaui; distribusi dikunci otomatis.',
+      affectedSchoolsCount: batch.recipientCount,
+      triggeredAt: now,
+      isSandbox: batch.isSandbox,
+    })
+
     await recordAuditEvent(ctx, {
       entityType: 'foodBatches',
       entityId: batch._id,
@@ -64,5 +103,322 @@ export const autoExpireBatch = internalMutation({
     })
 
     return { expired: true, status: 'AUTO_HOLD_EXPIRED' }
+  },
+})
+
+/**
+ * Stage 3 Escalation (PerBPOM No. 22/2025): `regulator_auditor` escalates an active
+ * hold/expired batch to `OFFICIAL_RECALL_CLASS_I` and writes `OFFICIAL_RECALL_ISSUED`
+ * to `auditLogs` in the same transaction.
+ */
+export const escalateOfficialRecall = mutation({
+  args: {
+    sessionToken: v.string(),
+    batchId: v.id('foodBatches'),
+    reason: v.string(),
+  },
+  returns: v.object({
+    batchId: v.id('foodBatches'),
+    status: v.literal('OFFICIAL_RECALL_CLASS_I'),
+    recallEventId: v.id('recallEvents'),
+  }),
+  handler: async (ctx, args) => {
+    const user = await requireRole(ctx, args.sessionToken, ['regulator_auditor'])
+    const batch = await ctx.db.get(args.batchId)
+    if (!batch) {
+      fail('NOT_FOUND', 'Batch pangan tidak ditemukan.', 404)
+    }
+    requirePartitionMatch(user, batch.isSandbox)
+
+    const reason = args.reason.trim()
+    if (reason.length < 10) {
+      fail(
+        'REASON_REQUIRED',
+        'Alasan penetapan penarikan resmi wajib diisi minimal 10 karakter.',
+        400,
+      )
+    }
+
+    if (!ESCALATABLE_STATUSES.has(batch.status)) {
+      fail(
+        'INVALID_STATE_TRANSITION',
+        'Eskalasi penarikan resmi hanya dapat dilakukan dari status tahan atau kedaluwarsa.',
+        409,
+      )
+    }
+
+    const now = Date.now()
+    await ctx.db.patch(batch._id, { status: 'OFFICIAL_RECALL_CLASS_I' })
+
+    const deliveries = await ctx.db
+      .query('batchDeliveries')
+      .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
+      .take(100)
+
+    for (const delivery of deliveries) {
+      if (delivery.deliveryStatus === 'IN_TRANSIT') {
+        await ctx.db.patch(delivery._id, { deliveryStatus: 'HOLD_LOCKED' })
+      }
+    }
+
+    const recallEventId = await ctx.db.insert('recallEvents', {
+      batchId: batch._id,
+      stage: 'OFFICIAL_RECALL_CLASS_I',
+      triggerType: 'REGULATOR_RECALL_PERBPOM_22_2025',
+      triggerReason: reason,
+      affectedSchoolsCount: batch.recipientCount,
+      triggeredAt: now,
+      isSandbox: batch.isSandbox,
+    })
+
+    await recordAuditEvent(ctx, {
+      entityType: 'foodBatches',
+      entityId: batch._id,
+      eventType: 'OFFICIAL_RECALL_ISSUED',
+      actorRole: 'regulator_auditor',
+      payload: {
+        batchCode: batch.batchCode,
+        previousStatus: batch.status,
+        nextStatus: 'OFFICIAL_RECALL_CLASS_I',
+        reason,
+        affectedSchoolsCount: batch.recipientCount,
+      },
+      isSandbox: batch.isSandbox,
+      createdAt: now,
+    })
+
+    return {
+      batchId: batch._id,
+      status: 'OFFICIAL_RECALL_CLASS_I' as const,
+      recallEventId,
+    }
+  },
+})
+
+/**
+ * Stage 3 Resolution: `regulator_auditor` clears a held/recalled/expired batch
+ * after sample verification (`RESOLVED_CLEARED`) with an official clearance note.
+ */
+export const clearBatchWithNote = mutation({
+  args: {
+    sessionToken: v.string(),
+    batchId: v.id('foodBatches'),
+    clearanceNote: v.string(),
+  },
+  returns: v.object({
+    batchId: v.id('foodBatches'),
+    status: v.literal('RESOLVED_CLEARED'),
+    recallEventId: v.id('recallEvents'),
+  }),
+  handler: async (ctx, args) => {
+    const user = await requireRole(ctx, args.sessionToken, ['regulator_auditor'])
+    const batch = await ctx.db.get(args.batchId)
+    if (!batch) {
+      fail('NOT_FOUND', 'Batch pangan tidak ditemukan.', 404)
+    }
+    requirePartitionMatch(user, batch.isSandbox)
+
+    const clearanceNote = args.clearanceNote.trim()
+    if (clearanceNote.length < 10) {
+      fail(
+        'CLEARANCE_NOTE_REQUIRED',
+        'Berita acara klarifikasi hasil pemeriksaan wajib diisi minimal 10 karakter.',
+        400,
+      )
+    }
+
+    if (!CLEARABLE_STATUSES.has(batch.status)) {
+      fail(
+        'INVALID_STATE_TRANSITION',
+        'Batch ini tidak sedang berada dalam status penundaan atau penarikan.',
+        409,
+      )
+    }
+
+    const now = Date.now()
+    await ctx.db.patch(batch._id, { status: 'RESOLVED_CLEARED' })
+
+    const recallEventId = await ctx.db.insert('recallEvents', {
+      batchId: batch._id,
+      stage: 'RESOLVED_CLEARED',
+      triggerType: 'REGULATOR_CLEARANCE',
+      triggerReason: 'Hasil verifikasi sampel dan tindak lanjut dinyatakan selesai oleh pengawas.',
+      affectedSchoolsCount: batch.recipientCount,
+      clearanceNote,
+      triggeredAt: now,
+      resolvedAt: now,
+      isSandbox: batch.isSandbox,
+    })
+
+    await recordAuditEvent(ctx, {
+      entityType: 'foodBatches',
+      entityId: batch._id,
+      eventType: 'BATCH_CLEARED',
+      actorRole: 'regulator_auditor',
+      payload: {
+        batchCode: batch.batchCode,
+        previousStatus: batch.status,
+        nextStatus: 'RESOLVED_CLEARED',
+        clearanceNote,
+      },
+      isSandbox: batch.isSandbox,
+      createdAt: now,
+    })
+
+    return {
+      batchId: batch._id,
+      status: 'RESOLVED_CLEARED' as const,
+      recallEventId,
+    }
+  },
+})
+
+/**
+ * Reactive Blast-Radius Graph feed (`1 Dapur SPPG -> N Sekolah`) for the Command Center.
+ * Zero-PII: institutional kitchen/school codes and aggregate node statuses only.
+ */
+export const listBlastRadiusFeed = query({
+  args: {
+    isSandbox: v.boolean(),
+  },
+  returns: v.array(
+    v.object({
+      batchId: v.id('foodBatches'),
+      batchCode: v.string(),
+      menuName: v.string(),
+      serviceDate: v.string(),
+      portionTier: v.union(v.literal('SMALL_13K'), v.literal('LARGE_15K')),
+      holdingMethod: v.union(
+        v.literal('AMBIENT'),
+        v.literal('AMBIENT_HOT_32C'),
+        v.literal('THERMAL_HOT_HOLD'),
+      ),
+      cookingFinishedAt: v.number(),
+      expiresAt: v.number(),
+      dispatchTempC: v.number(),
+      status: v.string(),
+      recipientCount: v.number(),
+      anomalySchoolCount: v.number(),
+      requiredQuorum: v.number(),
+      securedAckCount: v.number(),
+      kitchen: v.object({
+        _id: v.id('sppgKitchens'),
+        kitchenCode: v.string(),
+        name: v.string(),
+        district: v.string(),
+        slhsStatus: v.string(),
+      }),
+      latestRecall: v.union(
+        v.object({
+          stage: v.string(),
+          triggerType: v.string(),
+          triggerReason: v.string(),
+          clearanceNote: v.union(v.string(), v.null()),
+          triggeredAt: v.number(),
+          resolvedAt: v.union(v.number(), v.null()),
+        }),
+        v.null(),
+      ),
+      nodes: v.array(
+        v.object({
+          deliveryId: v.id('batchDeliveries'),
+          schoolId: v.id('schools'),
+          schoolName: v.string(),
+          npsn: v.string(),
+          portionCount: v.number(),
+          deliveryStatus: v.string(),
+          dispatchedAt: v.number(),
+          securedAckAt: v.union(v.number(), v.null()),
+        }),
+      ),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const batches = await ctx.db
+      .query('foodBatches')
+      .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', args.isSandbox))
+      .order('desc')
+      .take(20)
+
+    const sorted = [...batches].sort((a, b) => {
+      const pa = STATUS_PRIORITY[a.status] ?? 99
+      const pb = STATUS_PRIORITY[b.status] ?? 99
+      if (pa !== pb) return pa - pb
+      return b.cookingFinishedAt - a.cookingFinishedAt
+    })
+
+    const results = []
+    for (const batch of sorted) {
+      const [kitchen, deliveries, latestRecall] = await Promise.all([
+        ctx.db.get(batch.kitchenId),
+        ctx.db
+          .query('batchDeliveries')
+          .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
+          .take(50),
+        ctx.db
+          .query('recallEvents')
+          .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
+          .order('desc')
+          .first(),
+      ])
+
+      if (!kitchen) continue
+
+      const nodes = []
+      let securedAckCount = 0
+      for (const delivery of deliveries) {
+        const school = await ctx.db.get(delivery.schoolId)
+        if (delivery.deliveryStatus === 'SECURED_ACK') {
+          securedAckCount += 1
+        }
+        nodes.push({
+          deliveryId: delivery._id,
+          schoolId: delivery.schoolId,
+          schoolName: school?.name ?? 'Sekolah Penerima',
+          npsn: school?.npsn ?? '-',
+          portionCount: delivery.portionCount,
+          deliveryStatus: delivery.deliveryStatus,
+          dispatchedAt: delivery.dispatchedAt,
+          securedAckAt: delivery.securedAckAt ?? null,
+        })
+      }
+
+      results.push({
+        batchId: batch._id,
+        batchCode: batch.batchCode,
+        menuName: batch.menuName,
+        serviceDate: batch.serviceDate,
+        portionTier: batch.portionTier,
+        holdingMethod: batch.holdingMethod,
+        cookingFinishedAt: batch.cookingFinishedAt,
+        expiresAt: batch.expiresAt,
+        dispatchTempC: batch.dispatchTempC,
+        status: batch.status,
+        recipientCount: batch.recipientCount,
+        anomalySchoolCount: batch.anomalySchoolCount,
+        requiredQuorum: computeRequiredQuorum(batch.recipientCount),
+        securedAckCount,
+        kitchen: {
+          _id: kitchen._id,
+          kitchenCode: kitchen.kitchenCode,
+          name: kitchen.name,
+          district: kitchen.district,
+          slhsStatus: kitchen.slhsStatus,
+        },
+        latestRecall: latestRecall
+          ? {
+              stage: latestRecall.stage,
+              triggerType: latestRecall.triggerType,
+              triggerReason: latestRecall.triggerReason,
+              clearanceNote: latestRecall.clearanceNote ?? null,
+              triggeredAt: latestRecall.triggeredAt,
+              resolvedAt: latestRecall.resolvedAt ?? null,
+            }
+          : null,
+        nodes,
+      })
+    }
+
+    return results
   },
 })
