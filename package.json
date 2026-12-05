@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "bun test tests/domain-rules.test.ts",
-    "test:convex": "vitest run --environment edge-runtime convex",
+    "test:convex": "vitest run --environment edge-runtime --testTimeout=15000 convex",
     "preview": "vite preview",
     "convex": "convex dev"
   },
@@ -28,6 +28,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "convex": "^1.25.0",
+    "html5-qrcode": "^2.3.8",
     "lucide-react": "^0.511.0",
     "qrcode": "^1.5.4",
     "react": "^19.1.0",

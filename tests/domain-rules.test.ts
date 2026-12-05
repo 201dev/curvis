@@ -16,6 +16,7 @@ import {
   verifyAuditChain,
   type AuditChainRecord,
 } from '../src/lib/hashChain'
+import { extractQrToken } from '../src/lib/qrToken'
 
 describe('HACCP Golden-Hour Rules (SE BGN 16/2026 & Permenkes 2/2023)', () => {
   const cookedAt = 1_764_630_000_000
@@ -215,5 +216,16 @@ describe('SHA-256 Tamper-Evident Audit Hash-Chain', () => {
     const check = verifyAuditChain([tampered, e2])
     expect(check.valid).toBe(false)
     expect(check.brokenIndex).toBe(0)
+  })
+})
+
+describe('QR Delivery Token Extractor (F3 Scanner)', () => {
+  test('extracts token from full /scan/:qrToken URLs and raw tokens', () => {
+    expect(extractQrToken('https://curvis.id/scan/QR-90330101-ABC123?ref=card')).toBe(
+      'QR-90330101-ABC123',
+    )
+    expect(extractQrToken('/scan/QR-90330101-XYZ789#top')).toBe('QR-90330101-XYZ789')
+    expect(extractQrToken('  QR-90330101-RAW  ')).toBe('QR-90330101-RAW')
+    expect(extractQrToken('   ')).toBe('')
   })
 })

@@ -2,7 +2,8 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
 
 const MAX_EDGE_PX = 1280
-const MAX_COMPRESSED_BYTES = 300_000
+const MIN_EDGE_PX = 480
+export const MAX_COMPRESSED_BYTES = 300_000
 const QUALITY_STEPS = [0.82, 0.68, 0.52] as const
 
 export interface SanitizedPhotoResult {
@@ -36,25 +37,46 @@ function canvasToWebpBlob(canvas: HTMLCanvasElement, quality: number): Promise<B
  * before uploading to Convex File Storage (UU PDP compliance).
  */
 export async function stripExifAndCompressPhoto(file: File): Promise<SanitizedPhotoResult> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Berkas harus berupa gambar (JPEG, PNG, atau WebP).')
+  }
+
   const bitmap = await createImageBitmap(file)
   try {
     const originalWidth = bitmap.width
     const originalHeight = bitmap.height
-    const scale = Math.min(1, MAX_EDGE_PX / Math.max(originalWidth, originalHeight))
-    const width = Math.max(1, Math.round(originalWidth * scale))
-    const height = Math.max(1, Math.round(originalHeight * scale))
+    const initialScale = Math.min(1, MAX_EDGE_PX / Math.max(originalWidth, originalHeight))
+    let width = Math.max(1, Math.round(originalWidth * initialScale))
+    let height = Math.max(1, Math.round(originalHeight * initialScale))
 
     const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('Kanvas browser tidak tersedia untuk sanitasi foto.')
 
-    ctx.drawImage(bitmap, 0, 0, width, height)
+    let blob: Blob | null = null
 
-    let blob = await canvasToWebpBlob(canvas, QUALITY_STEPS[0])
-    for (let i = 1; i < QUALITY_STEPS.length && blob.size > MAX_COMPRESSED_BYTES; i += 1) {
-      blob = await canvasToWebpBlob(canvas, QUALITY_STEPS[i])
+    // Step down quality first, then downscale dimensions if still > 300 KB
+    for (let pass = 0; pass < 3; pass += 1) {
+      canvas.width = width
+      canvas.height = height
+      ctx.clearRect(0, 0, width, height)
+      ctx.drawImage(bitmap, 0, 0, width, height)
+
+      for (const quality of QUALITY_STEPS) {
+        blob = await canvasToWebpBlob(canvas, quality)
+        if (blob.size <= MAX_COMPRESSED_BYTES) break
+      }
+
+      if (blob && blob.size <= MAX_COMPRESSED_BYTES) break
+      if (Math.max(width, height) <= MIN_EDGE_PX) break
+
+      width = Math.max(MIN_EDGE_PX, Math.round(width * 0.75))
+      height = Math.max(1, Math.round((originalHeight / originalWidth) * width))
+    }
+
+    if (!blob) throw new Error('Gagal mengompresi foto bukti.')
+    if (blob.size > MAX_COMPRESSED_BYTES) {
+      throw new Error('Ukuran foto masih melebihi 300 KB setelah kompresi. Ambil ulang foto lebih dekat.')
     }
 
     const buffer = await blob.arrayBuffer()

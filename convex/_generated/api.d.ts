@@ -17,6 +17,7 @@ import type * as lib_guards from "../lib/guards.js";
 import type * as lib_seedData from "../lib/seedData.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as media from "../media.js";
+import type * as prechecks from "../prechecks.js";
 import type * as sandbox from "../sandbox.js";
 import type * as seed from "../seed.js";
 
@@ -36,6 +37,7 @@ declare const fullApi: ApiFromModules<{
   "lib/seedData": typeof lib_seedData;
   "lib/tokens": typeof lib_tokens;
   media: typeof media;
+  prechecks: typeof prechecks;
   sandbox: typeof sandbox;
   seed: typeof seed;
 }>;

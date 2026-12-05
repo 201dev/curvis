@@ -1,4 +1,4 @@
-import { BrowserRouter, Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import {
   AlertTriangle,
   ClipboardCheck,
@@ -11,10 +11,12 @@ import { formatRoleLabel, useAuth } from '@/app/authContext'
 import { BGN_BUDGET_TIERS } from '@/lib/haccp'
 import { computeRequiredQuorum } from '@/lib/quorum'
 import { cn, formatIdr } from '@/lib/utils'
+import { BatchScanPage } from '@/pages/BatchScanPage'
 import { CommandCenterPage } from '@/pages/CommandCenterPage'
 import { KitchenPortalPage } from '@/pages/KitchenPortalPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { PublicTransparencyPage } from '@/pages/PublicTransparencyPage'
+import { SchoolScannerPage } from '@/pages/SchoolScannerPage'
 
 const ROLE_ROUTES = [
   {
@@ -224,77 +226,6 @@ function LandingShell() {
   )
 }
 
-function SchoolWorkspacePage() {
-  const { user } = useAuth()
-  return (
-    <main className="site-container py-10">
-      <div className="mx-auto max-w-3xl rounded-2xl border border-border bg-card p-6 sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-widest text-safe">
-          Layanan Sekolah &amp; UKS
-        </p>
-        <h1 className="mt-1.5 text-2xl font-bold text-primary">
-          Pemeriksaan Penerimaan Makanan Sekolah (SajiCheck)
-        </h1>
-        {user?.role === 'school_pic' ? (
-          <div className="mt-4 rounded-xl border border-safe-border bg-safe-bg px-4 py-3.5 text-sm text-safe">
-            <p className="font-semibold">
-              Akun terverifikasi: {user.schoolName ?? user.entityCode}
-            </p>
-            <p className="tabular-data mt-0.5 text-xs">NPSN {user.entityCode}</p>
-          </div>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">
-            Masuk dengan akun PIC Sekolah (pilih satuan pendidikan dan PIN) untuk melakukan
-            pemeriksaan penerimaan makanan dan memantau notifikasi penundaan distribusi.
-          </p>
-        )}
-        <div className="mt-6 flex flex-wrap gap-3">
-          {user?.role !== 'school_pic' && (
-            <Link
-              to="/masuk?tab=school"
-              className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
-            >
-              Masuk PIC Sekolah
-            </Link>
-          )}
-          <Link
-            to="/transparansi"
-            className="inline-flex min-h-11 items-center rounded-xl border border-border bg-secondary px-4 text-sm font-semibold text-primary"
-          >
-            Lihat Status SPPG Wilayah
-          </Link>
-        </div>
-      </div>
-    </main>
-  )
-}
-
-function BatchScanPage() {
-  const { qrToken } = useParams()
-  return (
-    <main className="site-container py-10">
-      <div className="mx-auto max-w-3xl rounded-2xl border border-border bg-card p-8">
-        <p className="text-xs font-semibold uppercase tracking-widest text-safe">
-          Verifikasi Paspor Pengiriman
-        </p>
-        <h1 className="mt-1.5 text-2xl font-bold text-primary">
-          Kode Pengiriman <span className="tabular-data">{qrToken ?? '-'}</span>
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Silakan masuk menggunakan akun PIC Sekolah penerima untuk mencatat hasil pemeriksaan
-          penerimaan makanan.
-        </p>
-        <Link
-          to="/masuk?tab=school"
-          className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
-        >
-          Masuk sebagai PIC Sekolah
-        </Link>
-      </div>
-    </main>
-  )
-}
-
 function NotFoundPage() {
   return (
     <main className="site-container py-14">
@@ -330,7 +261,7 @@ export default function App() {
             <Route path="/masuk" element={<LoginPage />} />
             <Route path="/transparansi" element={<PublicTransparencyPage />} />
             <Route path="/dapur" element={<KitchenPortalPage />} />
-            <Route path="/sekolah" element={<SchoolWorkspacePage />} />
+            <Route path="/sekolah" element={<SchoolScannerPage />} />
             <Route path="/scan/:qrToken" element={<BatchScanPage />} />
             <Route path="/pengawas" element={<CommandCenterPage />} />
             <Route path="*" element={<NotFoundPage />} />

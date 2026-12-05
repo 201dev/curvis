@@ -18,6 +18,7 @@ import {
   requirePartitionMatch,
   requireRole,
   requireValidSlhs,
+  resolveAuth,
 } from './lib/guards'
 import { generateFourDigitNonce, NONCE_TTL_MS } from './lib/tokens'
 import { assertValidSha256Hex, validateStoredPhoto } from './media'
@@ -531,5 +532,178 @@ export const listMyKitchenBatches = query({
     }
 
     return results
+  },
+})
+
+/**
+ * Looks up a Food Batch Passport and school delivery by unique QR token
+ * for F3 15-second pre-check scanner & `/scan/:qrToken`.
+ * Zero-PII: exposes institutional kitchen/school data only; never reads `reporterIdentities`.
+ */
+export const getBatchByQrToken = query({
+  args: {
+    qrToken: v.string(),
+    sessionToken: v.optional(v.string()),
+  },
+  returns: v.union(
+    v.object({
+      delivery: v.object({
+        _id: v.id('batchDeliveries'),
+        qrToken: v.string(),
+        serviceDate: v.string(),
+        portionCount: v.number(),
+        deliveryStatus: v.string(),
+        dispatchedAt: v.number(),
+        securedAckAt: v.union(v.number(), v.null()),
+      }),
+      batch: v.object({
+        _id: v.id('foodBatches'),
+        batchCode: v.string(),
+        serviceDate: v.string(),
+        portionTier: portionTierValidator,
+        budgetTotalIdr: v.number(),
+        rawFoodBudgetIdr: v.number(),
+        menuName: v.string(),
+        allergens: v.array(v.string()),
+        plannedComponents: plannedComponentsValidator,
+        referencePhotoUrl: v.union(v.string(), v.null()),
+        sampleBankPhotoUrl: v.union(v.string(), v.null()),
+        holdingMethod: holdingMethodValidator,
+        maxSafeMinutes: v.number(),
+        cookingFinishedAt: v.number(),
+        expiresAt: v.number(),
+        dispatchTempC: v.number(),
+        sampleBankStored: v.boolean(),
+        status: v.string(),
+        recipientCount: v.number(),
+        anomalySchoolCount: v.number(),
+      }),
+      kitchen: v.object({
+        _id: v.id('sppgKitchens'),
+        kitchenCode: v.string(),
+        name: v.string(),
+        district: v.string(),
+        slhsStatus: v.string(),
+        slhsNumber: v.string(),
+      }),
+      school: v.object({
+        _id: v.id('schools'),
+        npsn: v.string(),
+        name: v.string(),
+        district: v.string(),
+        educationTier: portionTierValidator,
+        studentCount: v.number(),
+      }),
+      existingPrecheck: v.union(
+        v.object({
+          _id: v.id('schoolPrechecks'),
+          decision: v.string(),
+          pciScore: v.number(),
+          checkedAt: v.number(),
+        }),
+        v.null(),
+      ),
+      isAuthorizedRecipient: v.boolean(),
+    }),
+    v.null(),
+  ),
+  handler: async (ctx, args) => {
+    const token = args.qrToken.trim()
+    if (!token) return null
+
+    const delivery = await ctx.db
+      .query('batchDeliveries')
+      .withIndex('by_qr_token', (q) => q.eq('qrToken', token))
+      .unique()
+
+    if (!delivery) return null
+
+    const [batch, school] = await Promise.all([
+      ctx.db.get(delivery.batchId),
+      ctx.db.get(delivery.schoolId),
+    ])
+    if (!batch || !school) return null
+
+    const kitchen = await ctx.db.get(batch.kitchenId)
+    if (!kitchen) return null
+
+    const [refUrl, sampleUrl, precheck, authedUser] = await Promise.all([
+      batch.referencePhotoId
+        ? ctx.storage.getUrl(batch.referencePhotoId)
+        : Promise.resolve(batch.referencePhotoFallbackUrl ?? null),
+      batch.sampleBankPhotoId
+        ? ctx.storage.getUrl(batch.sampleBankPhotoId)
+        : Promise.resolve(batch.sampleBankPhotoFallbackUrl ?? null),
+      ctx.db
+        .query('schoolPrechecks')
+        .withIndex('by_delivery', (q) => q.eq('deliveryId', delivery._id))
+        .first(),
+      resolveAuth(ctx, args.sessionToken),
+    ])
+
+    const isAuthorizedRecipient =
+      authedUser !== null &&
+      authedUser.role === 'school_pic' &&
+      authedUser.schoolId === delivery.schoolId &&
+      authedUser.isSandbox === delivery.isSandbox
+
+    return {
+      delivery: {
+        _id: delivery._id,
+        qrToken: delivery.qrToken,
+        serviceDate: delivery.serviceDate,
+        portionCount: delivery.portionCount,
+        deliveryStatus: delivery.deliveryStatus,
+        dispatchedAt: delivery.dispatchedAt,
+        securedAckAt: delivery.securedAckAt ?? null,
+      },
+      batch: {
+        _id: batch._id,
+        batchCode: batch.batchCode,
+        serviceDate: batch.serviceDate,
+        portionTier: batch.portionTier,
+        budgetTotalIdr: batch.budgetTotalIdr,
+        rawFoodBudgetIdr: batch.rawFoodBudgetIdr,
+        menuName: batch.menuName,
+        allergens: batch.allergens,
+        plannedComponents: batch.plannedComponents,
+        referencePhotoUrl: refUrl,
+        sampleBankPhotoUrl: sampleUrl,
+        holdingMethod: batch.holdingMethod,
+        maxSafeMinutes: batch.maxSafeMinutes,
+        cookingFinishedAt: batch.cookingFinishedAt,
+        expiresAt: batch.expiresAt,
+        dispatchTempC: batch.dispatchTempC,
+        sampleBankStored: batch.sampleBankStored,
+        status: batch.status,
+        recipientCount: batch.recipientCount,
+        anomalySchoolCount: batch.anomalySchoolCount,
+      },
+      kitchen: {
+        _id: kitchen._id,
+        kitchenCode: kitchen.kitchenCode,
+        name: kitchen.name,
+        district: kitchen.district,
+        slhsStatus: kitchen.slhsStatus,
+        slhsNumber: kitchen.slhsNumber,
+      },
+      school: {
+        _id: school._id,
+        npsn: school.npsn,
+        name: school.name,
+        district: school.district,
+        educationTier: school.educationTier,
+        studentCount: school.studentCount,
+      },
+      existingPrecheck: precheck
+        ? {
+            _id: precheck._id,
+            decision: precheck.decision,
+            pciScore: precheck.pciScore,
+            checkedAt: precheck.checkedAt,
+          }
+        : null,
+      isAuthorizedRecipient,
+    }
   },
 })
