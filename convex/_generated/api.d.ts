@@ -20,6 +20,7 @@ import type * as media from "../media.js";
 import type * as prechecks from "../prechecks.js";
 import type * as sandbox from "../sandbox.js";
 import type * as seed from "../seed.js";
+import type * as transparency from "../transparency.js";
 
 import type {
   ApiFromModules,
@@ -40,6 +41,7 @@ declare const fullApi: ApiFromModules<{
   prechecks: typeof prechecks;
   sandbox: typeof sandbox;
   seed: typeof seed;
+  transparency: typeof transparency;
 }>;
 
 /**

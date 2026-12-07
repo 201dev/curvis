@@ -1,0 +1,773 @@
+import { ConvexError, v } from 'convex/values'
+import type { Doc } from './_generated/dataModel'
+import { mutation, query } from './_generated/server'
+import { computePci } from '../src/lib/pci'
+import {
+  ALLOWED_PUBLIC_NOTE_CODES,
+  mapBatchStatusForPublic,
+} from '../src/lib/transparency'
+import { recordAuditEvent } from './lib/audit'
+import {
+  requireKitchenOwnership,
+  requirePartitionMatch,
+  requireRole,
+} from './lib/guards'
+import { validateStoredPhoto } from './media'
+
+const slhsStatusValidator = v.union(
+  v.literal('VALID'),
+  v.literal('EXPIRED'),
+  v.literal('SUSPENDED'),
+  v.literal('UNVERIFIED'),
+)
+
+const portionTierValidator = v.union(v.literal('SMALL_13K'), v.literal('LARGE_15K'))
+
+const publicReportCategoryValidator = v.union(
+  v.literal('PORTION_MISMATCH'),
+  v.literal('SENSORY_CONCERN'),
+  v.literal('POST_MEAL_SYMPTOM_NOTE'),
+)
+
+const publicReportStatusValidator = v.union(
+  v.literal('DILAPORKAN'),
+  v.literal('DIVERIFIKASI'),
+  v.literal('DITINDAKLANJUTI'),
+)
+
+const publicBatchStatusValidator = v.union(
+  v.literal('SERVED_OR_ACTIVE'),
+  v.literal('HOLD_VERIFICATION'),
+  v.literal('HOLD_EXPIRED'),
+  v.literal('OFFICIAL_RECALL'),
+  v.literal('RESOLVED_CLEARED'),
+)
+
+const pciBreakdownValidator = v.object({
+  animalProtein: v.union(
+    v.literal('FULL'),
+    v.literal('MINIMAL'),
+    v.literal('MISSING'),
+    v.literal('UPF_SUBSTITUTED'),
+  ),
+  staple: v.union(v.literal('FULL'), v.literal('MINIMAL'), v.literal('MISSING')),
+  vegetable: v.union(v.literal('FULL'), v.literal('MINIMAL'), v.literal('MISSING')),
+  plantProtein: v.union(v.literal('FULL'), v.literal('MINIMAL'), v.literal('MISSING')),
+  fruit: v.union(v.literal('FULL'), v.literal('MISSING'), v.literal('UPF_SUBSTITUTED')),
+  menuMatchesPlan: v.boolean(),
+  quotaAndLabelComplete: v.boolean(),
+})
+
+function fail(code: string, message: string, status = 400): never {
+  throw new ConvexError({ code, message, status })
+}
+
+function countIklScore(checklist: Doc<'sppgKitchens'>['iklChecklist']): number {
+  return [
+    checklist.kitchenHygiene,
+    checklist.rawCookedSeparation,
+    checklist.tempControlReady,
+    checklist.cleanWaterVerified,
+    checklist.handlerCertified,
+  ].filter(Boolean).length
+}
+
+function parseLatestAuditReason(payloadJson: string): string | null {
+  try {
+    const parsed = JSON.parse(payloadJson) as Record<string, unknown>
+    return typeof parsed.reason === 'string' ? parsed.reason : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * F5 Public Transparency Board query (`Zero-Login`, `Zero-PII`, `Zero-Individual-Naming`).
+ * NEVER accesses `users`, `sessions`, or `reporterIdentities`.
+ * Maps internal `LOCAL_HOLD` strictly to neutral public status (Putusan MK 115/2024).
+ */
+export const getPublicBoard = query({
+  args: {
+    isSandbox: v.boolean(),
+    district: v.optional(v.string()),
+    slhsStatus: v.optional(slhsStatusValidator),
+  },
+  returns: v.object({
+    summary: v.object({
+      totalKitchens: v.number(),
+      validSlhsCount: v.number(),
+      totalSchools: v.number(),
+      avgPciScore: v.union(v.number(), v.null()),
+      onTimeRatePct: v.union(v.number(), v.null()),
+      totalPublishedBatches: v.number(),
+      openReportsCount: v.number(),
+      clarificationsCount: v.number(),
+    }),
+    kitchens: v.array(
+      v.object({
+        _id: v.id('sppgKitchens'),
+        kitchenCode: v.string(),
+        name: v.string(),
+        district: v.string(),
+        lat: v.number(),
+        lng: v.number(),
+        slhsStatus: slhsStatusValidator,
+        slhsNumber: v.string(),
+        slhsExpiresAt: v.number(),
+        dailyCapacity: v.number(),
+        iklChecklist: v.object({
+          kitchenHygiene: v.boolean(),
+          rawCookedSeparation: v.boolean(),
+          tempControlReady: v.boolean(),
+          cleanWaterVerified: v.boolean(),
+          handlerCertified: v.boolean(),
+        }),
+        iklScore: v.number(),
+        assignedSchools: v.array(
+          v.object({
+            _id: v.id('schools'),
+            npsn: v.string(),
+            name: v.string(),
+            district: v.string(),
+            educationTier: portionTierValidator,
+            studentCount: v.number(),
+            lat: v.number(),
+            lng: v.number(),
+          }),
+        ),
+        avgPciScore: v.union(v.number(), v.null()),
+        onTimeRatePct: v.union(v.number(), v.null()),
+        latestBatchPublicStatus: publicBatchStatusValidator,
+        latestBatchPublicLabel: v.string(),
+        latestSlhsReason: v.union(v.string(), v.null()),
+        batchesCount: v.number(),
+        clarificationsCount: v.number(),
+        publicReportsCount: v.number(),
+      }),
+    ),
+    janjiVsSajiCards: v.array(
+      v.object({
+        batchId: v.id('foodBatches'),
+        batchCode: v.string(),
+        serviceDate: v.string(),
+        kitchenId: v.id('sppgKitchens'),
+        kitchenCode: v.string(),
+        kitchenName: v.string(),
+        kitchenDistrict: v.string(),
+        kitchenSlhsStatus: slhsStatusValidator,
+        menuName: v.string(),
+        portionTier: portionTierValidator,
+        budgetTotalIdr: v.number(),
+        rawFoodBudgetIdr: v.number(),
+        allergens: v.array(v.string()),
+        plannedComponents: v.object({
+          stapleCarb: v.string(),
+          animalProtein: v.string(),
+          plantProtein: v.string(),
+          vegetable: v.string(),
+          freshFruit: v.string(),
+        }),
+        holdingMethod: v.union(
+          v.literal('AMBIENT'),
+          v.literal('AMBIENT_HOT_32C'),
+          v.literal('THERMAL_HOT_HOLD'),
+        ),
+        cookingFinishedAt: v.number(),
+        expiresAt: v.number(),
+        dispatchTempC: v.number(),
+        sampleBankStored: v.boolean(),
+        publicStatus: publicBatchStatusValidator,
+        publicStatusLabel: v.string(),
+        publicStatusTone: v.union(
+          v.literal('safe'),
+          v.literal('caution'),
+          v.literal('critical'),
+          v.literal('neutral'),
+        ),
+        referencePhotoUrl: v.union(v.string(), v.null()),
+        sampleBankPhotoUrl: v.union(v.string(), v.null()),
+        avgPciScore: v.union(v.number(), v.null()),
+        precheckCount: v.number(),
+        schoolSamples: v.array(
+          v.object({
+            precheckId: v.id('schoolPrechecks'),
+            deliveryId: v.union(v.id('batchDeliveries'), v.null()),
+            schoolId: v.id('schools'),
+            schoolName: v.string(),
+            npsn: v.string(),
+            portionCount: v.union(v.number(), v.null()),
+            pciScore: v.number(),
+            pciBand: v.union(
+              v.literal('COMPLIANT'),
+              v.literal('NEEDS_REVIEW'),
+              v.literal('DEVIATION_FLAG'),
+            ),
+            pciBreakdown: pciBreakdownValidator,
+            decision: v.union(v.literal('PASS'), v.literal('WARN'), v.literal('ANOMALY')),
+            actualPhotoUrl: v.union(v.string(), v.null()),
+            checkedAt: v.number(),
+            withinTimeWindow: v.boolean(),
+          }),
+        ),
+        clarifications: v.array(
+          v.object({
+            _id: v.id('sppgClarifications'),
+            sppgCode: v.string(),
+            sppgName: v.string(),
+            responseText: v.string(),
+            supportingPhotoUrl: v.union(v.string(), v.null()),
+            createdAt: v.number(),
+          }),
+        ),
+        publicReportsCount: v.number(),
+      }),
+    ),
+    recentPublicReports: v.array(
+      v.object({
+        _id: v.id('publicReports'),
+        sppgId: v.id('sppgKitchens'),
+        kitchenCode: v.string(),
+        kitchenName: v.string(),
+        schoolId: v.id('schools'),
+        schoolName: v.string(),
+        deliveryId: v.union(v.id('batchDeliveries'), v.null()),
+        category: publicReportCategoryValidator,
+        noteCode: v.string(),
+        status: publicReportStatusValidator,
+        createdAt: v.number(),
+      }),
+    ),
+  }),
+  handler: async (ctx, args) => {
+    const statusFilter = args.slhsStatus
+    const rawKitchens = statusFilter
+      ? await ctx.db
+          .query('sppgKitchens')
+          .withIndex('by_sandbox_status', (q) =>
+            q.eq('isSandbox', args.isSandbox).eq('slhsStatus', statusFilter),
+          )
+          .take(50)
+      : await ctx.db
+          .query('sppgKitchens')
+          .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', args.isSandbox))
+          .take(50)
+
+    const districtNeedle = args.district?.trim().toLowerCase()
+    const filteredKitchens = (
+      districtNeedle
+        ? rawKitchens.filter((k) => k.district.toLowerCase().includes(districtNeedle))
+        : rawKitchens
+    ).sort((a, b) => a.kitchenCode.localeCompare(b.kitchenCode))
+
+    const kitchenMap = new Map(filteredKitchens.map((k) => [k._id, k]))
+
+    const [allSchools, allPrechecks, allPublicReports, allClarifications] = await Promise.all([
+      ctx.db
+        .query('schools')
+        .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
+        .take(200),
+      ctx.db
+        .query('schoolPrechecks')
+        .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
+        .order('desc')
+        .take(250),
+      ctx.db
+        .query('publicReports')
+        .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
+        .order('desc')
+        .take(100),
+      ctx.db
+        .query('sppgClarifications')
+        .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
+        .order('desc')
+        .take(100),
+    ])
+
+    const schoolMap = new Map(allSchools.map((s) => [s._id, s]))
+
+    const schoolsByKitchen = new Map<string, Doc<'schools'>[]>()
+    for (const s of allSchools) {
+      const list = schoolsByKitchen.get(s.assignedKitchenId) ?? []
+      list.push(s)
+      schoolsByKitchen.set(s.assignedKitchenId, list)
+    }
+
+    const prechecksByKitchen = new Map<string, Doc<'schoolPrechecks'>[]>()
+    for (const p of allPrechecks) {
+      const list = prechecksByKitchen.get(p.kitchenId) ?? []
+      list.push(p)
+      prechecksByKitchen.set(p.kitchenId, list)
+    }
+
+    const reportsByKitchen = new Map<string, Doc<'publicReports'>[]>()
+    for (const r of allPublicReports) {
+      const list = reportsByKitchen.get(r.sppgId) ?? []
+      list.push(r)
+      reportsByKitchen.set(r.sppgId, list)
+    }
+
+    const clarificationsByKitchen = new Map<string, Doc<'sppgClarifications'>[]>()
+    const clarificationsByBatch = new Map<string, Doc<'sppgClarifications'>[]>()
+    for (const c of allClarifications) {
+      const kList = clarificationsByKitchen.get(c.sppgId) ?? []
+      kList.push(c)
+      clarificationsByKitchen.set(c.sppgId, kList)
+
+      const bList = clarificationsByBatch.get(c.targetBatchId) ?? []
+      bList.push(c)
+      clarificationsByBatch.set(c.targetBatchId, bList)
+    }
+
+    const kitchenSummaries = []
+    const candidateBatches: Doc<'foodBatches'>[] = []
+
+    let sumPciAll = 0
+    let countPciAll = 0
+    let onTimeCountAll = 0
+    let totalSchoolsCount = 0
+
+    for (const kitchen of filteredKitchens) {
+      const [kitchenBatches, latestSlhsAudit] = await Promise.all([
+        ctx.db
+          .query('foodBatches')
+          .withIndex('by_kitchen', (q) => q.eq('kitchenId', kitchen._id))
+          .order('desc')
+          .take(10),
+        ctx.db
+          .query('auditLogs')
+          .withIndex('by_entity', (q) =>
+            q.eq('entityType', 'sppgKitchens').eq('entityId', kitchen._id),
+          )
+          .order('desc')
+          .first(),
+      ])
+
+      const partitionBatches = kitchenBatches.filter((b) => b.isSandbox === args.isSandbox)
+      candidateBatches.push(...partitionBatches)
+
+      const kPrechecks = prechecksByKitchen.get(kitchen._id) ?? []
+      const avgPciScore =
+        kPrechecks.length > 0
+          ? Math.round(kPrechecks.reduce((acc, row) => acc + row.pciScore, 0) / kPrechecks.length)
+          : null
+      const onTimeRatePct =
+        kPrechecks.length > 0
+          ? Math.round(
+              (kPrechecks.filter((row) => row.safetyChecks.withinTimeWindow).length /
+                kPrechecks.length) *
+                100,
+            )
+          : null
+
+      for (const p of kPrechecks) {
+        sumPciAll += p.pciScore
+        countPciAll += 1
+        if (p.safetyChecks.withinTimeWindow) onTimeCountAll += 1
+      }
+
+      const assigned = (schoolsByKitchen.get(kitchen._id) ?? []).sort((a, b) =>
+        a.npsn.localeCompare(b.npsn),
+      )
+      totalSchoolsCount += assigned.length
+
+      const latestBatch = partitionBatches[0]
+      const mappedLatest = mapBatchStatusForPublic(latestBatch?.status ?? 'SEALED_SAFE')
+
+      kitchenSummaries.push({
+        _id: kitchen._id,
+        kitchenCode: kitchen.kitchenCode,
+        name: kitchen.name,
+        district: kitchen.district,
+        lat: kitchen.lat,
+        lng: kitchen.lng,
+        slhsStatus: kitchen.slhsStatus,
+        slhsNumber: kitchen.slhsNumber,
+        slhsExpiresAt: kitchen.slhsExpiresAt,
+        dailyCapacity: kitchen.dailyCapacity,
+        iklChecklist: kitchen.iklChecklist,
+        iklScore: countIklScore(kitchen.iklChecklist),
+        assignedSchools: assigned.map((s) => ({
+          _id: s._id,
+          npsn: s.npsn,
+          name: s.name,
+          district: s.district,
+          educationTier: s.educationTier,
+          studentCount: s.studentCount,
+          lat: s.lat,
+          lng: s.lng,
+        })),
+        avgPciScore,
+        onTimeRatePct,
+        latestBatchPublicStatus: mappedLatest.status,
+        latestBatchPublicLabel: mappedLatest.label,
+        latestSlhsReason: latestSlhsAudit ? parseLatestAuditReason(latestSlhsAudit.payloadJson) : null,
+        batchesCount: partitionBatches.length,
+        clarificationsCount: (clarificationsByKitchen.get(kitchen._id) ?? []).length,
+        publicReportsCount: (reportsByKitchen.get(kitchen._id) ?? []).length,
+      })
+    }
+
+    // Build Janji vs. Saji cards (latest 15 batches across filtered kitchens)
+    const recentBatches = candidateBatches
+      .sort((a, b) => b.cookingFinishedAt - a.cookingFinishedAt)
+      .slice(0, 15)
+
+    const janjiVsSajiCards = []
+    for (const batch of recentBatches) {
+      const kitchen = kitchenMap.get(batch.kitchenId)
+      if (!kitchen) continue
+
+      const [batchPrechecks, batchDeliveries, refUrl, sampleUrl] = await Promise.all([
+        ctx.db
+          .query('schoolPrechecks')
+          .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
+          .order('desc')
+          .take(25),
+        ctx.db
+          .query('batchDeliveries')
+          .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
+          .take(50),
+        batch.referencePhotoId
+          ? ctx.storage.getUrl(batch.referencePhotoId)
+          : Promise.resolve(batch.referencePhotoFallbackUrl ?? null),
+        batch.sampleBankPhotoId
+          ? ctx.storage.getUrl(batch.sampleBankPhotoId)
+          : Promise.resolve(batch.sampleBankPhotoFallbackUrl ?? null),
+      ])
+
+      const deliveryMap = new Map(batchDeliveries.map((d) => [d._id, d]))
+      const deliveryIdSet = new Set(batchDeliveries.map((d) => d._id))
+
+      const schoolSamples = []
+      for (const precheck of batchPrechecks) {
+        const school = schoolMap.get(precheck.schoolId)
+        const delivery = precheck.deliveryId ? deliveryMap.get(precheck.deliveryId) : undefined
+        const actualUrl = precheck.actualPhotoId
+          ? await ctx.storage.getUrl(precheck.actualPhotoId)
+          : (precheck.actualPhotoFallbackUrl ?? null)
+        const pci = computePci(precheck.pciBreakdown)
+
+        schoolSamples.push({
+          precheckId: precheck._id,
+          deliveryId: precheck.deliveryId ?? null,
+          schoolId: precheck.schoolId,
+          schoolName: school?.name ?? 'Sekolah Penerima',
+          npsn: school?.npsn ?? '-',
+          portionCount: delivery?.portionCount ?? null,
+          pciScore: precheck.pciScore,
+          pciBand: pci.band,
+          pciBreakdown: precheck.pciBreakdown,
+          decision: precheck.decision,
+          actualPhotoUrl: actualUrl,
+          checkedAt: precheck.checkedAt,
+          withinTimeWindow: precheck.safetyChecks.withinTimeWindow,
+        })
+      }
+
+      const avgPciScore =
+        schoolSamples.length > 0
+          ? Math.round(
+              schoolSamples.reduce((acc, row) => acc + row.pciScore, 0) / schoolSamples.length,
+            )
+          : null
+
+      const batchClarificationsRaw = clarificationsByBatch.get(batch._id) ?? []
+      const clarifications = []
+      for (const item of batchClarificationsRaw) {
+        const supportingUrl = item.supportingPhotoId
+          ? await ctx.storage.getUrl(item.supportingPhotoId)
+          : null
+        clarifications.push({
+          _id: item._id,
+          sppgCode: kitchen.kitchenCode,
+          sppgName: kitchen.name,
+          responseText: item.responseText,
+          supportingPhotoUrl: supportingUrl,
+          createdAt: item.createdAt,
+        })
+      }
+
+      const kitchenReports = reportsByKitchen.get(kitchen._id) ?? []
+      const linkedReportsCount = kitchenReports.filter(
+        (r) => r.deliveryId && deliveryIdSet.has(r.deliveryId),
+      ).length
+
+      const publicMapped = mapBatchStatusForPublic(batch.status)
+
+      janjiVsSajiCards.push({
+        batchId: batch._id,
+        batchCode: batch.batchCode,
+        serviceDate: batch.serviceDate,
+        kitchenId: kitchen._id,
+        kitchenCode: kitchen.kitchenCode,
+        kitchenName: kitchen.name,
+        kitchenDistrict: kitchen.district,
+        kitchenSlhsStatus: kitchen.slhsStatus,
+        menuName: batch.menuName,
+        portionTier: batch.portionTier,
+        budgetTotalIdr: batch.budgetTotalIdr,
+        rawFoodBudgetIdr: batch.rawFoodBudgetIdr,
+        allergens: batch.allergens,
+        plannedComponents: batch.plannedComponents,
+        holdingMethod: batch.holdingMethod,
+        cookingFinishedAt: batch.cookingFinishedAt,
+        expiresAt: batch.expiresAt,
+        dispatchTempC: batch.dispatchTempC,
+        sampleBankStored: batch.sampleBankStored,
+        publicStatus: publicMapped.status,
+        publicStatusLabel: publicMapped.label,
+        publicStatusTone: publicMapped.tone,
+        referencePhotoUrl: refUrl,
+        sampleBankPhotoUrl: sampleUrl,
+        avgPciScore,
+        precheckCount: schoolSamples.length,
+        schoolSamples,
+        clarifications,
+        publicReportsCount: linkedReportsCount,
+      })
+    }
+
+    const filteredReports = allPublicReports
+      .filter((r) => kitchenMap.has(r.sppgId))
+      .slice(0, 20)
+      .map((r) => {
+        const kitchen = kitchenMap.get(r.sppgId)
+        const school = schoolMap.get(r.schoolId)
+        return {
+          _id: r._id,
+          sppgId: r.sppgId,
+          kitchenCode: kitchen?.kitchenCode ?? '-',
+          kitchenName: kitchen?.name ?? 'Dapur SPPG',
+          schoolId: r.schoolId,
+          schoolName: school?.name ?? 'Sekolah Penerima',
+          deliveryId: r.deliveryId ?? null,
+          category: r.category,
+          noteCode: r.noteCode,
+          status: r.status,
+          createdAt: r.createdAt,
+        }
+      })
+
+    const filteredClarificationsCount = filteredKitchens.reduce(
+      (sum, k) => sum + (clarificationsByKitchen.get(k._id)?.length ?? 0),
+      0,
+    )
+    const openReportsCount = allPublicReports.filter(
+      (r) => kitchenMap.has(r.sppgId) && r.status !== 'DITINDAKLANJUTI',
+    ).length
+
+    return {
+      summary: {
+        totalKitchens: filteredKitchens.length,
+        validSlhsCount: filteredKitchens.filter((k) => k.slhsStatus === 'VALID').length,
+        totalSchools: totalSchoolsCount,
+        avgPciScore: countPciAll > 0 ? Math.round(sumPciAll / countPciAll) : null,
+        onTimeRatePct: countPciAll > 0 ? Math.round((onTimeCountAll / countPciAll) * 100) : null,
+        totalPublishedBatches: candidateBatches.length,
+        openReportsCount,
+        clarificationsCount: filteredClarificationsCount,
+      },
+      kitchens: kitchenSummaries,
+      janjiVsSajiCards,
+      recentPublicReports: filteredReports,
+    }
+  },
+})
+
+/**
+ * F5 Zero-Login, Zero-PII Citizen Corroboration Report (UU PDP & KUHP Baru 433(3)).
+ * - Never accepts or stores name, email, phone, NIK, or IP.
+ * - Accepts only structured neutral `noteCode` values (anti-defamation).
+ * - NEVER mutates `foodBatches.status` (cannot unilaterally trigger a recall).
+ */
+export const submitPublicReport = mutation({
+  args: {
+    sppgId: v.id('sppgKitchens'),
+    schoolId: v.id('schools'),
+    deliveryId: v.optional(v.id('batchDeliveries')),
+    category: publicReportCategoryValidator,
+    noteCode: v.string(),
+    photoId: v.optional(v.id('_storage')),
+    isSandbox: v.boolean(),
+  },
+  returns: v.object({
+    reportId: v.id('publicReports'),
+    status: v.literal('DILAPORKAN'),
+    createdAt: v.number(),
+  }),
+  handler: async (ctx, args) => {
+    const noteCode = args.noteCode.trim()
+    if (!ALLOWED_PUBLIC_NOTE_CODES.has(noteCode)) {
+      fail(
+        'INVALID_NOTE_CODE',
+        'Pilih salah satu kategori catatan observasi objektif yang tersedia.',
+        400,
+      )
+    }
+
+    const [kitchen, school] = await Promise.all([
+      ctx.db.get(args.sppgId),
+      ctx.db.get(args.schoolId),
+    ])
+
+    if (!kitchen || kitchen.isSandbox !== args.isSandbox) {
+      fail('NOT_FOUND', 'Entitas dapur SPPG tidak ditemukan.', 404)
+    }
+    if (!school || school.isSandbox !== args.isSandbox) {
+      fail('NOT_FOUND', 'Satuan pendidikan tidak ditemukan.', 404)
+    }
+    if (school.assignedKitchenId !== kitchen._id) {
+      fail(
+        'SCHOOL_KITCHEN_MISMATCH',
+        'Sekolah yang dipilih bukan merupakan penerima layanan dari dapur SPPG tersebut.',
+        400,
+      )
+    }
+
+    if (args.deliveryId !== undefined) {
+      const delivery = await ctx.db.get(args.deliveryId)
+      if (
+        !delivery ||
+        delivery.isSandbox !== args.isSandbox ||
+        delivery.schoolId !== school._id
+      ) {
+        fail('INVALID_DELIVERY', 'Data pengiriman tidak sesuai dengan sekolah yang dipilih.', 400)
+      }
+    }
+
+    if (args.photoId !== undefined) {
+      await validateStoredPhoto(ctx, args.photoId)
+    }
+
+    const now = Date.now()
+    const reportId = await ctx.db.insert('publicReports', {
+      deliveryId: args.deliveryId,
+      sppgId: kitchen._id,
+      schoolId: school._id,
+      category: args.category,
+      noteCode,
+      photoId: args.photoId,
+      status: 'DILAPORKAN',
+      createdAt: now,
+      isSandbox: args.isSandbox,
+    })
+
+    await recordAuditEvent(ctx, {
+      entityType: 'publicReports',
+      entityId: reportId,
+      eventType: 'PUBLIC_REPORT_SUBMITTED',
+      actorRole: 'public_citizen',
+      payload: {
+        kitchenCode: kitchen.kitchenCode,
+        schoolNpsn: school.npsn,
+        category: args.category,
+        noteCode,
+        status: 'DILAPORKAN',
+      },
+      isSandbox: args.isSandbox,
+      createdAt: now,
+    })
+
+    return {
+      reportId,
+      status: 'DILAPORKAN' as const,
+      createdAt: now,
+    }
+  },
+})
+
+/**
+ * F5 Right-of-Reply (`Hak Jawab Terbuka SPPG`, Putusan MK 105/2024 & Pasal 1365 KUHPerdata).
+ * Strictly bound to the owning `sppg_operator` and writes `SPPG_CLARIFIED` to `auditLogs`
+ * in the same Convex transaction.
+ */
+export const submitSppgClarification = mutation({
+  args: {
+    sessionToken: v.string(),
+    sppgId: v.id('sppgKitchens'),
+    targetBatchId: v.id('foodBatches'),
+    responseText: v.string(),
+    supportingPhotoId: v.optional(v.id('_storage')),
+  },
+  returns: v.object({
+    clarificationId: v.id('sppgClarifications'),
+    createdAt: v.number(),
+    auditLogId: v.id('auditLogs'),
+  }),
+  handler: async (ctx, args) => {
+    const user = await requireRole(ctx, args.sessionToken, ['sppg_operator'])
+    requireKitchenOwnership(user, args.sppgId)
+
+    const [kitchen, batch] = await Promise.all([
+      ctx.db.get(args.sppgId),
+      ctx.db.get(args.targetBatchId),
+    ])
+
+    if (!kitchen) {
+      fail('NOT_FOUND', 'Profil dapur SPPG tidak ditemukan.', 404)
+    }
+    requirePartitionMatch(user, kitchen.isSandbox)
+
+    if (!batch || batch.isSandbox !== kitchen.isSandbox) {
+      fail('NOT_FOUND', 'Data batch pangan tujuan tidak ditemukan.', 404)
+    }
+    if (batch.kitchenId !== kitchen._id) {
+      fail(
+        'FORBIDDEN',
+        'Operator SPPG hanya dapat mengirim Hak Jawab untuk batch milik dapurnya sendiri.',
+        403,
+      )
+    }
+
+    const responseText = args.responseText.trim()
+    if (responseText.length < 15) {
+      fail(
+        'CLARIFICATION_TOO_SHORT',
+        'Klarifikasi Hak Jawab wajib diisi minimal 15 karakter secara objektif.',
+        400,
+      )
+    }
+    if (responseText.length > 1200) {
+      fail(
+        'CLARIFICATION_TOO_LONG',
+        'Klarifikasi Hak Jawab maksimal 1.200 karakter.',
+        400,
+      )
+    }
+
+    if (args.supportingPhotoId !== undefined) {
+      await validateStoredPhoto(ctx, args.supportingPhotoId)
+    }
+
+    const now = Date.now()
+    const clarificationId = await ctx.db.insert('sppgClarifications', {
+      sppgId: kitchen._id,
+      targetBatchId: batch._id,
+      responseText,
+      supportingPhotoId: args.supportingPhotoId,
+      createdAt: now,
+      isSandbox: kitchen.isSandbox,
+    })
+
+    const auditLogId = await recordAuditEvent(ctx, {
+      entityType: 'sppgClarifications',
+      entityId: clarificationId,
+      eventType: 'SPPG_CLARIFIED',
+      actorRole: 'sppg_operator',
+      payload: {
+        kitchenCode: kitchen.kitchenCode,
+        batchCode: batch.batchCode,
+        responseLength: responseText.length,
+        hasSupportingPhoto: args.supportingPhotoId !== undefined,
+      },
+      isSandbox: kitchen.isSandbox,
+      createdAt: now,
+    })
+
+    return {
+      clarificationId,
+      createdAt: now,
+      auditLogId,
+    }
+  },
+})

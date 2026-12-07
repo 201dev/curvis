@@ -48,11 +48,11 @@ Target akhir Sprint 1: alur end-to-end berjalan di Convex nyata dari dapur SPPG 
 Target akhir Sprint 2: semua fitur F1-F6 selesai dan stabil di URL produksi (Vercel + Convex Prod) dengan dataset seed Semarang yang tampil natural seperti website jadi, siap direkam untuk video demo.
 
 ### Backend (Convex)
-- [ ] `convex/transparency.ts` (F5): query publik tanpa login (tanpa akses `users`/`reporterIdentities`), laporan warga anonim tanpa PII, mutasi Hak Jawab SPPG, dan agregasi skor ketepatan waktu + rata-rata PCI
+- [x] `convex/transparency.ts` (F5): query publik tanpa login (tanpa akses `users`/`reporterIdentities`), laporan warga anonim tanpa PII, mutasi Hak Jawab SPPG, dan agregasi skor ketepatan waktu + rata-rata PCI
 - [ ] `convex/auditTrail.ts` (F6): verifikasi rantai SHA-256 dan agregasi data Incident Dossier
 
 ### Frontend Publik & Audit
-- [ ] `PublicTransparencyPage` (F5): peta SPPG Semarang, komparator foto menu acuan vs porsi sekolah + pagu Rp13.000/Rp15.000 + skor PCI + alergen, form laporan anonim, dan panel Hak Jawab SPPG
+- [x] `PublicTransparencyPage` (F5): peta SPPG Semarang, komparator foto menu acuan vs porsi sekolah + pagu Rp13.000/Rp15.000 + skor PCI + alergen, form laporan anonim, dan panel Hak Jawab SPPG
 - [ ] Panel verifier SHA-256 dan tampilan cetak/PDF Incident Dossier format Formulir 1 Permenkes (F6)
 - [ ] Penanganan state offline PWA (draf pre-check lokal + indikator offline)
 
