@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as auditTrail from "../auditTrail.js";
 import type * as auth from "../auth.js";
 import type * as batches from "../batches.js";
 import type * as killswitch from "../killswitch.js";
@@ -29,6 +30,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  auditTrail: typeof auditTrail;
   auth: typeof auth;
   batches: typeof batches;
   killswitch: typeof killswitch;
