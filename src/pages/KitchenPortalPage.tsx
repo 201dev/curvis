@@ -1,32 +1,70 @@
-import { useEffect, useState } from 'react'
-import { useQuery } from 'convex/react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useMutation, useQuery } from 'convex/react'
 import {
   Building2,
   KeyRound,
+  MessageSquareQuote,
   Printer,
   QrCode,
+  Send,
   ShieldBan,
   ShieldCheck,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
-import { formatRoleLabel, useAuth } from '@/app/authContext'
+import type { Id } from '../../convex/_generated/dataModel'
+import { formatRoleLabel, getConvexErrorMessage, useAuth } from '@/app/authContext'
 import { BatchPassportForm } from '@/components/BatchPassportForm'
 import { BatchQrCard } from '@/components/BatchQrCard'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { IklChecklistGrid, SlhsStatusBadge } from '@/components/StatusBadge'
-import { EmptyState, SkeletonCard, TouchButton } from '@/components/ui'
+import { EmptyState, ModalDrawer, SkeletonCard, TouchButton } from '@/components/ui'
 import { getEffectiveSlhsStatus } from '@/lib/slhs'
 import { formatIdr, formatWib } from '@/lib/utils'
 
 export function KitchenPortalPage() {
   const { isConvexReady, sessionToken, user, isLoadingUser } = useAuth()
   const [nowMs, setNowMs] = useState(() => Date.now())
+  const submitClarification = useMutation(api.transparency.submitSppgClarification)
+  const [clarifyTarget, setClarifyTarget] = useState<{
+    batchId: Id<'foodBatches'>
+    batchCode: string
+    menuName: string
+  } | null>(null)
+  const [clarifyText, setClarifyText] = useState('')
+  const [submittingClarify, setSubmittingClarify] = useState(false)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
+
+  async function handleSubmitClarification(
+    event: FormEvent<HTMLFormElement>,
+    kitchenId: Id<'sppgKitchens'>,
+  ) {
+    event.preventDefault()
+    if (!sessionToken || !clarifyTarget) return
+    setSubmittingClarify(true)
+    try {
+      await submitClarification({
+        sessionToken,
+        sppgId: kitchenId,
+        targetBatchId: clarifyTarget.batchId,
+        responseText: clarifyText,
+      })
+      toast.success(
+        `Hak Jawab resmi untuk ${clarifyTarget.batchCode} telah dipublikasikan di Papan Transparansi.`,
+      )
+      setClarifyText('')
+      setClarifyTarget(null)
+    } catch (err) {
+      toast.error(getConvexErrorMessage(err, 'Gagal mengirim Hak Jawab SPPG.'))
+    } finally {
+      setSubmittingClarify(false)
+    }
+  }
 
   const isOperator = user?.role === 'sppg_operator' && Boolean(sessionToken)
 
@@ -249,6 +287,23 @@ export function KitchenPortalPage() {
                                   Alergen: {batch.allergens.join(', ')}
                                 </p>
                               )}
+                              <div className="print-hide mt-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setClarifyText('')
+                                    setClarifyTarget({
+                                      batchId: batch._id,
+                                      batchCode: batch.batchCode,
+                                      menuName: batch.menuName,
+                                    })
+                                  }}
+                                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-primary hover:bg-secondary"
+                                >
+                                  <MessageSquareQuote className="h-3.5 w-3.5 text-safe" />
+                                  <span>Kirim Hak Jawab Publik</span>
+                                </button>
+                              </div>
                             </div>
 
                             <div className="w-full sm:w-80">
@@ -323,6 +378,63 @@ export function KitchenPortalPage() {
                     ))}
                   </div>
                 </section>
+
+                <ModalDrawer
+                  open={clarifyTarget !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setClarifyTarget(null)
+                  }}
+                  title="Kirim Hak Jawab Resmi SPPG"
+                  description={
+                    clarifyTarget
+                      ? `Klarifikasi untuk ${clarifyTarget.batchCode} (${clarifyTarget.menuName}) akan tampil terbuka di Papan Transparansi Publik dan dicatat di audit SHA-256.`
+                      : undefined
+                  }
+                >
+                  <form
+                    onSubmit={(e) => void handleSubmitClarification(e, kitchen._id)}
+                    className="space-y-4"
+                  >
+                    <div>
+                      <label
+                        htmlFor="kitchen-clarify-text"
+                        className="block text-xs font-bold text-primary"
+                      >
+                        Penjelasan / Klarifikasi Resmi (minimal 15 karakter) *
+                      </label>
+                      <textarea
+                        id="kitchen-clarify-text"
+                        required
+                        minLength={15}
+                        maxLength={1200}
+                        rows={4}
+                        value={clarifyText}
+                        onChange={(e) => setClarifyText(e.target.value)}
+                        placeholder="Tuliskan penjelasan objektif terkait porsi, bahan pengganti, atau tindak lanjut Bank Sampel..."
+                        className="mt-1.5 w-full rounded-xl border border-border bg-background p-3 text-sm"
+                      />
+                    </div>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <TouchButton
+                        type="button"
+                        variant="secondary"
+                        onClick={() => setClarifyTarget(null)}
+                      >
+                        Batal
+                      </TouchButton>
+                      <TouchButton
+                        type="submit"
+                        variant="safe"
+                        disabled={submittingClarify || clarifyText.trim().length < 15}
+                      >
+                        <Send className="h-4 w-4" />
+                        <span>
+                          {submittingClarify ? 'Memublikasikan...' : 'Publikasikan Hak Jawab'}
+                        </span>
+                      </TouchButton>
+                    </div>
+                  </form>
+                </ModalDrawer>
               </>
             )
           })()
