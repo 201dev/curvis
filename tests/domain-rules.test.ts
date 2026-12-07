@@ -21,6 +21,7 @@ import {
   ALLOWED_PUBLIC_NOTE_CODES,
   mapBatchStatusForPublic,
 } from '../src/lib/transparency'
+import { getAuditEventMeta, summarizeAuditPayload } from '../src/lib/auditFormat'
 
 describe('HACCP Golden-Hour Rules (SE BGN 16/2026 & Permenkes 2/2023)', () => {
   const cookedAt = 1_764_630_000_000
@@ -246,5 +247,17 @@ describe('Public Transparency Neutral Mapping & Zero-PII Codes (F5 / MK 115/2024
 
     expect(ALLOWED_PUBLIC_NOTE_CODES.has('PORTION_BELOW_REFERENCE')).toBe(true)
     expect(ALLOWED_PUBLIC_NOTE_CODES.has('FREE_TEXT_ACCUSATION')).toBe(false)
+  })
+})
+
+describe('Audit Trail Display Formatter (F6)', () => {
+  test('maps known event types and summarizes canonical JSON payloads safely', () => {
+    expect(getAuditEventMeta('PRECAUTIONARY_HOLD_TRIGGERED').tone).toBe('critical')
+    expect(
+      summarizeAuditPayload(
+        JSON.stringify({ batchCode: 'B-SMG-01-ACTIVE', kitchenCode: 'SPPG-SMG-01', pciScore: 88 }),
+      ),
+    ).toContain('Batch B-SMG-01-ACTIVE')
+    expect(summarizeAuditPayload('not-json')).toContain('Transisi status')
   })
 })

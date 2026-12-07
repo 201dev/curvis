@@ -49,12 +49,12 @@ Target akhir Sprint 2: semua fitur F1-F6 selesai dan stabil di URL produksi (Ver
 
 ### Backend (Convex)
 - [x] `convex/transparency.ts` (F5): query publik tanpa login (tanpa akses `users`/`reporterIdentities`), laporan warga anonim tanpa PII, mutasi Hak Jawab SPPG, dan agregasi skor ketepatan waktu + rata-rata PCI
-- [ ] `convex/auditTrail.ts` (F6): verifikasi rantai SHA-256 dan agregasi data Incident Dossier
+- [x] `convex/auditTrail.ts` (F6): verifikasi rantai SHA-256 dan agregasi data Incident Dossier
 
 ### Frontend Publik & Audit
 - [x] `PublicTransparencyPage` (F5): peta SPPG Semarang, komparator foto menu acuan vs porsi sekolah + pagu Rp13.000/Rp15.000 + skor PCI + alergen, form laporan anonim, dan panel Hak Jawab SPPG
-- [ ] Panel verifier SHA-256 dan tampilan cetak/PDF Incident Dossier format Formulir 1 Permenkes (F6)
-- [ ] Penanganan state offline PWA (draf pre-check lokal + indikator offline)
+- [x] Panel verifier SHA-256 dan tampilan cetak/PDF Incident Dossier format Formulir 1 Permenkes (F6)
+- [x] Penanganan state offline PWA (draf pre-check lokal + indikator offline)
 
 > **Catatan Kebijakan UI:** UI *Judge Sandbox* / halaman `/evaluasi` dihapus sengaja agar aplikasi tampil 100% seperti website layanan publik jadi; demo dan penjurian berjalan natural langsung di atas data seed `convex/seed.ts`.
 

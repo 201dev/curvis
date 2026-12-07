@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  FileText,
   Network,
   ShieldAlert,
   ShieldCheck,
@@ -13,6 +14,7 @@ import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { getConvexErrorMessage } from '@/app/authContext'
+import { IncidentDossierModal } from '@/components/IncidentDossierModal'
 import {
   EmptyState,
   HaccpCountdownTimer,
@@ -99,6 +101,7 @@ export function BlastRadiusGraph({
 
   const [selectedBatchId, setSelectedBatchId] = useState<Id<'foodBatches'> | null>(null)
   const [modalKind, setModalKind] = useState<'recall' | 'clear' | null>(null)
+  const [dossierBatchId, setDossierBatchId] = useState<Id<'foodBatches'> | null>(null)
   const [noteInput, setNoteInput] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -376,39 +379,55 @@ export function BlastRadiusGraph({
           })}
         </div>
 
-        {/* Stage 3 Regulator Escalation / Clearance Controls */}
-        {isRegulator &&
-          (ESCALATABLE.has(activeBatch.status) || CLEARABLE.has(activeBatch.status)) && (
-            <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
-              {ESCALATABLE.has(activeBatch.status) && (
-                <TouchButton
-                  type="button"
-                  variant="critical"
-                  onClick={() => {
-                    setNoteInput('')
-                    setModalKind('recall')
-                  }}
-                >
-                  <AlertTriangle className="h-4 w-4" />
-                  <span>Tetapkan Penarikan Resmi (PerBPOM)</span>
-                </TouchButton>
-              )}
-              {CLEARABLE.has(activeBatch.status) && (
-                <TouchButton
-                  type="button"
-                  variant="safe"
-                  onClick={() => {
-                    setNoteInput('')
-                    setModalKind('clear')
-                  }}
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Nyatakan Aman &amp; Klarifikasi</span>
-                </TouchButton>
-              )}
-            </div>
-          )}
+        {/* Stage 3 Regulator Escalation / Clearance & Incident Dossier PDF Controls */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-border pt-4">
+          <TouchButton
+            type="button"
+            variant="secondary"
+            onClick={() => setDossierBatchId(activeBatch.batchId)}
+          >
+            <FileText className="h-4 w-4" />
+            <span>Unduh Dossier PDF (Formulir 1)</span>
+          </TouchButton>
+
+          {isRegulator &&
+            (ESCALATABLE.has(activeBatch.status) || CLEARABLE.has(activeBatch.status)) && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                {ESCALATABLE.has(activeBatch.status) && (
+                  <TouchButton
+                    type="button"
+                    variant="critical"
+                    onClick={() => {
+                      setNoteInput('')
+                      setModalKind('recall')
+                    }}
+                  >
+                    <AlertTriangle className="h-4 w-4" />
+                    <span>Tetapkan Penarikan Resmi (PerBPOM)</span>
+                  </TouchButton>
+                )}
+                {CLEARABLE.has(activeBatch.status) && (
+                  <TouchButton
+                    type="button"
+                    variant="safe"
+                    onClick={() => {
+                      setNoteInput('')
+                      setModalKind('clear')
+                    }}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>Nyatakan Aman &amp; Klarifikasi</span>
+                  </TouchButton>
+                )}
+              </div>
+            )}
+        </div>
       </section>
+
+      <IncidentDossierModal
+        batchId={dossierBatchId}
+        onClose={() => setDossierBatchId(null)}
+      />
 
       <ModalDrawer
         open={modalKind !== null}

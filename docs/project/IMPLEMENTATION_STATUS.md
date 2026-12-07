@@ -27,7 +27,7 @@ Status di bawah hanya ditandai selesai jika kode, guard server, penulisan `audit
 - [x] Polish tampilan website jadi (bebas label mode uji/sandbox/AI/kode error mentah, footer disclaimer halus, tanpa halaman `/evaluasi`)
 - [x] F4 (UI) - Command Center, Blast-Radius Graph, & eskalasi regulator (`OFFICIAL_RECALL_CLASS_I` / `RESOLVED_CLEARED`)
 - [x] F5 - Papan Transparansi Publik, peta Semarang, komparator Janji vs Saji, laporan Zero-PII, & Hak Jawab (`convex/transparency.ts`, `convex/transparency.test.ts`, `SemarangCivicMap`, `JanjiVsSajiCard`, `AnonymousReportModal`, `PublicTransparencyPage`, & `KitchenPortalPage`)
-- [ ] F6 (UI) - Verifier rantai SHA-256 & ekspor Incident Dossier PDF (`convex/auditTrail.ts`)
+- [x] F6 (UI) - Verifier rantai SHA-256 (server + browser), Timeline Audit Trail, & ekspor Incident Dossier PDF Formulir 1 Permenkes (`convex/auditTrail.ts`, `convex/auditTrail.test.ts`, `AuditTrailPanel`, `IncidentDossierModal`, `CommandCenterPage`, & `BlastRadiusGraph`)
 - [ ] Polish UI akhir (375px & 1440px), audit Lighthouse >=90, & deploy Vercel + Convex Prod (code freeze 15 Des)
 
 ## Presentasi & Video (16-18 Des 2026)
