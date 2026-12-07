@@ -118,7 +118,8 @@
 @media print {
   header,
   footer,
-  .print-hide {
+  .print-hide,
+  .no-print {
     display: none !important;
   }
 
@@ -126,60 +127,11 @@
     background: #ffffff !important;
   }
 
-  .print-qr-card {
-    break-inside: avoid;
-    border-color: #0f2942 !important;
-  }
-}
-
-@media print {
-  header,
-  footer,
-  .print-hide {
-    display: none !important;
-  }
-
-  body {
-    background: #ffffff !important;
-  }
-
-  .print-qr-card {
+  .print-card,
+  .print-qr-card,
+  .qr-print-card {
     break-inside: avoid;
     border-color: #0f2942 !important;
     box-shadow: none !important;
-  }
-}
-
-@media print {
-  header,
-  footer,
-  .no-print {
-    display: none !important;
-  }
-
-  body {
-    background: #ffffff !important;
-  }
-
-  .print-card {
-    break-inside: avoid;
-    border-color: #d1d5db !important;
-  }
-}
-
-@media print {
-  header,
-  footer,
-  .no-print {
-    display: none !important;
-  }
-
-  body {
-    background: #ffffff !important;
-  }
-
-  .qr-print-card {
-    break-inside: avoid;
-    border-color: #d1d5db !important;
   }
 }

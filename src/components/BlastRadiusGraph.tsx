@@ -422,8 +422,8 @@ export function BlastRadiusGraph({
         }
         description={
           modalKind === 'recall'
-            ? `Batch ${activeBatch.batchCode} akan dieskalasi ke OFFICIAL_RECALL_CLASS_I sesuai PerBPOM No. 22/2025 dan tercatat di audit SHA-256.`
-            : `Batch ${activeBatch.batchCode} akan dinyatakan RESOLVED_CLEARED setelah hasil pemeriksaan sampel diverifikasi aman.`
+            ? `Batch ${activeBatch.batchCode} akan ditetapkan sebagai Penarikan Resmi Kelas I sesuai PerBPOM No. 22/2025 dan tercatat di audit SHA-256.`
+            : `Batch ${activeBatch.batchCode} akan dinyatakan Selesai & Terklarifikasi setelah hasil pemeriksaan sampel diverifikasi aman.`
         }
       >
         <form onSubmit={(e) => void handleActionSubmit(e)} className="space-y-4">

@@ -20,26 +20,26 @@ Target akhir Sprint 1: alur end-to-end berjalan di Convex nyata dari dapur SPPG 
 - [x] Inisialisasi deployment Convex (`bunx convex dev`) dan generate `convex/_generated/*`
 - [x] `convex/auth.ts`: login sesi dan demo role switcher terisolasi untuk sandbox
 - [x] `convex/kitchens.ts` (F1): query daftar SPPG, update status SLHS biner, validasi `requireValidSlhs`
-- [ ] `convex/batches.ts` (F2): generator 4-digit nonce, `createBatch` dengan server timestamp `cookingFinishedAt`, validasi suhu >=60°C, upload URL foto menu & Bank Sampel 2x24 jam, jadwal `ctx.scheduler.runAt` untuk auto-hold 4 jam / 1 jam
-- [ ] `convex/prechecks.ts` & `convex/killswitch.ts` (F3-F4): validasi SPS-3 (`requireBatchRecipient`), Mode Cek Mandiri, perhitungan skor PCI, transisi `LOCAL_HOLD` -> `PRECAUTIONARY_HOLD` via kuorum `Q(N)` / clinical override, serta `autoExpireBatch`
-- [ ] Integration test untuk F1-F4 dan integritas `auditLogs` (`bun run test:convex`)
+- [x] `convex/batches.ts` (F2): generator 4-digit nonce, `createBatch` dengan server timestamp `cookingFinishedAt`, validasi suhu >=60°C, upload URL foto menu & Bank Sampel 2x24 jam, jadwal `ctx.scheduler.runAt` untuk auto-hold 4 jam / 1 jam
+- [x] `convex/prechecks.ts` & `convex/killswitch.ts` (F3-F4): validasi SPS-3 (`requireBatchRecipient`), Mode Cek Mandiri, perhitungan skor PCI, transisi `LOCAL_HOLD` -> `PRECAUTIONARY_HOLD` via kuorum `Q(N)` / clinical override, serta `autoExpireBatch`
+- [x] Integration test untuk F1-F4 dan integritas `auditLogs` (`bun run test:convex`)
 
 ### Frontend Operasional & PWA
-- [ ] Layout utama, navigasi responsif (mobile 375px & desktop), serta komponen dasar (`StatusBadge`, `HaccpCountdownGauge`, dialog, tabs)
-- [ ] `KitchenPortalPage` (F1-F2): tampilan blokir SLHS non-valid, form buat batch + nonce + upload foto, kartu QR siap cetak
-- [ ] `SchoolScannerPage` & `BatchScanPage` (F3-F4): scanner QR kamera (`html5-qrcode`) + pilih batch manual, checklist 6 poin SajiCheck (default PASS), 5 chip komponen PCI, Mode Cek Mandiri, sanitasi foto EXIF (`src/lib/imagePrivacy.ts`)
-- [ ] Layar `PRECAUTIONARY_HOLD` full-screen dengan notifikasi audio/getar dan tombol konfirmasi amankan ompreng
+- [x] Layout utama, navigasi responsif (mobile 375px & desktop), serta komponen dasar (`StatusBadge`, `HaccpCountdownGauge`, dialog, tabs)
+- [x] `KitchenPortalPage` (F1-F2): tampilan blokir SLHS non-valid, form buat batch + nonce + upload foto, kartu QR siap cetak
+- [x] `SchoolScannerPage` & `BatchScanPage` (F3-F4): scanner QR kamera (`html5-qrcode`) + pilih batch manual, checklist 6 poin SajiCheck (default PASS), 5 chip komponen PCI, Mode Cek Mandiri, sanitasi foto EXIF (`src/lib/imagePrivacy.ts`)
+- [x] Layar `PRECAUTIONARY_HOLD` full-screen dengan notifikasi audio/getar dan tombol konfirmasi amankan ompreng
 
 ### Command Center & Data Awal
 - [x] Siapkan seed data simulasi Kota & Kab. Semarang (6 SPPG, 18 sekolah di Tembalang, Banyumanik, Pedurungan, Semarang Tengah, Gunungpati, Ungaran, serta aset visual contoh)
-- [ ] `CommandCenterPage` inti (F1 & F4): toggle status SLHS biner dan grafik topologi `1 SPPG -> N Sekolah` (*Blast-Radius Graph*)
-- [ ] `LandingPage` dengan ringkasan data dan navigasi cepat ke tiap peran
+- [x] `CommandCenterPage` inti (F1 & F4): toggle status SLHS biner dan grafik topologi `1 SPPG -> N Sekolah` (*Blast-Radius Graph*)
+- [x] `LandingPage` dengan ringkasan data dan navigasi cepat ke tiap peran
 
 ### Checklist Selesai Sprint 1 (7 Des)
 - [x] Dapur non-`VALID` ditolak saat membuat batch di UI maupun server (`SLHS_NOT_VALID`)
-- [ ] Sekolah di luar daftar penerima ditolak mutasi (`FORBIDDEN_NOT_BATCH_RECIPIENT`)
+- [x] Sekolah di luar daftar penerima ditolak mutasi (`FORBIDDEN_NOT_BATCH_RECIPIENT`)
 - [ ] Uji 3 tab/perangkat: laporan ke-1 masuk `LOCAL_HOLD`, laporan ke-2 memicu `PRECAUTIONARY_HOLD` di perangkat ke-3 <2 detik tanpa refresh
-- [ ] `bun run lint`, `bun test`, `bun run test:convex`, dan `bun run build` lulus
+- [x] `bun run lint`, `bun test`, `bun run test:convex`, dan `bun run build` lulus
 
 ---
 

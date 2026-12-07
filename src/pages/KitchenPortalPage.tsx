@@ -112,9 +112,16 @@ export function KitchenPortalPage() {
                         <p className="text-sm text-foreground">
                           Sesuai <strong>Perbadan BGN No. 4/2026</strong> dan{' '}
                           <strong>SE Kemenkes HK.02.02/C.I/4202/2025</strong>, dapur dengan status
-                          SLHS <strong className="tabular-data">{effectiveStatus}</strong> tidak
-                          diizinkan menerbitkan Batch Passport baru hingga status SLHS kembali
-                          terverifikasi <strong className="text-safe">VALID</strong>.
+                          SLHS{' '}
+                          <strong>
+                            {effectiveStatus === 'SUSPENDED'
+                              ? 'Ditangguhkan'
+                              : effectiveStatus === 'EXPIRED'
+                                ? 'Kedaluwarsa'
+                                : 'Belum Terverifikasi'}
+                          </strong>{' '}
+                          tidak diizinkan menerbitkan Batch Passport baru hingga status SLHS kembali
+                          terverifikasi <strong className="text-safe">Valid</strong>.
                         </p>
                         <div className="rounded-xl border border-critical-border bg-card p-3.5 text-xs">
                           <p className="font-semibold text-primary">Catatan Pengawas Terakhir:</p>

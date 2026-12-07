@@ -1,9 +1,14 @@
+import { useState } from 'react'
+import { useQuery } from 'convex/react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { AlertTriangle, ClipboardCheck, ShieldCheck, Utensils } from 'lucide-react'
+import { api } from '../convex/_generated/api'
+import { useAuth } from '@/app/authContext'
 import { AppShell } from '@/components/AppShell'
 import { EditorialCard, TouchButton } from '@/components/ui'
 import { BGN_BUDGET_TIERS } from '@/lib/haccp'
 import { computeRequiredQuorum } from '@/lib/quorum'
+import { getEffectiveSlhsStatus } from '@/lib/slhs'
 import { formatIdr } from '@/lib/utils'
 import { BatchScanPage } from '@/pages/BatchScanPage'
 import { CommandCenterPage } from '@/pages/CommandCenterPage'
@@ -44,6 +49,35 @@ const ROLE_ROUTES = [
 ] as const
 
 function LandingShell() {
+  const { isConvexReady, isSandbox } = useAuth()
+  const [nowMs] = useState(() => Date.now())
+
+  const kitchens = useQuery(
+    api.kitchens.listKitchens,
+    isConvexReady ? { isSandbox } : 'skip',
+  )
+  const batches = useQuery(
+    api.killswitch.listBlastRadiusFeed,
+    isConvexReady ? { isSandbox } : 'skip',
+  )
+
+  const totalKitchens = kitchens?.length ?? 0
+  const validKitchens =
+    kitchens?.filter(
+      (k) => getEffectiveSlhsStatus(k.slhsStatus, k.slhsExpiresAt, nowMs) === 'VALID',
+    ).length ?? 0
+  const totalSchools =
+    kitchens?.reduce((sum, k) => sum + k.assignedSchoolCount, 0) ?? 0
+  const monitoredBatches = batches?.length ?? 0
+  const activeAlerts =
+    batches?.filter(
+      (b) =>
+        b.status === 'LOCAL_HOLD' ||
+        b.status === 'PRECAUTIONARY_HOLD' ||
+        b.status === 'AUTO_HOLD_EXPIRED' ||
+        b.status === 'OFFICIAL_RECALL_CLASS_I',
+    ).length ?? 0
+
   return (
     <main className="site-container py-8 sm:py-12">
       <EditorialCard className="p-6 sm:p-10">
@@ -97,6 +131,62 @@ function LandingShell() {
           </div>
         </div>
       </EditorialCard>
+
+      {isConvexReady && kitchens && (
+        <section
+          aria-label="Ringkasan pemantauan wilayah Semarang"
+          className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4"
+        >
+          <div className="rounded-xl border border-border bg-card p-4">
+            <p className="text-xs font-medium text-muted-foreground">Dapur SPPG Terdata</p>
+            <p className="tabular-data mt-1 text-2xl font-bold text-primary">{totalKitchens}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Kota &amp; Kab. Semarang</p>
+          </div>
+          <div className="rounded-xl border border-safe-border bg-safe-bg p-4">
+            <p className="text-xs font-medium text-safe">SLHS Valid Aktif</p>
+            <p className="tabular-data mt-1 text-2xl font-bold text-safe">
+              {validKitchens}/{totalKitchens}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Memenuhi syarat operasi</p>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-4">
+            <p className="text-xs font-medium text-muted-foreground">Sekolah Penerima</p>
+            <p className="tabular-data mt-1 text-2xl font-bold text-primary">{totalSchools}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Terhubung kunci pengiriman</p>
+          </div>
+          <div
+            className={
+              activeAlerts > 0
+                ? 'rounded-xl border border-critical-border bg-critical-bg p-4'
+                : 'rounded-xl border border-border bg-card p-4'
+            }
+          >
+            <p
+              className={
+                activeAlerts > 0
+                  ? 'text-xs font-medium text-critical'
+                  : 'text-xs font-medium text-muted-foreground'
+              }
+            >
+              Kloter Terpantau
+            </p>
+            <p
+              className={
+                activeAlerts > 0
+                  ? 'tabular-data mt-1 text-2xl font-bold text-critical'
+                  : 'tabular-data mt-1 text-2xl font-bold text-primary'
+              }
+            >
+              {monitoredBatches}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {activeAlerts > 0
+                ? `${activeAlerts} kloter dalam status penundaan`
+                : 'Tidak ada penundaan aktif'}
+            </p>
+          </div>
+        </section>
+      )}
 
       <section className="mt-8 grid gap-4 sm:grid-cols-2">
         {ROLE_ROUTES.map(({ to, title, tag, desc, icon: Icon }) => (

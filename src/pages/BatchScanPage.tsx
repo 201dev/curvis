@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from 'convex/react'
 import {
   ArrowLeft,
@@ -17,10 +17,27 @@ import { EmptyState, SkeletonCard, TouchButton } from '@/components/ui'
 import { evaluateHaccpWindow } from '@/lib/haccp'
 import { formatIdr, formatWib } from '@/lib/utils'
 
+const LOCK_STATUS_LABELS: Record<string, string> = {
+  AUTO_HOLD_EXPIRED: 'Kunci Otomatis (Melewati Batas HACCP)',
+  PRECAUTIONARY_HOLD: 'Penundaan Distribusi Sementara',
+  OFFICIAL_RECALL_CLASS_I: 'Penarikan Resmi Kelas I',
+}
+
+const DECISION_LABELS: Record<string, string> = {
+  PASS: 'Lolos & Siap Disajikan',
+  WARN: 'Catatan Deviasi Porsi',
+  ANOMALY: 'Tahan & Lapor Anomali',
+}
+
 export function BatchScanPage() {
   const { qrToken = '' } = useParams()
   const { isConvexReady, sessionToken, user } = useAuth()
-  const [nowMs] = useState(() => Date.now())
+  const [nowMs, setNowMs] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const lookup = useQuery(
     api.batches.getBatchByQrToken,
@@ -110,9 +127,10 @@ export function BatchScanPage() {
                   PENUNDAAN DISTRIBUSI SEMENTARA — HOLD &amp; INSPECT
                 </h2>
                 <p className="mt-1 text-sm text-foreground">
-                  Batch ini berada pada status <strong className="tabular-data">{batch.status}</strong>{' '}
-                  atau melewati batas waktu aman HACCP. Tahan seluruh ompreng dan jangan sajikan
-                  kepada siswa hingga verifikasi selesai.
+                  Batch ini berada pada status{' '}
+                  <strong>{LOCK_STATUS_LABELS[batch.status] ?? 'Ditahan Sementara'}</strong> atau
+                  melewati batas waktu aman HACCP. Tahan seluruh ompreng dan jangan sajikan kepada
+                  siswa hingga verifikasi selesai.
                 </p>
               </div>
             </div>
@@ -197,8 +215,11 @@ export function BatchScanPage() {
                   Pemeriksaan SajiCheck Sudah Tercatat
                 </h2>
                 <p className="tabular-data mt-1 text-sm text-foreground">
-                  Keputusan: <strong>{existingPrecheck.decision}</strong> · Skor PCI:{' '}
-                  <strong>{existingPrecheck.pciScore}/100</strong> · Dicatat pada{' '}
+                  Keputusan:{' '}
+                  <strong>
+                    {DECISION_LABELS[existingPrecheck.decision] ?? existingPrecheck.decision}
+                  </strong>{' '}
+                  · Skor PCI: <strong>{existingPrecheck.pciScore}/100</strong> · Dicatat pada{' '}
                   {formatWib(existingPrecheck.checkedAt)}
                 </p>
               </div>

@@ -32,11 +32,18 @@ const STATUS_FILTERS: ReadonlyArray<{ value: SlhsStatus | 'ALL'; label: string }
 ]
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: SlhsStatus; label: string }> = [
-  { value: 'VALID', label: 'VALID (Aktif Operasional)' },
-  { value: 'SUSPENDED', label: 'SUSPENDED (Tunda Penerbitan Batch)' },
-  { value: 'EXPIRED', label: 'EXPIRED (Sertifikat Kedaluwarsa)' },
-  { value: 'UNVERIFIED', label: 'UNVERIFIED (Belum Terverifikasi)' },
+  { value: 'VALID', label: 'Valid (Aktif Operasional)' },
+  { value: 'SUSPENDED', label: 'Ditangguhkan (Tunda Penerbitan Batch)' },
+  { value: 'EXPIRED', label: 'Kedaluwarsa (Sertifikat Berakhir)' },
+  { value: 'UNVERIFIED', label: 'Belum Terverifikasi' },
 ]
+
+const STATUS_SHORT_LABELS: Record<SlhsStatus, string> = {
+  VALID: 'Valid',
+  SUSPENDED: 'Ditangguhkan',
+  EXPIRED: 'Kedaluwarsa',
+  UNVERIFIED: 'Belum Terverifikasi',
+}
 
 const REASON_PRESETS: readonly string[] = [
   'Penangguhan sementara menunggu verifikasi ulang kontrol suhu >60°C dan sanitasi IKL.',
@@ -99,7 +106,7 @@ function KitchenControlCard({
         reason: formReason,
       })
       toast.success(
-        `Status SLHS ${detail.kitchen.kitchenCode} diperbarui menjadi ${res.slhsStatus}.`,
+        `Status SLHS ${detail.kitchen.kitchenCode} diperbarui menjadi ${STATUS_SHORT_LABELS[res.slhsStatus]}.`,
       )
       setFormReason('')
     } catch (err) {
@@ -303,7 +310,11 @@ function KitchenControlCard({
                 <ShieldAlert className="h-4 w-4" />
               )}
               <Save className="h-4 w-4" />
-              <span>{saving ? 'Menyimpan Perubahan...' : `Simpan Status ${formStatus}`}</span>
+              <span>
+                {saving
+                  ? 'Menyimpan Perubahan...'
+                  : `Simpan Status ${STATUS_SHORT_LABELS[formStatus]}`}
+              </span>
             </button>
           </form>
         )}
@@ -618,9 +629,13 @@ export function CommandCenterPage() {
                               className="rounded-xl border border-border bg-background p-3 text-xs"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="tabular-data font-bold text-primary">
-                                  {entry.eventType}
-                                  {entry.nextStatus ? ` -> ${entry.nextStatus}` : ''}
+                                <span className="font-bold text-primary">
+                                  {entry.eventType === 'SLHS_UPDATED'
+                                    ? 'Pembaruan Status SLHS'
+                                    : entry.eventType}
+                                  {entry.nextStatus
+                                    ? ` → ${STATUS_SHORT_LABELS[entry.nextStatus as SlhsStatus] ?? entry.nextStatus}`
+                                    : ''}
                                 </span>
                                 <span className="tabular-data text-muted-foreground">
                                   {formatWib(entry.createdAt)}

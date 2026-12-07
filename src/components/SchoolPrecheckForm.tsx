@@ -37,6 +37,7 @@ interface SafetyChecksState {
 interface DraftPayload {
   safetyChecks: SafetyChecksState
   pciBreakdown: PciInput
+  noTimeLabel?: boolean
   reportType: ReportType
   affectedCount: string
   cosignedByRole: '' | CosignerRole
@@ -166,6 +167,9 @@ export function SchoolPrecheckForm({
   const [pciBreakdown, setPciBreakdown] = useState<PciInput>(
     () => initialDraft?.pciBreakdown ?? { ...DEFAULT_PCI_INPUT },
   )
+  const [noTimeLabel, setNoTimeLabel] = useState<boolean>(
+    () => initialDraft?.noTimeLabel ?? false,
+  )
   const [reportType, setReportType] = useState<ReportType>(
     () => initialDraft?.reportType ?? 'ORGANOLEPTIC',
   )
@@ -213,6 +217,7 @@ export function SchoolPrecheckForm({
     const payload: DraftPayload = {
       safetyChecks,
       pciBreakdown,
+      noTimeLabel,
       reportType,
       affectedCount,
       cosignedByRole,
@@ -229,6 +234,7 @@ export function SchoolPrecheckForm({
     draftKey,
     safetyChecks,
     pciBreakdown,
+    noTimeLabel,
     reportType,
     affectedCount,
     cosignedByRole,
@@ -237,9 +243,11 @@ export function SchoolPrecheckForm({
     legalAttested,
   ])
 
+  const effectiveTimeExpired = isTimeExpired || (mode === 'UNILATERAL' && noTimeLabel)
+
   const effectiveSafety: SafetyChecksState = {
     ...safetyChecks,
-    withinTimeWindow: isTimeExpired ? false : safetyChecks.withinTimeWindow,
+    withinTimeWindow: effectiveTimeExpired ? false : safetyChecks.withinTimeWindow,
   }
   const priorFivePassed =
     effectiveSafety.withinTimeWindow &&
@@ -258,8 +266,20 @@ export function SchoolPrecheckForm({
         ? 'WARN'
         : 'PASS'
 
+  function handleToggleNoTimeLabel(checked: boolean) {
+    setNoTimeLabel(checked)
+    if (checked) {
+      setSafetyChecks((prev) => ({
+        ...prev,
+        withinTimeWindow: false,
+        tasteCheckPassed: false,
+      }))
+      setPciBreakdown((prev) => ({ ...prev, quotaAndLabelComplete: false }))
+    }
+  }
+
   function toggleSafetyItem(key: keyof SafetyChecksState) {
-    if (key === 'withinTimeWindow' && isTimeExpired) return
+    if (key === 'withinTimeWindow' && effectiveTimeExpired) return
     if (key === 'tasteCheckPassed' && !priorFivePassed) return
 
     setSafetyChecks((prev) => {
@@ -432,23 +452,41 @@ export function SchoolPrecheckForm({
         </div>
       )}
 
-      {mode === 'UNILATERAL' && kitchenOptions && kitchenOptions.length > 0 && (
-        <div className="rounded-2xl border border-border bg-background p-4">
-          <label htmlFor="unilateral-kitchen" className="block text-xs font-bold text-primary">
-            Dapur SPPG Pengirim (Mode Cek Mandiri)
+      {mode === 'UNILATERAL' && (
+        <div className="space-y-3 rounded-2xl border border-border bg-background p-4">
+          {kitchenOptions && kitchenOptions.length > 0 && (
+            <div>
+              <label htmlFor="unilateral-kitchen" className="block text-xs font-bold text-primary">
+                Dapur SPPG Pengirim (Mode Cek Mandiri)
+              </label>
+              <select
+                id="unilateral-kitchen"
+                value={selectedKitchenId}
+                onChange={(e) => setSelectedKitchenId(e.target.value as Id<'sppgKitchens'>)}
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm"
+              >
+                {kitchenOptions.map((k) => (
+                  <option key={k._id} value={k._id}>
+                    {k.kitchenCode} · {k.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <label className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border border-caution-border bg-caution-bg/70 p-3 text-xs text-foreground">
+            <input
+              type="checkbox"
+              checked={noTimeLabel}
+              onChange={(e) => handleToggleNoTimeLabel(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-primary"
+            />
+            <span>
+              <strong className="text-caution">Tanpa Label Waktu SE BGN 16/2026:</strong> Centang
+              bila wadah ompreng tidak mencantumkan jam selesai masak / batas konsumsi fisik. Sistem
+              otomatis menandai ketidaksesuaian batas waktu dan kelengkapan label.
+            </span>
           </label>
-          <select
-            id="unilateral-kitchen"
-            value={selectedKitchenId}
-            onChange={(e) => setSelectedKitchenId(e.target.value as Id<'sppgKitchens'>)}
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm"
-          >
-            {kitchenOptions.map((k) => (
-              <option key={k._id} value={k._id}>
-                {k.kitchenCode} · {k.name}
-              </option>
-            ))}
-          </select>
         </div>
       )}
 
@@ -486,7 +524,7 @@ export function SchoolPrecheckForm({
                 ? priorFivePassed && effectiveSafety.tasteCheckPassed
                 : effectiveSafety[item.key]
             const disabled =
-              (item.key === 'withinTimeWindow' && isTimeExpired) ||
+              (item.key === 'withinTimeWindow' && effectiveTimeExpired) ||
               (item.key === 'tasteCheckPassed' && !priorFivePassed)
 
             return (

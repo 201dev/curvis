@@ -86,7 +86,7 @@ export function SchoolHoldOverlay() {
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/40 px-3 text-xs font-semibold text-white hover:bg-white/10"
               >
                 <Volume2 className="h-4 w-4" />
-                <span>Uji Nada</span>
+                <span>Bunyikan Sinyal</span>
               </button>
             </div>
 

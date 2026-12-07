@@ -149,8 +149,9 @@ export function QrCameraScanner({
           <span>Fallback Input Kode QR Manual</span>
         </label>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Masukkan kode QR (mis. <code className="tabular-data">QR-90330101-...</code>) atau tempel
-          tautan paspor pengiriman jika kamera sedang tidak dapat digunakan.
+          Masukkan kode QR (mis. <code className="tabular-data">CURVIS-1001-...</code> atau{' '}
+          <code className="tabular-data">QR-SMG-01-SCH01</code>) atau tempel tautan paspor
+          pengiriman jika kamera sedang tidak dapat digunakan.
         </p>
         <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
           <input
