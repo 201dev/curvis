@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "bun test tests/domain-rules.test.ts",
+    "test": "bun test tests",
     "test:convex": "vitest run --environment edge-runtime --testTimeout=15000 convex",
     "preview": "vite preview",
     "convex": "convex dev"
