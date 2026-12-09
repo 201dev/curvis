@@ -1,6 +1,6 @@
 # Implementation Status - Curvis
 
-Terakhir diperbarui: 2026-12-07.
+Terakhir diperbarui: 2026-12-09.
 
 Status di bawah hanya ditandai selesai jika kode, guard server, penulisan `auditLogs`, dan pengujiannya sudah benar-benar berjalan.
 
@@ -9,7 +9,7 @@ Status di bawah hanya ditandai selesai jika kode, guard server, penulisan `audit
 - [x] Setup monorepo: Vite, React 19, TypeScript, Tailwind v4, Radix UI, `oxlint`, `vercel.json`
 - [x] Aset PWA: `public/manifest.webmanifest`, `public/sw.js`, dan ikon SVG kustom
 - [x] Token desain (`src/index.css`), komponen UI kustom (`src/components/ui/`), dan routing shell (`src/App.tsx`, `src/components/AppShell.tsx`)
-- [x] Pure domain logic di `src/lib/` (`haccp`, `quorum`, `pci`, `hashChain`, `imagePrivacy`, `qrToken`, `slhs`) + 15 unit test (`tests/domain-rules.test.ts`, `tests/dev-security.test.ts`)
+- [x] Pure domain logic di `src/lib/` (`haccp`, `quorum`, `pci`, `hashChain`, `imagePrivacy`, `qrToken`, `slhs`) + 17 unit test (`tests/domain-rules.test.ts`, `tests/dev-security.test.ts`)
 - [x] Skema Convex (`convex/schema.ts` + indeks `by_sandbox`) dan helper `convex/lib/` (`tokens`, `guards`, `audit`)
 
 ## Sprint 1 (1-7 Des 2026)
@@ -28,7 +28,9 @@ Status di bawah hanya ditandai selesai jika kode, guard server, penulisan `audit
 - [x] F4 (UI) - Command Center, Blast-Radius Graph, & eskalasi regulator (`OFFICIAL_RECALL_CLASS_I` / `RESOLVED_CLEARED`)
 - [x] F5 - Papan Transparansi Publik, peta Semarang, komparator Janji vs Saji, laporan Zero-PII, & Hak Jawab (`convex/transparency.ts`, `convex/transparency.test.ts`, `SemarangCivicMap`, `JanjiVsSajiCard`, `AnonymousReportModal`, `PublicTransparencyPage`, & `KitchenPortalPage`)
 - [x] F6 (UI) - Verifier rantai SHA-256 (server + browser), Timeline Audit Trail, & ekspor Incident Dossier PDF Formulir 1 Permenkes (`convex/auditTrail.ts`, `convex/auditTrail.test.ts`, `AuditTrailPanel`, `IncidentDossierModal`, `CommandCenterPage`, & `BlastRadiusGraph`)
-- [ ] Polish UI akhir (375px & 1440px), audit Lighthouse >=90, & deploy Vercel + Convex Prod (code freeze 15 Des)
+- [x] Finalisasi `README.md` monorepo, panduan alur demo natural per peran, instruksi `bunx convex run --prod seed:seedProduction`, & transparansi AI Rulebook G.6 (Issue #45)
+- [x] Smoke test awal URL produksi `https://curvis.vercel.app` (HTTP 200 di `/`, `/transparansi`, `/masuk`, fallback 404 tanpa bocoran mentah `/AGENTS.md` atau `/PRD.md`, 0 horizontal overflow di 375px, & error login bersih tanpa prefix `[INVALID_CREDENTIALS]`; catatan per 2026-12-09: domain masih menyajikan build `main` `9a46c63` dan `/transparansi` live menampilkan 0 SPPG karena `bunx convex run --prod seed:seedProduction` belum dijalankan pada Convex Prod)
+- [ ] Polish UI akhir (375px & 1440px) pada build `dev` terbaru, audit Lighthouse >=90, sinkronisasi deploy `dev` -> `main` ke Vercel + eksekusi `bunx convex run --prod seed:seedProduction` (code freeze 15 Des)
 
 ## Presentasi & Video (16-18 Des 2026)
 - [ ] Uji multi-perangkat di URL produksi (laptop + 2 HP)
