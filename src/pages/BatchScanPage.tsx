@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from 'convex/react'
 import {
   ArrowLeft,
@@ -13,13 +13,31 @@ import { api } from '../../convex/_generated/api'
 import { useAuth } from '@/app/authContext'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { SchoolPrecheckForm } from '@/components/SchoolPrecheckForm'
+import { EmptyState, SkeletonCard, TouchButton } from '@/components/ui'
 import { evaluateHaccpWindow } from '@/lib/haccp'
 import { formatIdr, formatWib } from '@/lib/utils'
+
+const LOCK_STATUS_LABELS: Record<string, string> = {
+  AUTO_HOLD_EXPIRED: 'Kunci Otomatis (Melewati Batas HACCP)',
+  PRECAUTIONARY_HOLD: 'Penundaan Distribusi Sementara',
+  OFFICIAL_RECALL_CLASS_I: 'Penarikan Resmi Kelas I',
+}
+
+const DECISION_LABELS: Record<string, string> = {
+  PASS: 'Lolos & Siap Disajikan',
+  WARN: 'Catatan Deviasi Porsi',
+  ANOMALY: 'Tahan & Lapor Anomali',
+}
 
 export function BatchScanPage() {
   const { qrToken = '' } = useParams()
   const { isConvexReady, sessionToken, user } = useAuth()
-  const [nowMs] = useState(() => Date.now())
+  const [nowMs, setNowMs] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const lookup = useQuery(
     api.batches.getBatchByQrToken,
@@ -31,8 +49,11 @@ export function BatchScanPage() {
   if (!isConvexReady) {
     return (
       <main className="site-container py-8">
-        <div className="mx-auto max-w-3xl rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-          Layanan data sedang tidak terhubung. Muat ulang halaman beberapa saat lagi.
+        <div className="mx-auto max-w-3xl">
+          <EmptyState
+            title="Layanan data sedang tidak terhubung"
+            description="Muat ulang halaman beberapa saat lagi."
+          />
         </div>
       </main>
     )
@@ -41,8 +62,8 @@ export function BatchScanPage() {
   if (lookup === undefined) {
     return (
       <main className="site-container py-8">
-        <div className="mx-auto max-w-3xl rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-          Memverifikasi paspor pengiriman QR...
+        <div className="mx-auto max-w-3xl">
+          <SkeletonCard lines={4} />
         </div>
       </main>
     )
@@ -51,24 +72,20 @@ export function BatchScanPage() {
   if (lookup === null) {
     return (
       <main className="site-container py-10">
-        <div className="mx-auto max-w-2xl rounded-2xl border border-critical-border bg-card p-6 sm:p-8">
-          <p className="text-xs font-bold uppercase tracking-wider text-critical">
-            Token QR Tidak Ditemukan
-          </p>
-          <h1 className="mt-1.5 text-xl font-bold text-primary">
-            Kode Pengiriman <span className="tabular-data">{qrToken || '-'}</span> tidak terdaftar
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Periksa kembali kode pada Kartu Passport Pangan atau pilih pengiriman langsung dari
-            daftar sekolah.
-          </p>
-          <Link
-            to="/sekolah"
-            className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Kembali ke Layanan Sekolah</span>
-          </Link>
+        <div className="mx-auto max-w-2xl">
+          <EmptyState
+            icon={<ShieldBan className="h-5 w-5 text-critical" />}
+            title={`Kode Pengiriman ${qrToken || '-'} tidak terdaftar`}
+            description="Periksa kembali kode pada Kartu Passport Pangan atau pilih pengiriman langsung dari daftar sekolah."
+            action={
+              <TouchButton asChild variant="primary">
+                <Link to="/sekolah">
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>Kembali ke Layanan Sekolah</span>
+                </Link>
+              </TouchButton>
+            }
+          />
         </div>
       </main>
     )
@@ -110,9 +127,10 @@ export function BatchScanPage() {
                   PENUNDAAN DISTRIBUSI SEMENTARA — HOLD &amp; INSPECT
                 </h2>
                 <p className="mt-1 text-sm text-foreground">
-                  Batch ini berada pada status <strong className="tabular-data">{batch.status}</strong>{' '}
-                  atau melewati batas waktu aman HACCP. Tahan seluruh ompreng dan jangan sajikan
-                  kepada siswa hingga verifikasi selesai.
+                  Batch ini berada pada status{' '}
+                  <strong>{LOCK_STATUS_LABELS[batch.status] ?? 'Ditahan Sementara'}</strong> atau
+                  melewati batas waktu aman HACCP. Tahan seluruh ompreng dan jangan sajikan kepada
+                  siswa hingga verifikasi selesai.
                 </p>
               </div>
             </div>
@@ -197,8 +215,11 @@ export function BatchScanPage() {
                   Pemeriksaan SajiCheck Sudah Tercatat
                 </h2>
                 <p className="tabular-data mt-1 text-sm text-foreground">
-                  Keputusan: <strong>{existingPrecheck.decision}</strong> · Skor PCI:{' '}
-                  <strong>{existingPrecheck.pciScore}/100</strong> · Dicatat pada{' '}
+                  Keputusan:{' '}
+                  <strong>
+                    {DECISION_LABELS[existingPrecheck.decision] ?? existingPrecheck.decision}
+                  </strong>{' '}
+                  · Skor PCI: <strong>{existingPrecheck.pciScore}/100</strong> · Dicatat pada{' '}
                   {formatWib(existingPrecheck.checkedAt)}
                 </p>
               </div>
@@ -214,13 +235,14 @@ export function BatchScanPage() {
               <span className="tabular-data">{school.npsn}</span>). Masuk menggunakan akun PIC
               sekolah tersebut untuk mengirimkan hasil SajiCheck 15 detik.
             </p>
-            <Link
-              to="/masuk?tab=school"
-              className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
-            >
-              <KeyRound className="h-4 w-4" />
-              <span>Masuk PIC Sekolah</span>
-            </Link>
+            <div className="mt-4">
+              <TouchButton asChild variant="primary">
+                <Link to="/masuk?tab=school">
+                  <KeyRound className="h-4 w-4" />
+                  <span>Masuk PIC Sekolah</span>
+                </Link>
+              </TouchButton>
+            </div>
           </section>
         ) : !isAuthorizedRecipient ? (
           <section

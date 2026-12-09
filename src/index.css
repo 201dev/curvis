@@ -115,27 +115,16 @@
   }
 }
 
-@media print {
-  header,
-  footer,
-  .print-hide {
-    display: none !important;
-  }
-
-  body {
-    background: #ffffff !important;
-  }
-
-  .print-qr-card {
-    break-inside: avoid;
-    border-color: #0f2942 !important;
-  }
+@page {
+  size: A4;
+  margin: 12mm;
 }
 
 @media print {
   header,
   footer,
-  .print-hide {
+  .print-hide,
+  .no-print {
     display: none !important;
   }
 
@@ -143,43 +132,35 @@
     background: #ffffff !important;
   }
 
-  .print-qr-card {
+  .print-card,
+  .print-qr-card,
+  .qr-print-card {
     break-inside: avoid;
     border-color: #0f2942 !important;
     box-shadow: none !important;
   }
-}
 
-@media print {
-  header,
-  footer,
-  .no-print {
+  body.dossier-print-active #root,
+  body.dossier-print-active .dossier-print-backdrop {
     display: none !important;
   }
 
-  body {
+  body.dossier-print-active .dossier-print-dialog {
+    position: static !important;
+    inset: auto !important;
+    max-height: none !important;
+    max-width: none !important;
+    width: 100% !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
     background: #ffffff !important;
   }
 
-  .print-card {
-    break-inside: avoid;
-    border-color: #d1d5db !important;
-  }
-}
-
-@media print {
-  header,
-  footer,
-  .no-print {
-    display: none !important;
-  }
-
-  body {
-    background: #ffffff !important;
-  }
-
-  .qr-print-card {
-    break-inside: avoid;
-    border-color: #d1d5db !important;
+  body.dossier-print-active .dossier-print-sheet {
+    border: none !important;
+    padding: 0 !important;
+    max-width: none !important;
+    box-shadow: none !important;
   }
 }

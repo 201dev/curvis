@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as auditTrail from "../auditTrail.js";
 import type * as auth from "../auth.js";
 import type * as batches from "../batches.js";
 import type * as killswitch from "../killswitch.js";
@@ -20,6 +21,7 @@ import type * as media from "../media.js";
 import type * as prechecks from "../prechecks.js";
 import type * as sandbox from "../sandbox.js";
 import type * as seed from "../seed.js";
+import type * as transparency from "../transparency.js";
 
 import type {
   ApiFromModules,
@@ -28,6 +30,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  auditTrail: typeof auditTrail;
   auth: typeof auth;
   batches: typeof batches;
   killswitch: typeof killswitch;
@@ -40,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   prechecks: typeof prechecks;
   sandbox: typeof sandbox;
   seed: typeof seed;
+  transparency: typeof transparency;
 }>;
 
 /**

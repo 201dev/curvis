@@ -1,35 +1,36 @@
 # Implementation Status - Curvis
 
-Terakhir diperbarui: 2026-12-02.
+Terakhir diperbarui: 2026-12-09.
 
 Status di bawah hanya ditandai selesai jika kode, guard server, penulisan `auditLogs`, dan pengujiannya sudah benar-benar berjalan.
 
 ## Foundation (Selesai)
-- [x] `PRD.md` v1.1, `AGENTS.md`, `README.md`, `docs/api-contract.md` (Issue #2), dan dokumentasi `docs/`
+- [x] `PRD.md` v1.2, `AGENTS.md`, `README.md`, `docs/api-contract.md` (Issue #2), dan dokumentasi `docs/`
 - [x] Setup monorepo: Vite, React 19, TypeScript, Tailwind v4, Radix UI, `oxlint`, `vercel.json`
 - [x] Aset PWA: `public/manifest.webmanifest`, `public/sw.js`, dan ikon SVG kustom
-- [x] Token desain awal (`src/index.css`) dan routing shell (`src/App.tsx`, `src/app/providers.tsx`)
-- [x] Pure domain logic di `src/lib/` (`haccp`, `quorum`, `pci`, `hashChain`, `imagePrivacy`) + 12 unit test (`tests/domain-rules.test.ts`)
+- [x] Token desain (`src/index.css`), komponen UI kustom (`src/components/ui/`), dan routing shell (`src/App.tsx`, `src/components/AppShell.tsx`)
+- [x] Pure domain logic di `src/lib/` (`haccp`, `quorum`, `pci`, `hashChain`, `imagePrivacy`, `qrToken`, `slhs`) + 17 unit test (`tests/domain-rules.test.ts`, `tests/dev-security.test.ts`)
 - [x] Skema Convex (`convex/schema.ts` + indeks `by_sandbox`) dan helper `convex/lib/` (`tokens`, `guards`, `audit`)
 
 ## Sprint 1 (1-7 Des 2026)
 - [x] Setup project Convex (`bunx convex dev` & `convex/_generated/*`)
 - [x] Seed data simulasi Kota & Kab. Semarang idempoten (`convex/seed.ts`) & 1-transaksi reset sandbox (`convex/sandbox.ts`) + aset visual bebas lisensi (`public/demo/`) + tes integrasi (`convex/seed.test.ts`)
-- [x] `convex/auth.ts` + demo role switcher sandbox (PBKDF2-SHA256, login email/password, login PIC sekolah + PIN, & `LoginPage`)
+- [x] `convex/auth.ts` + multi-role login (PBKDF2-SHA256, email/password, PIC sekolah + PIN, & `LoginPage`)
 - [x] F1 - Registri SPPG, 5 indikator IKL & Binary SLHS Gate (`convex/kitchens.ts`, `CommandCenterPage`, `KitchenPortalPage` hard-lock, & `PublicTransparencyPage` live badge)
-- [ ] F2 - Batch Passport, Nonce, Bank Sampel 2x24 jam, & 4-hour scheduler (`convex/batches.ts` + `KitchenPortalPage`)
-- [ ] F3 - Mobile PWA 15s SajiCheck, PCI 0-100%, Mode Cek Mandiri, QR scanner, & EXIF strip (`convex/prechecks.ts` + `SchoolScannerPage`)
-- [ ] F4 (Core) - Graduated Hold engine (`LOCAL_HOLD` -> `PRECAUTIONARY_HOLD`) + Full-Screen Hold Overlay (`convex/killswitch.ts`)
-- [x] Integration test Convex untuk Auth/RBAC & F1 Binary SLHS Gate (`convex/auth-kitchens.test.ts`)
-- [ ] Integration test Convex untuk F2-F4 (`bun run test:convex`)
+- [x] F2 - Batch Passport, Nonce 4-digit, Bank Sampel 2x24 jam, & 4-hour scheduler (`convex/batches.ts`, `convex/media.ts`, `BatchPassportForm`, `BatchQrCard`, `HaccpCountdownGauge`, `KitchenPortalPage`)
+- [x] F3 - Mobile PWA 15s SajiCheck, PCI 0-100%, Mode Cek Mandiri (+ Tanpa Label Waktu), QR scanner, & EXIF strip (`convex/prechecks.ts`, `SchoolScannerPage`, `BatchScanPage`, `SchoolPrecheckForm`, `QrCameraScanner`)
+- [x] F4 (Core & Command UI) - Graduated Hold engine (`LOCAL_HOLD` -> `PRECAUTIONARY_HOLD` -> `OFFICIAL_RECALL_CLASS_I` / `RESOLVED_CLEARED`), Full-Screen Hold Overlay + audio/getar, & Blast-Radius Graph (`convex/killswitch.ts`, `SchoolHoldOverlay`, `BlastRadiusGraph`, `CommandCenterPage`)
+- [x] Integration test Convex untuk Auth/RBAC & F1-F4 (`convex/auth-kitchens.test.ts`, `convex/batches.test.ts`, `convex/prechecks.test.ts`, `convex/killswitch.test.ts`, `convex/seed.test.ts`)
 
 ## Sprint 2 (8-15 Des 2026)
 - [x] Daftar Gelombang II & unggah `WebApplication-NamaTim.pdf` (Issue #3 selesai)
 - [x] Polish tampilan website jadi (bebas label mode uji/sandbox/AI/kode error mentah, footer disclaimer halus, tanpa halaman `/evaluasi`)
-- [ ] F4 (UI) - Command Center, Blast-Radius Graph, & eskalasi regulator (`OFFICIAL_RECALL_CLASS_I` / `RESOLVED_CLEARED`)
-- [ ] F5 - Papan Transparansi Publik, peta Semarang, komparator Janji vs Saji, laporan Zero-PII, & Hak Jawab (`convex/transparency.ts` + `PublicTransparencyPage`)
-- [ ] F6 (UI) - Verifier rantai SHA-256 & ekspor Incident Dossier PDF (`convex/auditTrail.ts`)
-- [ ] Polish UI akhir (375px & 1440px), audit Lighthouse >=90, & deploy Vercel + Convex Prod (code freeze 15 Des)
+- [x] F4 (UI) - Command Center, Blast-Radius Graph, & eskalasi regulator (`OFFICIAL_RECALL_CLASS_I` / `RESOLVED_CLEARED`)
+- [x] F5 - Papan Transparansi Publik, peta Semarang, komparator Janji vs Saji, laporan Zero-PII, & Hak Jawab (`convex/transparency.ts`, `convex/transparency.test.ts`, `SemarangCivicMap`, `JanjiVsSajiCard`, `AnonymousReportModal`, `PublicTransparencyPage`, & `KitchenPortalPage`)
+- [x] F6 (UI) - Verifier rantai SHA-256 (server + browser), Timeline Audit Trail, & ekspor Incident Dossier PDF Formulir 1 Permenkes (`convex/auditTrail.ts`, `convex/auditTrail.test.ts`, `AuditTrailPanel`, `IncidentDossierModal`, `CommandCenterPage`, & `BlastRadiusGraph`)
+- [x] Finalisasi `README.md` monorepo, panduan alur demo natural per peran, instruksi `bunx convex run --prod seed:seedProduction`, & transparansi AI Rulebook G.6 (Issue #45)
+- [x] Smoke test awal URL produksi `https://curvis.vercel.app` (HTTP 200 di `/`, `/transparansi`, `/masuk`, fallback 404 tanpa bocoran mentah `/AGENTS.md` atau `/PRD.md`, 0 horizontal overflow di 375px, & error login bersih tanpa prefix `[INVALID_CREDENTIALS]`; catatan per 2026-12-09: domain masih menyajikan build `main` `9a46c63` dan `/transparansi` live menampilkan 0 SPPG karena `bunx convex run --prod seed:seedProduction` belum dijalankan pada Convex Prod)
+- [ ] Polish UI akhir (375px & 1440px) pada build `dev` terbaru, audit Lighthouse >=90, sinkronisasi deploy `dev` -> `main` ke Vercel + eksekusi `bunx convex run --prod seed:seedProduction` (code freeze 15 Des)
 
 ## Presentasi & Video (16-18 Des 2026)
 - [ ] Uji multi-perangkat di URL produksi (laptop + 2 HP)

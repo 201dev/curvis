@@ -22,14 +22,6 @@ function readStoredToken(): string | null {
   }
 }
 
-function readStoredSandbox(): boolean {
-  try {
-    return window.localStorage.getItem(SANDBOX_STORAGE_KEY) === 'true'
-  } catch {
-    return false
-  }
-}
-
 function writeStorage(key: string, value: string | null) {
   try {
     if (value === null) {
@@ -44,7 +36,7 @@ function writeStorage(key: string, value: string | null) {
 
 function ConnectedAuthProvider({ children }: { children: ReactNode }) {
   const [sessionToken, setSessionToken] = useState<string | null>(() => readStoredToken())
-  const [isSandboxPref, setIsSandboxPref] = useState<boolean>(() => readStoredSandbox())
+  const [isSandboxPref, setIsSandboxPref] = useState(false)
 
   const currentUser = useQuery(
     api.auth.currentUser,
@@ -65,8 +57,9 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
   }, [effectiveSessionToken])
 
   useEffect(() => {
-    writeStorage(SANDBOX_STORAGE_KEY, effectiveIsSandbox ? 'true' : 'false')
-  }, [effectiveIsSandbox])
+    // Clear legacy sandbox toggle key so logged-out visits always default to the main Semarang dataset.
+    writeStorage(SANDBOX_STORAGE_KEY, null)
+  }, [])
 
   const setIsSandbox = useCallback((next: boolean) => {
     setIsSandboxPref(next)
@@ -109,6 +102,7 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     const token = effectiveSessionToken
     setSessionToken(null)
+    setIsSandboxPref(false)
     if (token) {
       try {
         await logoutMutation({ sessionToken: token })

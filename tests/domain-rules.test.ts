@@ -17,6 +17,11 @@ import {
   type AuditChainRecord,
 } from '../src/lib/hashChain'
 import { extractQrToken } from '../src/lib/qrToken'
+import {
+  ALLOWED_PUBLIC_NOTE_CODES,
+  mapBatchStatusForPublic,
+} from '../src/lib/transparency'
+import { getAuditEventMeta, summarizeAuditPayload } from '../src/lib/auditFormat'
 
 describe('HACCP Golden-Hour Rules (SE BGN 16/2026 & Permenkes 2/2023)', () => {
   const cookedAt = 1_764_630_000_000
@@ -227,5 +232,32 @@ describe('QR Delivery Token Extractor (F3 Scanner)', () => {
     expect(extractQrToken('/scan/QR-90330101-XYZ789#top')).toBe('QR-90330101-XYZ789')
     expect(extractQrToken('  QR-90330101-RAW  ')).toBe('QR-90330101-RAW')
     expect(extractQrToken('   ')).toBe('')
+  })
+})
+
+describe('Public Transparency Neutral Mapping & Zero-PII Codes (F5 / MK 115/2024)', () => {
+  test('never exposes internal LOCAL_HOLD as a public alarm and keeps PRECAUTIONARY_HOLD neutral', () => {
+    const localHold = mapBatchStatusForPublic('LOCAL_HOLD')
+    expect(localHold.status).toBe('SERVED_OR_ACTIVE')
+    expect(localHold.label).not.toContain('LOCAL_HOLD')
+
+    const precHold = mapBatchStatusForPublic('PRECAUTIONARY_HOLD')
+    expect(precHold.status).toBe('HOLD_VERIFICATION')
+    expect(precHold.label).toContain('Penundaan Sementara')
+
+    expect(ALLOWED_PUBLIC_NOTE_CODES.has('PORTION_BELOW_REFERENCE')).toBe(true)
+    expect(ALLOWED_PUBLIC_NOTE_CODES.has('FREE_TEXT_ACCUSATION')).toBe(false)
+  })
+})
+
+describe('Audit Trail Display Formatter (F6)', () => {
+  test('maps known event types and summarizes canonical JSON payloads safely', () => {
+    expect(getAuditEventMeta('PRECAUTIONARY_HOLD_TRIGGERED').tone).toBe('critical')
+    expect(
+      summarizeAuditPayload(
+        JSON.stringify({ batchCode: 'B-SMG-01-ACTIVE', kitchenCode: 'SPPG-SMG-01', pciScore: 88 }),
+      ),
+    ).toContain('Batch B-SMG-01-ACTIVE')
+    expect(summarizeAuditPayload('not-json')).toContain('Transisi status')
   })
 })

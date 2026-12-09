@@ -7,6 +7,7 @@ import {
   Hash,
   Lock,
   MapPin,
+  Network,
   Save,
   ShieldAlert,
   ShieldCheck,
@@ -16,7 +17,10 @@ import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatRoleLabel, getConvexErrorMessage, useAuth, type SafeUser } from '@/app/authContext'
+import { AuditTrailPanel } from '@/components/AuditTrailPanel'
+import { BlastRadiusGraph } from '@/components/BlastRadiusGraph'
 import { IklChecklistGrid, SlhsStatusBadge } from '@/components/StatusBadge'
+import { EmptyState, SkeletonCard } from '@/components/ui'
 import { getEffectiveSlhsStatus, type IklChecklist, type SlhsStatus } from '@/lib/slhs'
 import { cn, formatWib } from '@/lib/utils'
 
@@ -29,11 +33,18 @@ const STATUS_FILTERS: ReadonlyArray<{ value: SlhsStatus | 'ALL'; label: string }
 ]
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: SlhsStatus; label: string }> = [
-  { value: 'VALID', label: 'VALID (Aktif Operasional)' },
-  { value: 'SUSPENDED', label: 'SUSPENDED (Tunda Penerbitan Batch)' },
-  { value: 'EXPIRED', label: 'EXPIRED (Sertifikat Kedaluwarsa)' },
-  { value: 'UNVERIFIED', label: 'UNVERIFIED (Belum Terverifikasi)' },
+  { value: 'VALID', label: 'Valid (Aktif Operasional)' },
+  { value: 'SUSPENDED', label: 'Ditangguhkan (Tunda Penerbitan Batch)' },
+  { value: 'EXPIRED', label: 'Kedaluwarsa (Sertifikat Berakhir)' },
+  { value: 'UNVERIFIED', label: 'Belum Terverifikasi' },
 ]
+
+const STATUS_SHORT_LABELS: Record<SlhsStatus, string> = {
+  VALID: 'Valid',
+  SUSPENDED: 'Ditangguhkan',
+  EXPIRED: 'Kedaluwarsa',
+  UNVERIFIED: 'Belum Terverifikasi',
+}
 
 const REASON_PRESETS: readonly string[] = [
   'Penangguhan sementara menunggu verifikasi ulang kontrol suhu >60°C dan sanitasi IKL.',
@@ -96,7 +107,7 @@ function KitchenControlCard({
         reason: formReason,
       })
       toast.success(
-        `Status SLHS ${detail.kitchen.kitchenCode} diperbarui menjadi ${res.slhsStatus}.`,
+        `Status SLHS ${detail.kitchen.kitchenCode} diperbarui menjadi ${STATUS_SHORT_LABELS[res.slhsStatus]}.`,
       )
       setFormReason('')
     } catch (err) {
@@ -300,7 +311,11 @@ function KitchenControlCard({
                 <ShieldAlert className="h-4 w-4" />
               )}
               <Save className="h-4 w-4" />
-              <span>{saving ? 'Menyimpan Perubahan...' : `Simpan Status ${formStatus}`}</span>
+              <span>
+                {saving
+                  ? 'Menyimpan Perubahan...'
+                  : `Simpan Status ${STATUS_SHORT_LABELS[formStatus]}`}
+              </span>
             </button>
           </form>
         )}
@@ -315,6 +330,7 @@ export function CommandCenterPage() {
   const [statusFilter, setStatusFilter] = useState<SlhsStatus | 'ALL'>('ALL')
   const [districtFilter, setDistrictFilter] = useState('')
   const [selectedKitchenId, setSelectedKitchenId] = useState<Id<'sppgKitchens'> | null>(null)
+  const [activeView, setActiveView] = useState<'blast' | 'registry' | 'audit'>('blast')
   const [nowMs] = useState(() => Date.now())
 
   const kitchens = useQuery(
@@ -420,11 +436,64 @@ export function CommandCenterPage() {
         </section>
 
         {!isConvexReady ? (
-          <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-            Layanan data sedang tidak terhubung. Muat ulang halaman beberapa saat lagi.
-          </div>
+          <EmptyState
+            title="Layanan data sedang tidak terhubung"
+            description="Muat ulang halaman beberapa saat lagi untuk mengakses pusat pengawasan."
+          />
         ) : (
           <>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveView('blast')}
+                className={cn(
+                  'inline-flex min-h-12 items-center gap-2 rounded-xl border px-4 text-xs font-bold transition sm:text-sm',
+                  activeView === 'blast'
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border bg-card text-primary hover:bg-secondary',
+                )}
+              >
+                <Network className="h-4 w-4" />
+                <span>Peta Dampak &amp; Penundaan Lintas Sekolah</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView('registry')}
+                className={cn(
+                  'inline-flex min-h-12 items-center gap-2 rounded-xl border px-4 text-xs font-bold transition sm:text-sm',
+                  activeView === 'registry'
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border bg-card text-primary hover:bg-secondary',
+                )}
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>Registri SPPG &amp; Gerbang SLHS</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView('audit')}
+                className={cn(
+                  'inline-flex min-h-12 items-center gap-2 rounded-xl border px-4 text-xs font-bold transition sm:text-sm',
+                  activeView === 'audit'
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border bg-card text-primary hover:bg-secondary',
+                )}
+              >
+                <Hash className="h-4 w-4" />
+                <span>Audit Trail SHA-256 &amp; Dossier PDF</span>
+              </button>
+            </div>
+
+            {activeView === 'blast' ? (
+              <BlastRadiusGraph
+                isSandbox={isSandbox}
+                isRegulator={isRegulator}
+                sessionToken={sessionToken}
+              />
+            ) : activeView === 'audit' ? (
+              <AuditTrailPanel isSandbox={isSandbox} />
+            ) : (
+              <>
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5">
               <div className="flex flex-wrap gap-1.5">
                 {STATUS_FILTERS.map((item) => (
@@ -456,13 +525,16 @@ export function CommandCenterPage() {
             <section className="grid gap-5 lg:grid-cols-12">
               <div className="min-w-0 space-y-3 lg:col-span-5">
                 {!kitchens ? (
-                  <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
-                    Memuat daftar dapur SPPG...
+                  <div className="space-y-3">
+                    <SkeletonCard lines={2} />
+                    <SkeletonCard lines={2} />
                   </div>
                 ) : kitchens.length === 0 ? (
-                  <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
-                    Tidak ada dapur SPPG yang cocok dengan filter saat ini.
-                  </div>
+                  <EmptyState
+                    icon={<Building2 className="h-5 w-5" />}
+                    title="Tidak ada dapur SPPG yang cocok"
+                    description="Ubah filter status SLHS atau pencarian kecamatan."
+                  />
                 ) : (
                   kitchens.map((kitchen) => {
                     const isSelected = kitchen._id === activeKitchenId
@@ -514,9 +586,11 @@ export function CommandCenterPage() {
 
               <div className="min-w-0 space-y-5 lg:col-span-7">
                 {!detail ? (
-                  <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-                    Pilih salah satu entitas dapur SPPG untuk melihat detail IKL dan status SLHS.
-                  </div>
+                  <EmptyState
+                    icon={<ClipboardList className="h-5 w-5" />}
+                    title="Pilih entitas dapur SPPG"
+                    description="Pilih salah satu dapur di panel kiri untuk melihat detail IKL, status SLHS, dan jejak audit SHA-256."
+                  />
                 ) : (
                   <>
                     <KitchenControlCard
@@ -571,9 +645,13 @@ export function CommandCenterPage() {
                               className="rounded-xl border border-border bg-background p-3 text-xs"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="tabular-data font-bold text-primary">
-                                  {entry.eventType}
-                                  {entry.nextStatus ? ` -> ${entry.nextStatus}` : ''}
+                                <span className="font-bold text-primary">
+                                  {entry.eventType === 'SLHS_UPDATED'
+                                    ? 'Pembaruan Status SLHS'
+                                    : entry.eventType}
+                                  {entry.nextStatus
+                                    ? ` → ${STATUS_SHORT_LABELS[entry.nextStatus as SlhsStatus] ?? entry.nextStatus}`
+                                    : ''}
                                 </span>
                                 <span className="tabular-data text-muted-foreground">
                                   {formatWib(entry.createdAt)}
@@ -594,6 +672,8 @@ export function CommandCenterPage() {
                 )}
               </div>
             </section>
+              </>
+            )}
           </>
         )}
       </div>

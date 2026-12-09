@@ -20,26 +20,26 @@ Target akhir Sprint 1: alur end-to-end berjalan di Convex nyata dari dapur SPPG 
 - [x] Inisialisasi deployment Convex (`bunx convex dev`) dan generate `convex/_generated/*`
 - [x] `convex/auth.ts`: login sesi dan demo role switcher terisolasi untuk sandbox
 - [x] `convex/kitchens.ts` (F1): query daftar SPPG, update status SLHS biner, validasi `requireValidSlhs`
-- [ ] `convex/batches.ts` (F2): generator 4-digit nonce, `createBatch` dengan server timestamp `cookingFinishedAt`, validasi suhu >=60°C, upload URL foto menu & Bank Sampel 2x24 jam, jadwal `ctx.scheduler.runAt` untuk auto-hold 4 jam / 1 jam
-- [ ] `convex/prechecks.ts` & `convex/killswitch.ts` (F3-F4): validasi SPS-3 (`requireBatchRecipient`), Mode Cek Mandiri, perhitungan skor PCI, transisi `LOCAL_HOLD` -> `PRECAUTIONARY_HOLD` via kuorum `Q(N)` / clinical override, serta `autoExpireBatch`
-- [ ] Integration test untuk F1-F4 dan integritas `auditLogs` (`bun run test:convex`)
+- [x] `convex/batches.ts` (F2): generator 4-digit nonce, `createBatch` dengan server timestamp `cookingFinishedAt`, validasi suhu >=60°C, upload URL foto menu & Bank Sampel 2x24 jam, jadwal `ctx.scheduler.runAt` untuk auto-hold 4 jam / 1 jam
+- [x] `convex/prechecks.ts` & `convex/killswitch.ts` (F3-F4): validasi SPS-3 (`requireBatchRecipient`), Mode Cek Mandiri, perhitungan skor PCI, transisi `LOCAL_HOLD` -> `PRECAUTIONARY_HOLD` via kuorum `Q(N)` / clinical override, serta `autoExpireBatch`
+- [x] Integration test untuk F1-F4 dan integritas `auditLogs` (`bun run test:convex`)
 
 ### Frontend Operasional & PWA
-- [ ] Layout utama, navigasi responsif (mobile 375px & desktop), serta komponen dasar (`StatusBadge`, `HaccpCountdownGauge`, dialog, tabs)
-- [ ] `KitchenPortalPage` (F1-F2): tampilan blokir SLHS non-valid, form buat batch + nonce + upload foto, kartu QR siap cetak
-- [ ] `SchoolScannerPage` & `BatchScanPage` (F3-F4): scanner QR kamera (`html5-qrcode`) + pilih batch manual, checklist 6 poin SajiCheck (default PASS), 5 chip komponen PCI, Mode Cek Mandiri, sanitasi foto EXIF (`src/lib/imagePrivacy.ts`)
-- [ ] Layar `PRECAUTIONARY_HOLD` full-screen dengan notifikasi audio/getar dan tombol konfirmasi amankan ompreng
+- [x] Layout utama, navigasi responsif (mobile 375px & desktop), serta komponen dasar (`StatusBadge`, `HaccpCountdownGauge`, dialog, tabs)
+- [x] `KitchenPortalPage` (F1-F2): tampilan blokir SLHS non-valid, form buat batch + nonce + upload foto, kartu QR siap cetak
+- [x] `SchoolScannerPage` & `BatchScanPage` (F3-F4): scanner QR kamera (`html5-qrcode`) + pilih batch manual, checklist 6 poin SajiCheck (default PASS), 5 chip komponen PCI, Mode Cek Mandiri, sanitasi foto EXIF (`src/lib/imagePrivacy.ts`)
+- [x] Layar `PRECAUTIONARY_HOLD` full-screen dengan notifikasi audio/getar dan tombol konfirmasi amankan ompreng
 
 ### Command Center & Data Awal
 - [x] Siapkan seed data simulasi Kota & Kab. Semarang (6 SPPG, 18 sekolah di Tembalang, Banyumanik, Pedurungan, Semarang Tengah, Gunungpati, Ungaran, serta aset visual contoh)
-- [ ] `CommandCenterPage` inti (F1 & F4): toggle status SLHS biner dan grafik topologi `1 SPPG -> N Sekolah` (*Blast-Radius Graph*)
-- [ ] `LandingPage` dengan ringkasan data dan navigasi cepat ke tiap peran
+- [x] `CommandCenterPage` inti (F1 & F4): toggle status SLHS biner dan grafik topologi `1 SPPG -> N Sekolah` (*Blast-Radius Graph*)
+- [x] `LandingPage` dengan ringkasan data dan navigasi cepat ke tiap peran
 
 ### Checklist Selesai Sprint 1 (7 Des)
 - [x] Dapur non-`VALID` ditolak saat membuat batch di UI maupun server (`SLHS_NOT_VALID`)
-- [ ] Sekolah di luar daftar penerima ditolak mutasi (`FORBIDDEN_NOT_BATCH_RECIPIENT`)
+- [x] Sekolah di luar daftar penerima ditolak mutasi (`FORBIDDEN_NOT_BATCH_RECIPIENT`)
 - [ ] Uji 3 tab/perangkat: laporan ke-1 masuk `LOCAL_HOLD`, laporan ke-2 memicu `PRECAUTIONARY_HOLD` di perangkat ke-3 <2 detik tanpa refresh
-- [ ] `bun run lint`, `bun test`, `bun run test:convex`, dan `bun run build` lulus
+- [x] `bun run lint`, `bun test`, `bun run test:convex`, dan `bun run build` lulus
 
 ---
 
@@ -48,20 +48,21 @@ Target akhir Sprint 1: alur end-to-end berjalan di Convex nyata dari dapur SPPG 
 Target akhir Sprint 2: semua fitur F1-F6 selesai dan stabil di URL produksi (Vercel + Convex Prod) dengan dataset seed Semarang yang tampil natural seperti website jadi, siap direkam untuk video demo.
 
 ### Backend (Convex)
-- [ ] `convex/transparency.ts` (F5): query publik tanpa login (tanpa akses `users`/`reporterIdentities`), laporan warga anonim tanpa PII, mutasi Hak Jawab SPPG, dan agregasi skor ketepatan waktu + rata-rata PCI
-- [ ] `convex/auditTrail.ts` (F6): verifikasi rantai SHA-256 dan agregasi data Incident Dossier
+- [x] `convex/transparency.ts` (F5): query publik tanpa login (tanpa akses `users`/`reporterIdentities`), laporan warga anonim tanpa PII, mutasi Hak Jawab SPPG, dan agregasi skor ketepatan waktu + rata-rata PCI
+- [x] `convex/auditTrail.ts` (F6): verifikasi rantai SHA-256 dan agregasi data Incident Dossier
 
 ### Frontend Publik & Audit
-- [ ] `PublicTransparencyPage` (F5): peta SPPG Semarang, komparator foto menu acuan vs porsi sekolah + pagu Rp13.000/Rp15.000 + skor PCI + alergen, form laporan anonim, dan panel Hak Jawab SPPG
-- [ ] Panel verifier SHA-256 dan tampilan cetak/PDF Incident Dossier format Formulir 1 Permenkes (F6)
-- [ ] Penanganan state offline PWA (draf pre-check lokal + indikator offline)
+- [x] `PublicTransparencyPage` (F5): peta SPPG Semarang, komparator foto menu acuan vs porsi sekolah + pagu Rp13.000/Rp15.000 + skor PCI + alergen, form laporan anonim, dan panel Hak Jawab SPPG
+- [x] Panel verifier SHA-256 dan tampilan cetak/PDF Incident Dossier format Formulir 1 Permenkes (F6)
+- [x] Penanganan state offline PWA (draf pre-check lokal + indikator offline)
 
 > **Catatan Kebijakan UI:** UI *Judge Sandbox* / halaman `/evaluasi` dihapus sengaja agar aplikasi tampil 100% seperti website layanan publik jadi; demo dan penjurian berjalan natural langsung di atas data seed `convex/seed.ts`.
 
 ### Administrasi, Polish & Deploy
 - [x] Daftar Gelombang II dan unggah `WebApplication-NamaTim.pdf` (Issue #3 selesai)
-- [ ] Perapian UI di viewport 375px dan 1440px, kontras warna, tap target >=44px, loading/empty/error state
-- [ ] Audit Lighthouse (target Performance >=90) dan deploy ke Vercel + Convex Production
+- [x] Finalisasi `README.md` monorepo, panduan alur demo natural per peran, perintah seed produksi, dan transparansi penggunaan AI Rulebook G.6 (Issue #45)
+- [ ] Perapian UI di viewport 375px dan 1440px, kontras warna, tap target >=44px, loading/empty/error state *(smoke test awal 375px & error login bersih lulus di `https://curvis.vercel.app`; uji 1440px & build `dev` terbaru masih berjalan)*
+- [ ] Audit Lighthouse (target Performance >=90), sinkronisasi deploy `dev` -> `main` ke Vercel + Convex Production, dan eksekusi `bunx convex run --prod seed:seedProduction`
 - [ ] Code freeze pada **15 Desember 2026 malam** (setelah ini hanya perbaikan bug kritis)
 
 ---

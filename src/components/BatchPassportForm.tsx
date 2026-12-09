@@ -228,7 +228,7 @@ export function BatchPassportForm({
     }
 
     const recipients = assignedSchools
-      .filter((school) => recipientMap[school._id]?.selected)
+      .filter((school) => recipientMap[school._id]?.selected ?? true)
       .map((school) => ({
         schoolId: school._id,
         portionCount: Math.max(1, Math.floor(recipientMap[school._id]?.portionCount ?? school.studentCount)),

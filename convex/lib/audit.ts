@@ -16,6 +16,7 @@ export type AuditEventType =
   | 'OFFICIAL_RECALL_ISSUED'
   | 'BATCH_CLEARED'
   | 'OMPRENG_SECURED_ACK'
+  | 'PUBLIC_REPORT_SUBMITTED'
   | 'SPPG_CLARIFIED'
 
 export interface AuditEventInput {
