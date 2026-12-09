@@ -60,8 +60,9 @@ Target akhir Sprint 2: semua fitur F1-F6 selesai dan stabil di URL produksi (Ver
 
 ### Administrasi, Polish & Deploy
 - [x] Daftar Gelombang II dan unggah `WebApplication-NamaTim.pdf` (Issue #3 selesai)
-- [ ] Perapian UI di viewport 375px dan 1440px, kontras warna, tap target >=44px, loading/empty/error state
-- [ ] Audit Lighthouse (target Performance >=90) dan deploy ke Vercel + Convex Production
+- [x] Finalisasi `README.md` monorepo, panduan alur demo natural per peran, perintah seed produksi, dan transparansi penggunaan AI Rulebook G.6 (Issue #45)
+- [ ] Perapian UI di viewport 375px dan 1440px, kontras warna, tap target >=44px, loading/empty/error state *(smoke test awal 375px & error login bersih lulus di `https://curvis.vercel.app`; uji 1440px & build `dev` terbaru masih berjalan)*
+- [ ] Audit Lighthouse (target Performance >=90), sinkronisasi deploy `dev` -> `main` ke Vercel + Convex Production, dan eksekusi `bunx convex run --prod seed:seedProduction`
 - [ ] Code freeze pada **15 Desember 2026 malam** (setelah ini hanya perbaikan bug kritis)
 
 ---
