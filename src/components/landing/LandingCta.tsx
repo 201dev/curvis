@@ -1,10 +1,17 @@
 import { Link } from 'react-router-dom'
+import { useRevealOnScroll } from '@/components/landing/useScrollMotion'
 
 export function LandingCta() {
+  const { ref, revealed } = useRevealOnScroll<HTMLDivElement>()
+
   return (
     <section aria-labelledby="closing-cta-heading">
       <div className="landing-cta-surface px-4 pt-16 pb-10 text-center sm:px-8 sm:pt-20 sm:pb-12">
-        <div className="mx-auto max-w-[33.75rem]">
+        <div
+          ref={ref}
+          data-revealed={revealed ? 'true' : 'false'}
+          className="curvis-reveal-text mx-auto max-w-[33.75rem]"
+        >
           <h2
             id="closing-cta-heading"
             className="text-[length:var(--curvis-text-cta-title)] font-bold leading-[1.2] tracking-[-0.02em] text-curvis-ink"

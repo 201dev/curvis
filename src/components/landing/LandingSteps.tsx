@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useRevealOnScroll } from '@/components/landing/useScrollMotion'
 import { cn } from '@/lib/utils'
 
 interface StepItemProps {
@@ -11,15 +12,18 @@ interface StepItemProps {
 
 function StepItem({ id, title, description, mediaSide, artwork }: StepItemProps) {
   const isMediaRight = mediaSide === 'right'
+  const { ref, revealed } = useRevealOnScroll<HTMLElement>()
 
   return (
     <section
+      ref={ref}
+      data-revealed={revealed ? 'true' : 'false'}
       aria-labelledby={id}
       className="grid items-center gap-8 py-8 lg:grid-cols-2 lg:gap-12 lg:py-4"
     >
       <div
         className={cn(
-          'flex justify-center',
+          'curvis-reveal-mascot flex justify-center',
           isMediaRight ? 'order-1 lg:order-2' : 'order-1',
         )}
       >
@@ -28,7 +32,7 @@ function StepItem({ id, title, description, mediaSide, artwork }: StepItemProps)
 
       <div
         className={cn(
-          'text-center lg:text-left',
+          'curvis-reveal-text text-center lg:text-left',
           isMediaRight ? 'order-2 lg:order-1 lg:pr-4' : 'order-2 lg:pl-6',
         )}
       >
