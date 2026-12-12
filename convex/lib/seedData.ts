@@ -478,17 +478,13 @@ function digestObj(data: Record<string, unknown>): string {
   return hashToken(canonicalizePayload(data))
 }
 
-/**
- * Deletes ONLY rows where isSandbox === true across every operational table,
- * plus any active sessions belonging to those sandbox users.
- * Never touches isSandbox === false rows.
- */
-export async function wipeSandboxPartition(ctx: MutationCtx): Promise<number> {
+// Deletes only rows in the selected partition (never crosses isSandbox boundary).
+export async function wipePartition(ctx: MutationCtx, isSandbox: boolean): Promise<number> {
   let deleted = 0
 
   for await (const user of ctx.db
     .query('users')
-    .withIndex('by_sandbox', (q) => q.eq('isSandbox', true))) {
+    .withIndex('by_sandbox', (q) => q.eq('isSandbox', isSandbox))) {
     for await (const session of ctx.db
       .query('sessions')
       .withIndex('by_user', (q) => q.eq('userId', user._id))) {
@@ -513,7 +509,7 @@ export async function wipeSandboxPartition(ctx: MutationCtx): Promise<number> {
   for (const table of bySandboxTables) {
     for await (const row of ctx.db
       .query(table)
-      .withIndex('by_sandbox', (q) => q.eq('isSandbox', true))) {
+      .withIndex('by_sandbox', (q) => q.eq('isSandbox', isSandbox))) {
       await ctx.db.delete(row._id)
       deleted += 1
     }
@@ -521,26 +517,30 @@ export async function wipeSandboxPartition(ctx: MutationCtx): Promise<number> {
 
   for await (const batch of ctx.db
     .query('foodBatches')
-    .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', true))) {
+    .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', isSandbox))) {
     await ctx.db.delete(batch._id)
     deleted += 1
   }
 
   for await (const kitchen of ctx.db
     .query('sppgKitchens')
-    .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', true))) {
+    .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', isSandbox))) {
     await ctx.db.delete(kitchen._id)
     deleted += 1
   }
 
   for await (const log of ctx.db
     .query('auditLogs')
-    .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', true))) {
+    .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', isSandbox))) {
     await ctx.db.delete(log._id)
     deleted += 1
   }
 
   return deleted
+}
+
+export async function wipeSandboxPartition(ctx: MutationCtx): Promise<number> {
+  return wipePartition(ctx, true)
 }
 
 /**

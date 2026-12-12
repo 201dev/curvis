@@ -4,6 +4,7 @@ import {
   populateSemarangPartition,
   seedCountsValidator,
   upgradeLegacyDemoPasswords,
+  wipePartition,
 } from './lib/seedData'
 
 const seedResultValidator = v.object({
@@ -104,5 +105,27 @@ export const seedAll = internalMutation({
         }
 
     return { production, sandbox }
+  },
+})
+
+// CLI-only pre-demo reset for the main Semarang dataset (isSandbox: false).
+export const refreshDemoDataset = internalMutation({
+  args: {
+    confirmReset: v.literal('REFRESH_SEMARANG_DEMO'),
+  },
+  returns: v.object({
+    deletedCount: v.number(),
+    refreshedAt: v.number(),
+    counts: seedCountsValidator,
+  }),
+  handler: async (ctx) => {
+    const deletedCount = await wipePartition(ctx, false)
+    const counts = await populateSemarangPartition(ctx, false)
+
+    return {
+      deletedCount,
+      refreshedAt: Date.now(),
+      counts,
+    }
   },
 })
