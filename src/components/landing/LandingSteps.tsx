@@ -172,7 +172,7 @@ function StepHoldArt() {
         loading="lazy"
       />
       <img
-        src="/illustrations/step-hold-button.svg"
+        src="/illustrations/step-hold-button-base.svg"
         width={136}
         height={93}
         alt=""
@@ -181,12 +181,21 @@ function StepHoldArt() {
         loading="lazy"
       />
       <img
+        src="/illustrations/step-hold-button-cap.svg"
+        width={136}
+        height={93}
+        alt=""
+        aria-hidden="true"
+        className="curvis-anim-stop-cap absolute left-[57.4%] top-[61.83%] block h-auto w-[34.69%]"
+        loading="lazy"
+      />
+      <img
         src="/illustrations/step-hold-hand.svg"
         width={74}
         height={66}
         alt=""
         aria-hidden="true"
-        className="absolute left-[50.97%] top-[41.09%] block h-auto w-[18.88%]"
+        className="curvis-anim-stop-hand absolute left-[50.97%] top-[41.09%] block h-auto w-[18.88%]"
         loading="lazy"
       />
       <img
@@ -194,7 +203,7 @@ function StepHoldArt() {
         width={221}
         height={243}
         alt="Vico menekan tombol STOP merah untuk menahan distribusi serentak kurang dari 2 detik"
-        className="absolute left-[7.91%] top-[12.2%] block h-auto w-[56.27%]"
+        className="curvis-anim-stop-vico absolute left-[7.91%] top-[12.2%] block h-auto w-[56.27%]"
         loading="lazy"
       />
     </div>
