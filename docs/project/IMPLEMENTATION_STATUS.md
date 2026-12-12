@@ -1,6 +1,6 @@
 # Implementation Status - Curvis
 
-Terakhir diperbarui: 2026-12-09.
+Terakhir diperbarui: 2026-12-12.
 
 Status di bawah hanya ditandai selesai jika kode, guard server, penulisan `auditLogs`, dan pengujiannya sudah benar-benar berjalan.
 
@@ -29,6 +29,7 @@ Status di bawah hanya ditandai selesai jika kode, guard server, penulisan `audit
 - [x] F5 - Papan Transparansi Publik, peta Semarang, komparator Janji vs Saji, laporan Zero-PII, & Hak Jawab (`convex/transparency.ts`, `convex/transparency.test.ts`, `SemarangCivicMap`, `JanjiVsSajiCard`, `AnonymousReportModal`, `PublicTransparencyPage`, & `KitchenPortalPage`)
 - [x] F6 (UI) - Verifier rantai SHA-256 (server + browser), Timeline Audit Trail, & ekspor Incident Dossier PDF Formulir 1 Permenkes (`convex/auditTrail.ts`, `convex/auditTrail.test.ts`, `AuditTrailPanel`, `IncidentDossierModal`, `CommandCenterPage`, & `BlastRadiusGraph`)
 - [x] Finalisasi `README.md` monorepo, panduan alur demo natural per peran, instruksi `bunx convex run --prod seed:seedProduction`, & transparansi AI Rulebook G.6 (Issue #45)
+- [x] Kesiapan demo natural & QA E2E (Issues #35-#38): CLI `bun run demo:refresh` (`seed:refreshDemoDataset`), audit otomatis production-ready UI (`tests/production-ui-audit.test.ts`), sanitasi error teknis di `authContext.ts`, & rehearsal F1–F6 (`convex/e2e-demo-rehearsal.test.ts`)
 - [x] Smoke test awal URL produksi `https://curvis.vercel.app` (HTTP 200 di `/`, `/transparansi`, `/masuk`, fallback 404 tanpa bocoran mentah `/AGENTS.md` atau `/PRD.md`, 0 horizontal overflow di 375px, & error login bersih tanpa prefix `[INVALID_CREDENTIALS]`; catatan per 2026-12-09: domain masih menyajikan build `main` `9a46c63` dan `/transparansi` live menampilkan 0 SPPG karena `bunx convex run --prod seed:seedProduction` belum dijalankan pada Convex Prod)
 - [ ] Polish UI akhir (375px & 1440px) pada build `dev` terbaru, audit Lighthouse >=90, sinkronisasi deploy `dev` -> `main` ke Vercel + eksekusi `bunx convex run --prod seed:seedProduction` (code freeze 15 Des)
 

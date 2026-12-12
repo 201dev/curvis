@@ -145,9 +145,7 @@ function OfflineAuthProvider({ children }: { children: ReactNode }) {
   const [isSandbox, setIsSandbox] = useState(false)
 
   const unavailable = async (): Promise<never> => {
-    throw new Error(
-      'VITE_CONVEX_URL belum diisi. Jalankan `bunx convex dev` untuk mengaktifkan autentikasi.',
-    )
+    throw new Error('Layanan autentikasi sedang tidak terhubung. Coba beberapa saat lagi.')
   }
 
   const value = useMemo<AuthContextValue>(

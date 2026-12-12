@@ -10,7 +10,9 @@
     "test": "bun test tests",
     "test:convex": "vitest run --environment edge-runtime --testTimeout=15000 convex",
     "preview": "vite preview",
-    "convex": "convex dev"
+    "convex": "convex dev",
+    "demo:seed": "convex run seed:seedProduction",
+    "demo:refresh": "convex run seed:refreshDemoDataset '{\"confirmReset\":\"REFRESH_SEMARANG_DEMO\"}'"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.2.5",
