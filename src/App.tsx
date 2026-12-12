@@ -1,5 +1,6 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { useAuth } from '@/app/authContext'
 import { AppShell } from '@/components/AppShell'
 import { EditorialCard, SkeletonCard, TouchButton } from '@/components/ui'
 import { LandingPage } from '@/pages/LandingPage'
@@ -57,6 +58,29 @@ function NotFoundPage() {
   )
 }
 
+function RequireConvexRoute({ children }: { children: ReactNode }) {
+  const { isConvexReady } = useAuth()
+  if (!isConvexReady) {
+    return (
+      <main className="site-container py-14">
+        <EditorialCard className="mx-auto max-w-xl p-8 text-center">
+          <h1 className="text-xl font-bold text-primary">Layanan Data Belum Terhubung</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Halaman ini memerlukan sambungan layanan data aktif untuk menampilkan informasi dapur,
+            pemeriksaan sekolah, dan riwayat audit secara langsung.
+          </p>
+          <div className="mt-6 flex justify-center">
+            <TouchButton asChild variant="tactilePrimary">
+              <Link to="/">Kembali ke Beranda</Link>
+            </TouchButton>
+          </div>
+        </EditorialCard>
+      </main>
+    )
+  }
+  return <>{children}</>
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -64,14 +88,56 @@ export default function App() {
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
-            <Route path="/masuk" element={<LoginPage />} />
-            <Route path="/transparansi" element={<PublicTransparencyPage />} />
-            <Route path="/dapur" element={<KitchenPortalPage />} />
+            <Route
+              path="/masuk"
+              element={
+                <RequireConvexRoute>
+                  <LoginPage />
+                </RequireConvexRoute>
+              }
+            />
+            <Route
+              path="/transparansi"
+              element={
+                <RequireConvexRoute>
+                  <PublicTransparencyPage />
+                </RequireConvexRoute>
+              }
+            />
+            <Route
+              path="/dapur"
+              element={
+                <RequireConvexRoute>
+                  <KitchenPortalPage />
+                </RequireConvexRoute>
+              }
+            />
             <Route path="/sppg/*" element={<Navigate to="/dapur" replace />} />
-            <Route path="/sekolah" element={<SchoolScannerPage />} />
+            <Route
+              path="/sekolah"
+              element={
+                <RequireConvexRoute>
+                  <SchoolScannerPage />
+                </RequireConvexRoute>
+              }
+            />
             <Route path="/scan" element={<Navigate to="/sekolah" replace />} />
-            <Route path="/scan/:qrToken" element={<BatchScanPage />} />
-            <Route path="/pengawas" element={<CommandCenterPage />} />
+            <Route
+              path="/scan/:qrToken"
+              element={
+                <RequireConvexRoute>
+                  <BatchScanPage />
+                </RequireConvexRoute>
+              }
+            />
+            <Route
+              path="/pengawas"
+              element={
+                <RequireConvexRoute>
+                  <CommandCenterPage />
+                </RequireConvexRoute>
+              }
+            />
             <Route path="/regulator/*" element={<Navigate to="/pengawas" replace />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
