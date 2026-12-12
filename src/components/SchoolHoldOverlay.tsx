@@ -17,12 +17,14 @@ const BLOCKING_STAGES = new Set([
 
 export function SchoolHoldOverlay() {
   const { isConvexReady, sessionToken, user } = useAuth()
-  const isSchoolPic = user?.role === 'school_pic' && Boolean(sessionToken)
+  if (!isConvexReady || user?.role !== 'school_pic' || !sessionToken) {
+    return null
+  }
+  return <ConnectedSchoolHoldOverlay sessionToken={sessionToken} />
+}
 
-  const alerts = useQuery(
-    api.prechecks.getSchoolActiveAlerts,
-    isConvexReady && isSchoolPic && sessionToken ? { sessionToken } : 'skip',
-  )
+function ConnectedSchoolHoldOverlay({ sessionToken }: { sessionToken: string }) {
+  const alerts = useQuery(api.prechecks.getSchoolActiveAlerts, { sessionToken })
 
   const confirmSecured = useMutation(api.prechecks.confirmOmprengSecured)
   const [confirmingId, setConfirmingId] = useState<Id<'batchDeliveries'> | null>(null)
@@ -42,7 +44,6 @@ export function SchoolHoldOverlay() {
   }, [blockingAlert])
 
   async function handleConfirmSecured(deliveryId: Id<'batchDeliveries'>) {
-    if (!sessionToken) return
     setConfirmingId(deliveryId)
     try {
       await confirmSecured({ sessionToken, deliveryId })
@@ -54,7 +55,7 @@ export function SchoolHoldOverlay() {
     }
   }
 
-  if (!isSchoolPic || !alerts || alerts.length === 0) return null
+  if (!alerts || alerts.length === 0) return null
 
   return (
     <>
