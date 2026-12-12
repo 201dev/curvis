@@ -15,6 +15,7 @@ Catatan ringkas untuk persiapan rekaman video demo (16-18 Des) dan sesi tanya ja
 
 ## Checklist Video Demo (Durasi Target ~3:35)
 
+- [ ] Sebelum rekaman/demo, segarkan dataset seed Semarang lewat CLI: `bun run demo:refresh` (memulihkan `B-SMG-01-ACTIVE` dan timer 4 jam baru tanpa menyentuh partisi sandbox).
 - [ ] Seluruh rekaman berasal dari aplikasi live di URL produksi (bukan mockup).
 - [ ] **0:00-0:40:** Ringkasan masalah MBG (data surveilans Kemenkes, batas 4 jam SE BGN 16/2026, pagu Rp13.000/Rp15.000).
 - [ ] **0:40-1:25:** Demo F1-F2 (dapur `SLHS SUSPENDED` terblokir -> dapur `VALID` segel batch dengan nonce, suhu >=60°C, Bank Sampel -> QR & timer berjalan).

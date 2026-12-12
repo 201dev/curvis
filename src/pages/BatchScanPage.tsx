@@ -13,8 +13,10 @@ import { api } from '../../convex/_generated/api'
 import { useAuth } from '@/app/authContext'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { SchoolPrecheckForm } from '@/components/SchoolPrecheckForm'
+import { SlhsStatusBadge } from '@/components/StatusBadge'
 import { EmptyState, SkeletonCard, TouchButton } from '@/components/ui'
 import { evaluateHaccpWindow } from '@/lib/haccp'
+import type { SlhsStatus } from '@/lib/slhs'
 import { formatIdr, formatWib } from '@/lib/utils'
 
 const LOCK_STATUS_LABELS: Record<string, string> = {
@@ -103,6 +105,10 @@ export function BatchScanPage() {
     batch.status === 'PRECAUTIONARY_HOLD' ||
     batch.status === 'OFFICIAL_RECALL_CLASS_I'
 
+  const kitchenSlhsStatus = kitchen.slhsStatus as SlhsStatus
+  const kitchenSlhsEffectiveExpiry =
+    kitchenSlhsStatus === 'EXPIRED' ? 0 : nowMs + 86_400_000
+
   return (
     <main className="site-container py-6 sm:py-8">
       <div className="mx-auto max-w-4xl space-y-5">
@@ -113,6 +119,32 @@ export function BatchScanPage() {
           <ArrowLeft className="h-4 w-4" />
           <span>Kembali ke Layanan Sekolah</span>
         </Link>
+
+        {/* Sticky SLHS + Live HACCP Golden-Hour Inspection Bar (mobile 375px & desktop) */}
+        <section
+          aria-label="Status SLHS dapur dan hitung mundur HACCP aktif"
+          className="sticky top-[68px] z-20 -mx-4 border-y border-border bg-card/95 px-4 py-3 shadow-xs backdrop-blur sm:mx-0 sm:rounded-2xl sm:border md:top-[84px]"
+        >
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="tabular-data rounded-md bg-primary px-2 py-0.5 font-mono text-xs font-bold text-primary-foreground">
+                {kitchen.kitchenCode}
+              </span>
+              <span className="text-xs font-semibold text-primary">{kitchen.name}</span>
+            </div>
+            <SlhsStatusBadge
+              status={kitchenSlhsStatus}
+              expiresAt={kitchenSlhsEffectiveExpiry}
+              nowMs={nowMs}
+            />
+          </div>
+          <HaccpCountdownGauge
+            cookingFinishedAt={batch.cookingFinishedAt}
+            expiresAt={batch.expiresAt}
+            holdingMethod={batch.holdingMethod}
+            batchStatus={batch.status}
+          />
+        </section>
 
         {isBatchLocked && (
           <section
@@ -193,15 +225,6 @@ export function BatchScanPage() {
                 className="h-32 w-full rounded-xl border border-border object-cover sm:w-44"
               />
             )}
-          </div>
-
-          <div className="mt-4">
-            <HaccpCountdownGauge
-              cookingFinishedAt={batch.cookingFinishedAt}
-              expiresAt={batch.expiresAt}
-              holdingMethod={batch.holdingMethod}
-              batchStatus={batch.status}
-            />
           </div>
         </section>
 

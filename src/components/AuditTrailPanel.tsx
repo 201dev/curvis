@@ -3,6 +3,7 @@ import { useQuery } from 'convex/react'
 import {
   Check,
   CheckCircle2,
+  Code2,
   Copy,
   FileText,
   Hash,
@@ -14,7 +15,13 @@ import {
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { IncidentDossierModal } from '@/components/IncidentDossierModal'
-import { EmptyState, SemanticBadge, SkeletonCard, TouchButton } from '@/components/ui'
+import {
+  EmptyState,
+  ModalDrawer,
+  SemanticBadge,
+  SkeletonCard,
+  TouchButton,
+} from '@/components/ui'
 import {
   getActorRoleLabel,
   getAuditEventMeta,
@@ -46,6 +53,8 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
   )
   const [dossierModalBatchId, setDossierModalBatchId] = useState<Id<'foodBatches'> | null>(null)
   const [copiedHead, setCopiedHead] = useState(false)
+  const [copiedEntryId, setCopiedEntryId] = useState<string | null>(null)
+  const [inspectedEntryId, setInspectedEntryId] = useState<string | null>(null)
   const [clientVerifyResult, setClientVerifyResult] = useState<{
     valid: boolean
     checkedCount: number
@@ -104,6 +113,30 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
       // Ignore clipboard unavailability
     }
   }
+
+  async function handleCopyEntryHash(entryId: string, hash: string) {
+    try {
+      await navigator.clipboard.writeText(hash)
+      setCopiedEntryId(entryId)
+      window.setTimeout(() => setCopiedEntryId(null), 1800)
+    } catch {
+      // Ignore clipboard unavailability
+    }
+  }
+
+  const inspectedEntry = useMemo(
+    () => auditData?.entries.find((e) => e._id === inspectedEntryId) ?? null,
+    [auditData, inspectedEntryId],
+  )
+
+  const inspectedPayloadPretty = useMemo(() => {
+    if (!inspectedEntry) return ''
+    try {
+      return JSON.stringify(JSON.parse(inspectedEntry.payloadJson), null, 2)
+    } catch {
+      return inspectedEntry.payloadJson
+    }
+  }, [inspectedEntry])
 
   if (!auditData) {
     return (
@@ -387,14 +420,39 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
                     {summarizeAuditPayload(entry.payloadJson)}
                   </p>
 
-                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-2 font-mono text-[10px] text-muted-foreground">
-                    <span className="tabular-data inline-flex items-center gap-1">
-                      <Link2 className="h-3 w-3 text-safe" />
-                      <span>prev: {entry.prevHash.slice(0, 14)}…</span>
-                    </span>
-                    <span className="tabular-data text-primary">
-                      sha256: {entry.sha256Hash.slice(0, 28)}…
-                    </span>
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-muted-foreground">
+                      <span className="tabular-data inline-flex items-center gap-1">
+                        <Link2 className="h-3 w-3 text-safe" />
+                        <span>prev: {entry.prevHash.slice(0, 14)}…</span>
+                      </span>
+                      <span className="tabular-data text-primary">
+                        sha256: {entry.sha256Hash.slice(0, 24)}…
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyEntryHash(entry._id, entry.sha256Hash)}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-primary hover:bg-secondary"
+                      >
+                        {copiedEntryId === entry._id ? (
+                          <Check className="h-3 w-3 text-safe" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                        <span>{copiedEntryId === entry._id ? 'Disalin' : 'Salin Hash'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInspectedEntryId(entry._id)}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-primary hover:bg-secondary"
+                      >
+                        <Code2 className="h-3 w-3 text-safe" />
+                        <span>Detail Payload</span>
+                      </button>
+                    </div>
                   </div>
                 </li>
               )
@@ -407,6 +465,78 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
         batchId={dossierModalBatchId}
         onClose={() => setDossierModalBatchId(null)}
       />
+
+      <ModalDrawer
+        open={inspectedEntry !== null}
+        onOpenChange={(open) => {
+          if (!open) setInspectedEntryId(null)
+        }}
+        title={
+          inspectedEntry
+            ? `Detail Entri Audit #${inspectedEntry.sequenceNumber}`
+            : 'Detail Entri Audit'
+        }
+        description={
+          inspectedEntry
+            ? `${getAuditEventMeta(inspectedEntry.eventType).label} · ${getActorRoleLabel(inspectedEntry.actorRole)} · ${formatWib(inspectedEntry.createdAt)}`
+            : undefined
+        }
+        className="sm:max-w-2xl"
+      >
+        {inspectedEntry && (
+          <div className="space-y-4 text-xs">
+            <dl className="grid gap-3 rounded-xl border border-border bg-background p-3.5 sm:grid-cols-2">
+              <div>
+                <dt className="text-muted-foreground">Jenis Entitas</dt>
+                <dd className="tabular-data mt-0.5 font-mono font-bold text-primary">
+                  {inspectedEntry.entityType}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">ID Entitas</dt>
+                <dd className="tabular-data mt-0.5 break-all font-mono font-semibold text-primary">
+                  {inspectedEntry.entityId}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-muted-foreground">Previous Hash (Tautan Sebelumnya)</dt>
+                <dd className="tabular-data mt-0.5 break-all font-mono text-[11px] text-muted-foreground">
+                  {inspectedEntry.prevHash}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">SHA-256 Hash Entri Ini</dt>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyEntryHash(inspectedEntry._id, inspectedEntry.sha256Hash)
+                    }
+                    className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-primary hover:bg-secondary"
+                  >
+                    {copiedEntryId === inspectedEntry._id ? (
+                      <Check className="h-3 w-3 text-safe" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    <span>{copiedEntryId === inspectedEntry._id ? 'Disalin' : 'Salin Hash'}</span>
+                  </button>
+                </div>
+                <dd className="tabular-data mt-0.5 break-all font-mono text-[11px] font-bold text-safe">
+                  {inspectedEntry.sha256Hash}
+                </dd>
+              </div>
+            </dl>
+
+            <div>
+              <p className="font-bold text-primary">Payload Kanonis (JSON)</p>
+              <pre className="tabular-data mt-1.5 max-h-64 overflow-auto rounded-xl border border-border bg-background p-3.5 font-mono text-[11px] leading-relaxed text-foreground">
+                {inspectedPayloadPretty}
+              </pre>
+            </div>
+          </div>
+        )}
+      </ModalDrawer>
     </div>
   )
 }

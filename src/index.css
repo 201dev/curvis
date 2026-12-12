@@ -9,6 +9,23 @@
   --civic-navy-800: #163a5c;
   --civic-navy-700: #1f4f7a;
 
+  /* Curvis Figma Brand & Tactile Palette (landing-desktop 2) */
+  --curvis-ink: #152942;
+  --curvis-slate: #475569;
+  --curvis-muted: #64748b;
+  --curvis-blue: #478fd8;
+  --curvis-blue-deep: #2e6fb6;
+  --curvis-blue-face: #56abf4;
+  --curvis-blue-sheen: #7bc1fa;
+  --curvis-blue-lip: #2e7dc9;
+  --curvis-secondary-lip: #d6e3f0;
+  --curvis-coral: #e24b3b;
+  --curvis-hairline: #edf2f7;
+  --curvis-sky-mid: #f4faff;
+  --curvis-sky-end: #e7f4fe;
+  --curvis-footer-top: #9bd4f8;
+  --curvis-footer-bottom: #53aaf1;
+
   --paper-50: #faf9f6;
   --paper-100: #f3f2ed;
   --paper-200: #e5e4dc;
@@ -101,6 +118,58 @@
   .tabular-data {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Tactile 3D push-buttons from Curvis Figma design system */
+  .btn-tactile-primary {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.875rem;
+    background-color: var(--curvis-blue-face);
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow:
+      inset 0 2px 0 0 rgba(255, 255, 255, 0.28),
+      0 4px 0 0 var(--curvis-blue-lip);
+    transition: transform 120ms ease, box-shadow 120ms ease, background-color 150ms ease;
+  }
+
+  .btn-tactile-primary:hover {
+    background-color: #49a1ee;
+  }
+
+  .btn-tactile-primary:active {
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 2px 0 0 rgba(255, 255, 255, 0.22),
+      0 2px 0 0 var(--curvis-blue-lip);
+  }
+
+  .btn-tactile-secondary {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.875rem;
+    border: 1.5px solid var(--curvis-secondary-lip);
+    background-color: #ffffff;
+    color: var(--curvis-ink);
+    font-weight: 700;
+    box-shadow: 0 4px 0 0 var(--curvis-secondary-lip);
+    transition: transform 120ms ease, box-shadow 120ms ease, background-color 150ms ease;
+  }
+
+  .btn-tactile-secondary:hover {
+    background-color: var(--curvis-sky-mid);
+  }
+
+  .btn-tactile-secondary:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 0 var(--curvis-secondary-lip);
   }
 }
 

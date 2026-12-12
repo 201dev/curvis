@@ -32,9 +32,28 @@ const PUBLIC_STATUS_FILTERS: ReadonlyArray<{ value: SlhsStatus | 'ALL'; label: s
   { value: 'EXPIRED', label: 'Kedaluwarsa' },
 ]
 
+type ConditionFilter = 'ALL' | 'HOLD' | 'NORMAL'
+type PciFilter = 'ALL' | 'COMPLIANT' | 'NEEDS_ATTENTION'
+
+const CONDITION_FILTERS: ReadonlyArray<{ value: ConditionFilter; label: string }> = [
+  { value: 'ALL', label: 'Semua Kondisi' },
+  { value: 'HOLD', label: 'Ada Penundaan' },
+  { value: 'NORMAL', label: 'Operasional Normal' },
+]
+
+const PCI_FILTERS: ReadonlyArray<{ value: PciFilter; label: string }> = [
+  { value: 'ALL', label: 'Semua PCI' },
+  { value: 'COMPLIANT', label: 'Patuh (≥85)' },
+  { value: 'NEEDS_ATTENTION', label: 'Perlu Evaluasi (<85)' },
+]
+
+const HOLD_PUBLIC_STATUSES = new Set(['HOLD_VERIFICATION', 'HOLD_EXPIRED', 'OFFICIAL_RECALL'])
+
 export function PublicTransparencyPage() {
   const { isConvexReady, isSandbox, user, sessionToken } = useAuth()
   const [statusFilter, setStatusFilter] = useState<SlhsStatus | 'ALL'>('ALL')
+  const [conditionFilter, setConditionFilter] = useState<ConditionFilter>('ALL')
+  const [pciFilter, setPciFilter] = useState<PciFilter>('ALL')
   const [districtFilter, setDistrictFilter] = useState('')
   const [selectedKitchenId, setSelectedKitchenId] = useState<Id<'sppgKitchens'> | null>(null)
   const [onlySelectedKitchenCards, setOnlySelectedKitchenCards] = useState(false)
@@ -57,19 +76,49 @@ export function PublicTransparencyPage() {
       : 'skip',
   )
 
+  const filteredKitchens = useMemo(() => {
+    if (!board) return []
+    return board.kitchens.filter((k) => {
+      const isHold = HOLD_PUBLIC_STATUSES.has(k.latestBatchPublicStatus)
+      if (conditionFilter === 'HOLD' && !isHold) return false
+      if (conditionFilter === 'NORMAL' && isHold) return false
+      if (pciFilter === 'COMPLIANT' && (k.avgPciScore === null || k.avgPciScore < 85)) return false
+      if (pciFilter === 'NEEDS_ATTENTION' && (k.avgPciScore === null || k.avgPciScore >= 85)) {
+        return false
+      }
+      return true
+    })
+  }, [board, conditionFilter, pciFilter])
+
   const activeKitchenId = useMemo(() => {
-    if (!board || board.kitchens.length === 0) return null
-    if (selectedKitchenId && board.kitchens.some((k) => k._id === selectedKitchenId)) {
+    if (filteredKitchens.length === 0) return null
+    if (selectedKitchenId && filteredKitchens.some((k) => k._id === selectedKitchenId)) {
       return selectedKitchenId
     }
-    return board.kitchens[0]!._id
-  }, [board, selectedKitchenId])
+    return filteredKitchens[0]!._id
+  }, [filteredKitchens, selectedKitchenId])
 
   const visibleCards = useMemo(() => {
     if (!board) return []
-    if (!onlySelectedKitchenCards || !activeKitchenId) return board.janjiVsSajiCards
-    return board.janjiVsSajiCards.filter((card) => card.kitchenId === activeKitchenId)
-  }, [board, onlySelectedKitchenCards, activeKitchenId])
+    return board.janjiVsSajiCards.filter((card) => {
+      if (onlySelectedKitchenCards && activeKitchenId && card.kitchenId !== activeKitchenId) {
+        return false
+      }
+      const isHold = HOLD_PUBLIC_STATUSES.has(card.publicStatus)
+      if (conditionFilter === 'HOLD' && !isHold) return false
+      if (conditionFilter === 'NORMAL' && isHold) return false
+      if (pciFilter === 'COMPLIANT' && (card.avgPciScore === null || card.avgPciScore < 85)) {
+        return false
+      }
+      if (
+        pciFilter === 'NEEDS_ATTENTION' &&
+        (card.avgPciScore === null || card.avgPciScore >= 85)
+      ) {
+        return false
+      }
+      return true
+    })
+  }, [board, onlySelectedKitchenCards, activeKitchenId, conditionFilter, pciFilter])
 
   function handleOpenReport(
     kitchenId?: Id<'sppgKitchens'>,
@@ -117,32 +166,74 @@ export function PublicTransparencyPage() {
             )}
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-            <div className="flex flex-wrap gap-1.5">
-              {PUBLIC_STATUS_FILTERS.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setStatusFilter(item.value)}
-                  className={cn(
-                    'min-h-10 rounded-lg px-3 text-xs font-semibold transition',
-                    statusFilter === item.value
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-secondary text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
+          <div className="mt-5 space-y-3 border-t border-border pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-1.5">
+                {PUBLIC_STATUS_FILTERS.map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => setStatusFilter(item.value)}
+                    className={cn(
+                      'min-h-10 rounded-lg px-3 text-xs font-semibold transition',
+                      statusFilter === item.value
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-secondary text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="search"
+                aria-label="Filter kecamatan Semarang"
+                value={districtFilter}
+                onChange={(e) => setDistrictFilter(e.target.value)}
+                placeholder="Filter kecamatan (Tembalang, Banyumanik, Ungaran...)"
+                className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm sm:w-80"
+              />
             </div>
-            <input
-              type="search"
-              aria-label="Filter kecamatan Semarang"
-              value={districtFilter}
-              onChange={(e) => setDistrictFilter(e.target.value)}
-              placeholder="Filter kecamatan (Tembalang, Banyumanik, Ungaran...)"
-              className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm sm:w-80"
-            />
+
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-semibold text-muted-foreground">Kondisi:</span>
+                {CONDITION_FILTERS.map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => setConditionFilter(item.value)}
+                    className={cn(
+                      'min-h-9 rounded-lg border px-2.5 text-xs font-semibold transition',
+                      conditionFilter === item.value
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-semibold text-muted-foreground">Skor PCI:</span>
+                {PCI_FILTERS.map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => setPciFilter(item.value)}
+                    className={cn(
+                      'min-h-9 rounded-lg border px-2.5 text-xs font-semibold transition',
+                      pciFilter === item.value
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 
@@ -213,16 +304,36 @@ export function PublicTransparencyPage() {
             </section>
 
             {/* Interactive Geospatial Semarang Civic Map + Scorecard */}
-            <SemarangCivicMap
-              kitchens={board.kitchens}
-              selectedKitchenId={activeKitchenId}
-              onSelectKitchen={(id) => setSelectedKitchenId(id)}
-              onOpenReport={(kId, sId) => handleOpenReport(kId, sId)}
-              nowMs={nowMs}
-            />
+            {filteredKitchens.length === 0 ? (
+              <EmptyState
+                icon={<MapPin className="h-5 w-5" />}
+                title="Tidak ada dapur yang sesuai filter kondisi/PCI"
+                description="Reset filter kondisi atau skor PCI untuk melihat seluruh sebaran SPPG Semarang."
+                action={
+                  <TouchButton
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setConditionFilter('ALL')
+                      setPciFilter('ALL')
+                    }}
+                  >
+                    Reset Filter Kondisi &amp; PCI
+                  </TouchButton>
+                }
+              />
+            ) : (
+              <SemarangCivicMap
+                kitchens={filteredKitchens}
+                selectedKitchenId={activeKitchenId}
+                onSelectKitchen={(id) => setSelectedKitchenId(id)}
+                onOpenReport={(kId, sId) => handleOpenReport(kId, sId)}
+                nowMs={nowMs}
+              />
+            )}
 
             {/* Janji vs. Saji Visual Comparator Section */}
-            <section aria-label="Komparator Janji versus Saji" className="space-y-4">
+            <section id="komparator" aria-label="Komparator Janji versus Saji" className="scroll-mt-24 space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-safe">
@@ -304,8 +415,9 @@ export function PublicTransparencyPage() {
 
             {/* Anonymous Citizen Report Queue & Legal Safeguards */}
             <section
+              id="observasi"
               aria-label="Antrean observasi warga anonim"
-              className="rounded-2xl border border-border bg-card p-5 sm:p-6"
+              className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
                 <div>

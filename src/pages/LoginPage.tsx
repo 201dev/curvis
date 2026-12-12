@@ -135,9 +135,22 @@ export function LoginPage() {
               title="Masuk ke Layanan Curvis"
               description="Pilih peran sesuai kewenangan Anda untuk mengelola sertifikasi dapur SPPG, pemeriksaan penerimaan makanan sekolah, atau pengawasan kepatuhan wilayah."
             >
+              <div className="mt-5 flex items-center gap-3 rounded-xl border border-[#d6e3f0] bg-[#f4faff] p-3.5">
+                <img
+                  src="/brand/curvis-icon-color.svg"
+                  width={40}
+                  height={40}
+                  alt="Logo Curvis"
+                  className="h-10 w-10 shrink-0"
+                />
+                <p className="text-xs leading-relaxed text-[#475569]">
+                  Akses peran terpisah untuk Operator Dapur SPPG, PIC Sekolah / Guru UKS, dan
+                  Pengawas BGN/Dinkes/BPOM.
+                </p>
+              </div>
               <Link
                 to="/transparansi"
-                className="mt-6 flex min-h-12 items-center justify-between rounded-xl border border-safe-border bg-safe-bg px-4 py-3 text-sm font-semibold text-safe transition hover:opacity-95"
+                className="mt-4 flex min-h-12 items-center justify-between rounded-xl border border-safe-border bg-safe-bg px-4 py-3 text-sm font-semibold text-safe transition hover:opacity-95"
               >
                 <span className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -241,7 +254,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={submitting || !isConvexReady}
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-95 disabled:opacity-50"
+                    className="btn-tactile-primary min-h-12 w-full px-4 text-sm disabled:opacity-50"
                   >
                     <KeyRound className="h-4 w-4" />
                     <span>{submitting ? 'Memverifikasi...' : 'Masuk Portal Dapur SPPG'}</span>
@@ -309,7 +322,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={submitting || !isConvexReady || !effectiveSchoolId}
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-95 disabled:opacity-50"
+                    className="btn-tactile-primary min-h-12 w-full px-4 text-sm disabled:opacity-50"
                   >
                     <School className="h-4 w-4" />
                     <span>{submitting ? 'Memverifikasi PIN...' : 'Masuk Layanan Sekolah'}</span>
@@ -371,7 +384,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={submitting || !isConvexReady}
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-95 disabled:opacity-50"
+                    className="btn-tactile-primary min-h-12 w-full px-4 text-sm disabled:opacity-50"
                   >
                     <ShieldUser className="h-4 w-4" />
                     <span>{submitting ? 'Memverifikasi...' : 'Masuk Pusat Pengawasan'}</span>

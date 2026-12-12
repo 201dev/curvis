@@ -55,6 +55,17 @@ export type AuthContextValue = {
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
 
+const RAW_TECHNICAL_ERROR_PATTERN =
+  /Server Error|Uncaught|ConvexError|Request ID:|Called by client|VITE_CONVEX_URL/i
+
+function sanitizeErrorMessage(message: string, fallback: string): string {
+  const cleaned = message.replace(/^\[[A-Z0-9_]+\]\s*/, '').trim()
+  if (!cleaned || RAW_TECHNICAL_ERROR_PATTERN.test(cleaned)) {
+    return fallback
+  }
+  return cleaned
+}
+
 export function extractConvexError(
   error: unknown,
   fallback = 'Terjadi kesalahan pada server.',
@@ -66,20 +77,21 @@ export function extractConvexError(
       try {
         data = JSON.parse(raw)
       } catch {
-        return { code: 'SERVER_ERROR', message: raw }
+        return { code: 'SERVER_ERROR', message: sanitizeErrorMessage(raw, fallback) }
       }
     }
     if (data && typeof data === 'object') {
       const obj = data as { code?: unknown; status?: unknown; message?: unknown }
+      const rawMessage = typeof obj.message === 'string' ? obj.message : fallback
       return {
         code: typeof obj.code === 'string' ? obj.code : 'SERVER_ERROR',
         status: typeof obj.status === 'number' ? obj.status : undefined,
-        message: typeof obj.message === 'string' ? obj.message : fallback,
+        message: sanitizeErrorMessage(rawMessage, fallback),
       }
     }
   }
   if (error instanceof Error && error.message) {
-    return { code: 'CLIENT_ERROR', message: error.message }
+    return { code: 'CLIENT_ERROR', message: sanitizeErrorMessage(error.message, fallback) }
   }
   return { code: 'UNKNOWN_ERROR', message: fallback }
 }

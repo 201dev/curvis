@@ -9,6 +9,10 @@ const touchButtonVariants = cva(
     variants: {
       variant: {
         primary: 'bg-primary text-primary-foreground hover:opacity-95',
+        tactilePrimary:
+          'btn-tactile-primary rounded-[14px] border-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_4px_0_#2e7dc9] hover:bg-[#49a1ee]',
+        tactileSecondary:
+          'btn-tactile-secondary rounded-[14px] border-[1.5px] border-[#d6e3f0] bg-white text-[#152942] shadow-[0_4px_0_#d6e3f0] hover:bg-[#f4faff]',
         secondary: 'border border-border bg-secondary text-primary hover:bg-background',
         outline: 'border border-primary bg-card text-primary hover:bg-secondary',
         safe: 'bg-safe text-white hover:opacity-95',
