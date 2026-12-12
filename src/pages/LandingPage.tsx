@@ -25,13 +25,13 @@ export function LandingPage() {
             <div className="mt-8 flex flex-col items-stretch justify-center gap-3.5 sm:flex-row sm:items-center lg:justify-start lg:gap-4">
               <Link
                 to="/transparansi"
-                className="btn-tactile-primary min-h-[54px] px-7 text-[16px] sm:min-w-[218px]"
+                className="btn-tactile-primary h-[52px] px-7 text-[16px] sm:min-w-[218px]"
               >
                 Buka Papan Publik
               </Link>
               <Link
                 to="/masuk"
-                className="btn-tactile-secondary min-h-[54px] px-6 text-[16px] sm:min-w-[160px]"
+                className="btn-tactile-secondary h-[52px] px-6 text-[16px] sm:min-w-[160px]"
               >
                 Masuk Portal
               </Link>
@@ -74,7 +74,7 @@ export function LandingPage() {
                 width={224}
                 height={244}
                 alt="Vico membawa gembok emas sebagai pengunci jam selesai masak dan sertifikat SLHS"
-                className="absolute left-[11%] top-[12.5%] block h-auto w-[77.5%]"
+                className="absolute left-[10%] top-[12.6%] block h-auto w-[77.5%]"
                 loading="lazy"
               />
             </div>
@@ -94,17 +94,17 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Connector 1 -> 2 */}
+        {/* Connector 1 -> 2 (Figma x=526..842, center -36px from 720) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none relative -mt-2 -mb-10 hidden select-none lg:flex lg:justify-center"
+          className="pointer-events-none relative -mt-4 -mb-14 hidden select-none lg:flex lg:justify-center"
         >
           <img
             src="/illustrations/connector-1.svg"
             width={335}
             height={285}
             alt=""
-            className="block h-auto w-[280px] -translate-x-6"
+            className="block h-auto w-[316px] -translate-x-9"
             loading="lazy"
           />
         </div>
@@ -138,17 +138,17 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Connector 2 -> 3 */}
+        {/* Connector 2 -> 3 (Figma x=397..823, center -110px from 720) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none relative -my-2 hidden select-none lg:flex lg:justify-center"
+          className="pointer-events-none relative -my-3 hidden select-none lg:flex lg:justify-center"
         >
           <img
             src="/illustrations/connector-2.svg"
             width={432}
             height={156}
             alt=""
-            className="block h-auto w-[410px] -translate-x-10"
+            className="block h-auto w-[426px] -translate-x-[104px]"
             loading="lazy"
           />
         </div>
@@ -183,17 +183,17 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Connector 3 -> 4 */}
+        {/* Connector 3 -> 4 (Figma x=408..984, center -24px from 720) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none relative -my-2 hidden select-none lg:flex lg:justify-center"
+          className="pointer-events-none relative -my-3 hidden select-none lg:flex lg:justify-center"
         >
           <img
             src="/illustrations/connector-3.svg"
             width={587}
             height={157}
             alt=""
-            className="block h-auto w-[540px] translate-x-4"
+            className="block h-auto w-[576px] -translate-x-6"
             loading="lazy"
           />
         </div>
@@ -241,7 +241,7 @@ export function LandingPage() {
           <div className="mt-8 flex justify-center">
             <Link
               to="/transparansi"
-              className="btn-tactile-primary min-h-[54px] px-7 text-[15px] sm:min-w-[244px]"
+              className="btn-tactile-primary h-[50px] px-7 text-[15px] sm:min-w-[244px]"
             >
               Buka Papan Transparansi
             </Link>

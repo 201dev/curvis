@@ -126,7 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 to="/masuk"
-                className="btn-tactile-primary h-[42px] min-w-[110px] rounded-[12px] px-5 text-[14px]"
+                className="btn-tactile-primary h-[40px] min-w-[110px] rounded-[12px] px-5 text-[14px]"
               >
                 Masuk
               </Link>
