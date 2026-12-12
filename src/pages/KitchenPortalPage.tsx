@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useMutation, useQuery } from 'convex/react'
 import {
   Building2,
+  Camera,
   KeyRound,
   MessageSquareQuote,
   Printer,
@@ -9,6 +10,7 @@ import {
   Send,
   ShieldBan,
   ShieldCheck,
+  X,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -20,6 +22,7 @@ import { BatchQrCard } from '@/components/BatchQrCard'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { IklChecklistGrid, SlhsStatusBadge } from '@/components/StatusBadge'
 import { EmptyState, ModalDrawer, SkeletonCard, TouchButton } from '@/components/ui'
+import { stripExifAndCompressPhoto } from '@/lib/imagePrivacy'
 import { getEffectiveSlhsStatus } from '@/lib/slhs'
 import { formatIdr, formatWib } from '@/lib/utils'
 
@@ -27,18 +30,66 @@ export function KitchenPortalPage() {
   const { isConvexReady, sessionToken, user, isLoadingUser } = useAuth()
   const [nowMs, setNowMs] = useState(() => Date.now())
   const submitClarification = useMutation(api.transparency.submitSppgClarification)
+  const generateUploadUrl = useMutation(api.media.generateUploadUrl)
+  const verifyUploadedPhoto = useMutation(api.media.verifyUploadedPhoto)
   const [clarifyTarget, setClarifyTarget] = useState<{
     batchId: Id<'foodBatches'>
     batchCode: string
     menuName: string
   } | null>(null)
   const [clarifyText, setClarifyText] = useState('')
+  const [clarifyPhoto, setClarifyPhoto] = useState<{
+    storageId: Id<'_storage'>
+    previewUrl: string
+    sizeKb: number
+  } | null>(null)
+  const [uploadingClarifyPhoto, setUploadingClarifyPhoto] = useState(false)
   const [submittingClarify, setSubmittingClarify] = useState(false)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
+
+  async function handleClarifyPhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file || !sessionToken) return
+    setUploadingClarifyPhoto(true)
+    try {
+      const meta = await stripExifAndCompressPhoto(file)
+      const uploadUrl = await generateUploadUrl({ sessionToken })
+      const res = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': meta.contentType },
+        body: meta.blob,
+      })
+      if (!res.ok) throw new Error('Gagal mengunggah foto pendukung.')
+      const data = (await res.json()) as { storageId?: Id<'_storage'> }
+      if (!data.storageId) throw new Error('ID foto pendukung tidak ditemukan.')
+      await verifyUploadedPhoto({
+        sessionToken,
+        storageId: data.storageId,
+        clientSha256: meta.sha256Hex,
+        exifStripped: meta.exifStripped,
+        width: meta.width,
+        height: meta.height,
+      })
+      setClarifyPhoto((prev) => {
+        if (prev) URL.revokeObjectURL(prev.previewUrl)
+        return {
+          storageId: data.storageId!,
+          previewUrl: URL.createObjectURL(meta.blob),
+          sizeKb: Math.round(meta.sizeBytes / 1024),
+        }
+      })
+      toast.success('Foto pendukung Hak Jawab siap (WebP bebas EXIF).')
+    } catch (err) {
+      toast.error(getConvexErrorMessage(err, 'Gagal memproses foto pendukung.'))
+    } finally {
+      setUploadingClarifyPhoto(false)
+      event.target.value = ''
+    }
+  }
 
   async function handleSubmitClarification(
     event: FormEvent<HTMLFormElement>,
@@ -53,11 +104,14 @@ export function KitchenPortalPage() {
         sppgId: kitchenId,
         targetBatchId: clarifyTarget.batchId,
         responseText: clarifyText,
+        supportingPhotoId: clarifyPhoto?.storageId,
       })
       toast.success(
         `Hak Jawab resmi untuk ${clarifyTarget.batchCode} telah dipublikasikan di Papan Transparansi.`,
       )
       setClarifyText('')
+      if (clarifyPhoto) URL.revokeObjectURL(clarifyPhoto.previewUrl)
+      setClarifyPhoto(null)
       setClarifyTarget(null)
     } catch (err) {
       toast.error(getConvexErrorMessage(err, 'Gagal mengirim Hak Jawab SPPG.'))
@@ -414,6 +468,54 @@ export function KitchenPortalPage() {
                         className="mt-1.5 w-full rounded-xl border border-border bg-background p-3 text-sm"
                       />
                     </div>
+                    <div>
+                      <span className="block text-xs font-bold text-primary">
+                        Foto Pendukung Klarifikasi (Opsional, WebP ≤300 KB bebas EXIF)
+                      </span>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-primary/40 bg-background px-3.5 text-xs font-semibold text-primary hover:bg-secondary">
+                          <Camera className="h-4 w-4" />
+                          <span>
+                            {uploadingClarifyPhoto
+                              ? 'Mengompresi WebP...'
+                              : clarifyPhoto
+                                ? 'Ganti Foto Pendukung'
+                                : 'Unggah Foto Pendukung'}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingClarifyPhoto}
+                            onChange={(e) => void handleClarifyPhotoChange(e)}
+                            className="sr-only"
+                          />
+                        </label>
+                        {clarifyPhoto && (
+                          <div className="inline-flex items-center gap-2 rounded-xl border border-safe-border bg-safe-bg px-2.5 py-1 text-xs text-safe">
+                            <img
+                              src={clarifyPhoto.previewUrl}
+                              alt="Pratinjau foto pendukung"
+                              className="h-8 w-8 rounded object-cover"
+                            />
+                            <span className="tabular-data font-semibold">
+                              {clarifyPhoto.sizeKb} KB · WebP
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Hapus foto pendukung"
+                              onClick={() => {
+                                URL.revokeObjectURL(clarifyPhoto.previewUrl)
+                                setClarifyPhoto(null)
+                              }}
+                              className="rounded p-0.5 hover:bg-white/60"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
                     <div className="flex flex-wrap justify-end gap-2">
                       <TouchButton
                         type="button"
@@ -425,7 +527,11 @@ export function KitchenPortalPage() {
                       <TouchButton
                         type="submit"
                         variant="safe"
-                        disabled={submittingClarify || clarifyText.trim().length < 15}
+                        disabled={
+                          submittingClarify ||
+                          uploadingClarifyPhoto ||
+                          clarifyText.trim().length < 15
+                        }
                       >
                         <Send className="h-4 w-4" />
                         <span>

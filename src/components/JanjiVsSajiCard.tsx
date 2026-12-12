@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { useMutation } from 'convex/react'
 import {
   AlertTriangle,
+  Camera,
   CheckCircle2,
   Columns2,
   Flag,
@@ -10,6 +11,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Thermometer,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
@@ -17,6 +19,7 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { getConvexErrorMessage } from '@/app/authContext'
 import { SemanticBadge, TouchButton, type SemanticTone } from '@/components/ui'
 import { BGN_BUDGET_TIERS } from '@/lib/haccp'
+import { stripExifAndCompressPhoto } from '@/lib/imagePrivacy'
 import type { PciInput } from '@/lib/pci'
 import { cn, formatIdr, formatWib } from '@/lib/utils'
 
@@ -105,17 +108,65 @@ export function JanjiVsSajiCard({
   ) => void
 }) {
   const submitClarification = useMutation(api.transparency.submitSppgClarification)
+  const generateUploadUrl = useMutation(api.media.generateUploadUrl)
+  const verifyUploadedPhoto = useMutation(api.media.verifyUploadedPhoto)
 
   const [selectedSampleIdx, setSelectedSampleIdx] = useState(0)
   const [compareMode, setCompareMode] = useState<'slider' | 'side'>('slider')
   const [sliderPct, setSliderPct] = useState(50)
   const [showClarifyForm, setShowClarifyForm] = useState(false)
   const [clarifyText, setClarifyText] = useState('')
+  const [clarifyPhoto, setClarifyPhoto] = useState<{
+    storageId: Id<'_storage'>
+    previewUrl: string
+    sizeKb: number
+  } | null>(null)
+  const [uploadingClarifyPhoto, setUploadingClarifyPhoto] = useState(false)
   const [submittingClarify, setSubmittingClarify] = useState(false)
 
   const activeSample = card.schoolSamples[selectedSampleIdx] ?? card.schoolSamples[0] ?? null
   const tierSpec = BGN_BUDGET_TIERS[card.portionTier]
   const hasBothPhotos = Boolean(card.referencePhotoUrl && activeSample?.actualPhotoUrl)
+
+  async function handleClarifyPhotoUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file || !sessionToken) return
+    setUploadingClarifyPhoto(true)
+    try {
+      const meta = await stripExifAndCompressPhoto(file)
+      const uploadUrl = await generateUploadUrl({ sessionToken })
+      const res = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': meta.contentType },
+        body: meta.blob,
+      })
+      if (!res.ok) throw new Error('Gagal mengunggah foto pendukung.')
+      const data = (await res.json()) as { storageId?: Id<'_storage'> }
+      if (!data.storageId) throw new Error('ID foto pendukung tidak ditemukan.')
+      await verifyUploadedPhoto({
+        sessionToken,
+        storageId: data.storageId,
+        clientSha256: meta.sha256Hex,
+        exifStripped: meta.exifStripped,
+        width: meta.width,
+        height: meta.height,
+      })
+      setClarifyPhoto((prev) => {
+        if (prev) URL.revokeObjectURL(prev.previewUrl)
+        return {
+          storageId: data.storageId!,
+          previewUrl: URL.createObjectURL(meta.blob),
+          sizeKb: Math.round(meta.sizeBytes / 1024),
+        }
+      })
+      toast.success('Foto pendukung Hak Jawab siap diunggah (bebas EXIF).')
+    } catch (err) {
+      toast.error(getConvexErrorMessage(err, 'Gagal memproses foto pendukung.'))
+    } finally {
+      setUploadingClarifyPhoto(false)
+      event.target.value = ''
+    }
+  }
 
   async function handleSubmitClarification(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -127,9 +178,12 @@ export function JanjiVsSajiCard({
         sppgId: card.kitchenId,
         targetBatchId: card.batchId,
         responseText: clarifyText,
+        supportingPhotoId: clarifyPhoto?.storageId,
       })
       toast.success('Hak Jawab resmi SPPG telah dipublikasikan dan dicatat di log audit SHA-256.')
       setClarifyText('')
+      if (clarifyPhoto) URL.revokeObjectURL(clarifyPhoto.previewUrl)
+      setClarifyPhoto(null)
       setShowClarifyForm(false)
     } catch (err) {
       toast.error(getConvexErrorMessage(err, 'Gagal mengirim Hak Jawab SPPG.'))
@@ -173,7 +227,9 @@ export function JanjiVsSajiCard({
               {formatIdr(card.budgetTotalIdr)}
             </p>
             <p className="tabular-data text-[11px] text-safe">
-              Bahan baku {formatIdr(card.rawFoodBudgetIdr)}
+              Bahan baku {formatIdr(card.rawFoodBudgetIdr)} + Ops maks{' '}
+              {formatIdr(tierSpec.operationalBudgetIdr)} + Fasilitas{' '}
+              {formatIdr(tierSpec.facilityBudgetIdr)}
             </p>
           </div>
 
@@ -519,6 +575,21 @@ export function JanjiVsSajiCard({
                     </span>
                   </div>
                   <p className="mt-1.5 leading-relaxed text-foreground">{item.responseText}</p>
+                  {item.supportingPhotoUrl && (
+                    <a
+                      href={item.supportingPhotoUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2.5 inline-block overflow-hidden rounded-lg border border-safe-border bg-card"
+                    >
+                      <img
+                        src={item.supportingPhotoUrl}
+                        alt={`Foto pendukung klarifikasi ${item.sppgCode}`}
+                        className="h-28 w-44 object-cover transition hover:opacity-95"
+                        loading="lazy"
+                      />
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>
@@ -546,6 +617,50 @@ export function JanjiVsSajiCard({
                 placeholder="Tuliskan penjelasan objektif terkait porsi, bahan pengganti, atau tindak lanjut Bank Sampel (minimal 15 karakter)..."
                 className="w-full rounded-xl border border-border bg-card p-3 text-sm"
               />
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-primary/40 bg-card px-3 text-xs font-semibold text-primary hover:bg-secondary">
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>
+                    {uploadingClarifyPhoto
+                      ? 'Mengompresi WebP...'
+                      : clarifyPhoto
+                        ? 'Ganti Foto Pendukung'
+                        : 'Lampirkan Foto Pendukung (Opsional)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingClarifyPhoto}
+                    onChange={(e) => void handleClarifyPhotoUpload(e)}
+                    className="sr-only"
+                  />
+                </label>
+
+                {clarifyPhoto && (
+                  <div className="inline-flex items-center gap-2 rounded-lg border border-safe-border bg-safe-bg px-2.5 py-1 text-[11px] text-safe">
+                    <img
+                      src={clarifyPhoto.previewUrl}
+                      alt="Pratinjau foto pendukung"
+                      className="h-7 w-7 rounded object-cover"
+                    />
+                    <span className="tabular-data font-semibold">
+                      {clarifyPhoto.sizeKb} KB · Bebas EXIF
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Hapus foto pendukung"
+                      onClick={() => {
+                        URL.revokeObjectURL(clarifyPhoto.previewUrl)
+                        setClarifyPhoto(null)
+                      }}
+                      className="rounded p-0.5 hover:bg-white/60"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] text-muted-foreground">
                   Tercatat permanen pada jejak audit SHA-256 dan tampil terbuka untuk publik.
@@ -553,7 +668,9 @@ export function JanjiVsSajiCard({
                 <TouchButton
                   type="submit"
                   variant="safe"
-                  disabled={submittingClarify || clarifyText.trim().length < 15}
+                  disabled={
+                    submittingClarify || uploadingClarifyPhoto || clarifyText.trim().length < 15
+                  }
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>{submittingClarify ? 'Memublikasikan...' : 'Publikasikan Hak Jawab'}</span>
