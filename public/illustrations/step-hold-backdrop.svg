@@ -1,10 +1,17 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="392" height="295" viewBox="0 0 392 295" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Group">
-<path id="Vector" d="M196 282C304.248 282 392 218.872 392 141C392 63.1278 304.248 0 196 0C87.7522 0 0 63.1278 0 141C0 218.872 87.7522 282 196 282Z" fill="#EEF7FF"/>
-<path id="Vector_2" opacity="0.65" d="M138 293C199.304 293 249 285.165 249 275.5C249 265.835 199.304 258 138 258C76.6964 258 27 265.835 27 275.5C27 285.165 76.6964 293 138 293Z" fill="#E1EFFC"/>
-<path id="Vector_3" opacity="0.65" d="M290.5 295C344.348 295 388 284.479 388 271.5C388 258.521 344.348 248 290.5 248C236.652 248 193 258.521 193 271.5C193 284.479 236.652 295 290.5 295Z" fill="#E1EFFC"/>
-<path id="Vector_4" d="M307 118C308.667 122.333 311.667 125.333 316 127C311.667 128.667 308.667 131.667 307 136C305.333 131.667 302.333 128.667 298 127C302.333 125.333 305.333 122.333 307 118Z" fill="#E34839"/>
-<path id="Vector_5" d="M321 93C322.111 95.8889 324.111 97.8889 327 99C324.111 100.111 322.111 102.111 321 105C319.889 102.111 317.889 100.111 315 99C317.889 97.8889 319.889 95.8889 321 93Z" fill="#478FD8"/>
-<path id="Vector_6" d="M118.5 22C121.071 28.4286 125.571 32.9286 132 35.5C125.571 38.0714 121.071 42.5714 118.5 49C115.929 42.5714 111.429 38.0714 105 35.5C111.429 32.9286 115.929 28.4286 118.5 22Z" fill="#E34839"/>
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" overflow="visible" style="display: block;" width="392" height="295" viewBox="0 0 392 295" fill="none">
+<style>@keyframes starTwinkle {
+  0%, 100% { transform: scale(0.76) rotate(-10deg); opacity: 0.58; }
+  50% { transform: scale(1.18) rotate(10deg); opacity: 1; }
+}
+.star-1 { transform-box: fill-box; transform-origin: center; animation: starTwinkle 2.4s ease-in-out -0.3s infinite; }
+.star-2 { transform-box: fill-box; transform-origin: center; animation: starTwinkle 2.9s ease-in-out -1.2s infinite; }
+.star-3 { transform-box: fill-box; transform-origin: center; animation: starTwinkle 3.2s ease-in-out -0.7s infinite; }
+@media (prefers-reduced-motion: reduce) { .star-1, .star-2, .star-3 { animation: none; opacity: 1; } }</style><g id="Group">
+<path id="Vector" d="M196 282C304.248 282 392 218.872 392 141C392 63.1278 304.248 0 196 0C87.7522 0 0 63.1278 0 141C0 218.872 87.7522 282 196 282Z" fill="#EEF7FF" />
+<path id="Vector_2" opacity="0.65" d="M138 293C199.304 293 249 285.165 249 275.5C249 265.835 199.304 258 138 258C76.6964 258 27 265.835 27 275.5C27 285.165 76.6964 293 138 293Z" fill="#E1EFFC" />
+<path id="Vector_3" opacity="0.65" d="M290.5 295C344.348 295 388 284.479 388 271.5C388 258.521 344.348 248 290.5 248C236.652 248 193 258.521 193 271.5C193 284.479 236.652 295 290.5 295Z" fill="#E1EFFC" />
+<path id="Vector_4" d="M307 118C308.667 122.333 311.667 125.333 316 127C311.667 128.667 308.667 131.667 307 136C305.333 131.667 302.333 128.667 298 127C302.333 125.333 305.333 122.333 307 118Z" fill="#E34839" class="star-1" />
+<path id="Vector_5" d="M321 93C322.111 95.8889 324.111 97.8889 327 99C324.111 100.111 322.111 102.111 321 105C319.889 102.111 317.889 100.111 315 99C317.889 97.8889 319.889 95.8889 321 93Z" fill="#478FD8" class="star-2" />
+<path id="Vector_6" d="M118.5 22C121.071 28.4286 125.571 32.9286 132 35.5C125.571 38.0714 121.071 42.5714 118.5 49C115.929 42.5714 111.429 38.0714 105 35.5C111.429 32.9286 115.929 28.4286 118.5 22Z" fill="#E34839" class="star-3" />
 </g>
 </svg>

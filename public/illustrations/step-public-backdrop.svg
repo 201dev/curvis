@@ -1,8 +1,14 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="308" height="291.76" viewBox="0 0 308 291.76" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Group">
-<path id="Vector" d="M154 282C239.052 282 308 218.872 308 141C308 63.1278 239.052 0 154 0C68.9481 0 0 63.1278 0 141C0 218.872 68.9481 282 154 282Z" fill="#EEF7FF"/>
-<path id="Vector_2" opacity="0.65" d="M163.5 291.76C243.305 291.76 308 283.925 308 274.26C308 264.595 243.305 256.76 163.5 256.76C83.6949 256.76 19 264.595 19 274.26C19 283.925 83.6949 291.76 163.5 291.76Z" fill="#E1EFFC"/>
-<path id="Vector_3" d="M48.5 70C49.8889 73.6111 52.3889 76.1111 56 77.5C52.3889 78.8889 49.8889 81.3889 48.5 85C47.1111 81.3889 44.6111 78.8889 41 77.5C44.6111 76.1111 47.1111 73.6111 48.5 70Z" fill="#478FD8"/>
-<path id="Vector_4" d="M257.5 75C259.31 79.5238 262.476 82.6905 267 84.5C262.476 86.3095 259.31 89.4762 257.5 94C255.69 89.4762 252.524 86.3095 248 84.5C252.524 82.6905 255.69 79.5238 257.5 75Z" fill="#FBBF24"/>
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" overflow="visible" style="display: block;" width="308" height="291.76" viewBox="0 0 308 291.76" fill="none">
+<style>@keyframes starTwinkle {
+  0%, 100% { transform: scale(0.76) rotate(-10deg); opacity: 0.58; }
+  50% { transform: scale(1.18) rotate(10deg); opacity: 1; }
+}
+.star-1 { transform-box: fill-box; transform-origin: center; animation: starTwinkle 2.6s ease-in-out -0.5s infinite; }
+.star-2 { transform-box: fill-box; transform-origin: center; animation: starTwinkle 3.0s ease-in-out -1.4s infinite; }
+@media (prefers-reduced-motion: reduce) { .star-1, .star-2 { animation: none; opacity: 1; } }</style><g id="Group">
+<path id="Vector" d="M154 282C239.052 282 308 218.872 308 141C308 63.1278 239.052 0 154 0C68.9481 0 0 63.1278 0 141C0 218.872 68.9481 282 154 282Z" fill="#EEF7FF" />
+<path id="Vector_2" opacity="0.65" d="M163.5 291.76C243.305 291.76 308 283.925 308 274.26C308 264.595 243.305 256.76 163.5 256.76C83.6949 256.76 19 264.595 19 274.26C19 283.925 83.6949 291.76 163.5 291.76Z" fill="#E1EFFC" />
+<path id="Vector_3" d="M48.5 70C49.8889 73.6111 52.3889 76.1111 56 77.5C52.3889 78.8889 49.8889 81.3889 48.5 85C47.1111 81.3889 44.6111 78.8889 41 77.5C44.6111 76.1111 47.1111 73.6111 48.5 70Z" fill="#478FD8" class="star-1" />
+<path id="Vector_4" d="M257.5 75C259.31 79.5238 262.476 82.6905 267 84.5C262.476 86.3095 259.31 89.4762 257.5 94C255.69 89.4762 252.524 86.3095 248 84.5C252.524 82.6905 255.69 79.5238 257.5 75Z" fill="#FBBF24" class="star-2" />
 </g>
 </svg>
