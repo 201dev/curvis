@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LogOut, Menu, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
@@ -45,15 +45,32 @@ const FOOTER_COLUMNS = [
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const { user, logout, isConvexReady } = useAuth()
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [openMenuPath, setOpenMenuPath] = useState<string | null>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
 
   const isLanding = pathname === '/'
+  const mobileMenuOpen = openMenuPath === pathname
+  const closeMobileMenu = () => setOpenMenuPath(null)
+  const toggleMobileMenu = () =>
+    setOpenMenuPath((prev) => (prev === pathname ? null : pathname))
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenMenuPath(null)
+        menuButtonRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [mobileMenuOpen])
 
   return (
     <div
       className={cn(
         'flex min-h-svh flex-col text-foreground',
-        isLanding ? 'bg-white' : 'bg-background',
+        isLanding ? 'bg-curvis-surface' : 'bg-background',
       )}
     >
       <a
@@ -63,12 +80,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         Lewati ke konten utama
       </a>
 
-      <header className="sticky top-0 z-30 border-b border-[#edf2f7] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-[68px] w-full max-w-[1140px] items-center justify-between gap-3 px-5 sm:px-8 md:h-[84px]">
+      <header className="sticky top-0 z-30 border-b border-curvis-hairline bg-curvis-surface/95 backdrop-blur">
+        <div className="landing-container flex h-[4.25rem] items-center justify-between gap-3 md:h-[5.25rem]">
           <Link
             to="/"
-            onClick={() => setMobileMenuOpen(false)}
-            className="inline-flex min-h-11 items-center rounded-lg focus-visible:outline-2"
+            onClick={closeMobileMenu}
+            className="inline-flex min-h-11 items-center rounded-lg"
             aria-label="Beranda Curvis"
           >
             <img
@@ -80,7 +97,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </Link>
 
-          {/* Desktop navigation (Figma section-navbar) */}
           <nav
             aria-label="Navigasi utama"
             className="hidden items-center gap-7 md:flex lg:gap-10"
@@ -93,11 +109,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link
                   key={item.to}
                   to={item.to}
+                  aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'inline-flex min-h-11 items-center text-[15px] font-bold transition',
+                    'inline-flex min-h-11 items-center rounded-md text-[0.9375rem] font-bold transition-colors',
                     active
-                      ? 'text-[#2e6fb6]'
-                      : 'text-[#475569] hover:text-[#152942]',
+                      ? 'text-curvis-blue-deep'
+                      : 'text-curvis-slate hover:text-curvis-ink',
                   )}
                 >
                   {item.label}
@@ -106,79 +123,84 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
 
             {user ? (
-              <div className="flex items-center gap-2 rounded-xl border border-[#d6e3f0] bg-[#f4faff] px-3 py-1.5">
-                <span className="tabular-data text-xs font-bold text-[#152942]">
+              <div className="flex items-center gap-2 rounded-xl border border-curvis-secondary-lip bg-curvis-sky-mid px-3 py-1.5">
+                <span className="tabular-data text-xs font-bold text-curvis-ink">
                   {user.entityCode}
                 </span>
-                <span className="hidden text-[11px] font-medium text-[#64748b] lg:inline">
+                <span className="hidden text-[0.6875rem] font-medium text-curvis-muted lg:inline">
                   ({formatRoleLabel(user.role)})
                 </span>
                 <button
                   type="button"
                   aria-label="Keluar dari sesi"
                   onClick={() => void logout()}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-white px-2.5 text-xs font-bold text-[#152942] shadow-xs ring-1 ring-[#d6e3f0] hover:bg-[#e7f4fe]"
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-curvis-surface px-2.5 text-xs font-bold text-curvis-ink shadow-xs ring-1 ring-curvis-secondary-lip transition-colors hover:bg-curvis-sky-end"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Keluar</span>
                 </button>
               </div>
             ) : (
               <Link
                 to="/masuk"
-                className="btn-tactile-primary h-[40px] min-w-[110px] rounded-[12px] px-5 text-[14px]"
+                className="btn-tactile-primary h-10 min-w-[6.875rem] rounded-[var(--curvis-radius-btn-sm)] px-5 text-sm"
               >
                 Masuk
               </Link>
             )}
           </nav>
 
-          {/* Mobile compact controls (Figma mobile-navbar) */}
           <div className="flex items-center gap-2 md:hidden">
             {user ? (
               <button
                 type="button"
                 aria-label="Keluar dari sesi"
                 onClick={() => void logout()}
-                className="btn-tactile-secondary h-[38px] rounded-[10px] px-3 text-[13px]"
+                className="btn-tactile-secondary h-10 rounded-[var(--curvis-radius-btn-sm)] px-3 text-[0.8125rem]"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Keluar</span>
               </button>
             ) : (
               <Link
                 to="/masuk"
-                onClick={() => setMobileMenuOpen(false)}
-                className="btn-tactile-secondary h-[38px] min-w-[82px] rounded-[10px] px-4 text-[13px]"
+                onClick={closeMobileMenu}
+                className="btn-tactile-primary h-10 min-w-[5.25rem] rounded-[var(--curvis-radius-btn-sm)] px-4 text-sm"
               >
                 Masuk
               </Link>
             )}
 
             <button
+              ref={menuButtonRef}
               type="button"
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-panel"
               aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] bg-[#f4faff] text-[#152942] transition hover:bg-[#e7f4fe]"
+              onClick={toggleMobileMenu}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--curvis-radius-btn-sm)] bg-curvis-sky-mid text-curvis-ink transition-colors hover:bg-curvis-sky-end"
             >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
 
-        {/* Mobile navigation drawer */}
         {mobileMenuOpen && (
           <nav
             id="mobile-nav-panel"
             aria-label="Navigasi seluler"
-            className="border-t border-[#edf2f7] bg-white px-5 py-3 shadow-sm md:hidden"
+            className="border-t border-curvis-hairline bg-curvis-surface px-4 py-3 shadow-sm md:hidden"
           >
             {user && (
-              <div className="mb-2.5 flex items-center justify-between rounded-xl border border-[#d6e3f0] bg-[#f4faff] px-3.5 py-2 text-xs">
-                <span className="font-semibold text-[#64748b]">{formatRoleLabel(user.role)}</span>
-                <span className="tabular-data font-bold text-[#152942]">{user.entityCode}</span>
+              <div className="mb-2.5 flex items-center justify-between rounded-xl border border-curvis-secondary-lip bg-curvis-sky-mid px-3.5 py-2 text-xs">
+                <span className="font-semibold text-curvis-muted">
+                  {formatRoleLabel(user.role)}
+                </span>
+                <span className="tabular-data font-bold text-curvis-ink">{user.entityCode}</span>
               </div>
             )}
             <div className="grid gap-1">
@@ -190,12 +212,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     key={item.to}
                     to={item.to}
-                    onClick={() => setMobileMenuOpen(false)}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={closeMobileMenu}
                     className={cn(
-                      'flex min-h-11 items-center rounded-xl px-3.5 text-sm font-bold transition',
+                      'flex min-h-11 items-center rounded-xl px-3.5 text-sm font-bold transition-colors',
                       active
-                        ? 'bg-[#e7f4fe] text-[#2e6fb6]'
-                        : 'text-[#475569] hover:bg-[#f4faff] hover:text-[#152942]',
+                        ? 'bg-curvis-sky-end text-curvis-blue-deep'
+                        : 'text-curvis-slate hover:bg-curvis-sky-mid hover:text-curvis-ink',
                     )}
                   >
                     {item.label}
@@ -214,64 +237,70 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       {isLanding ? (
-        <footer className="bg-[linear-gradient(180deg,#9BD4F8_0%,#53AAF1_100%)] text-[#163858]">
-          <div className="mx-auto max-w-[1140px] px-5 pt-10 pb-8 sm:px-8 sm:pt-12 sm:pb-9">
-            <div className="grid gap-10 md:grid-cols-12 md:gap-8">
-              <div className="text-center md:col-span-5 md:text-left">
-                <Link
-                  to="/"
-                  className="inline-flex items-center justify-center md:justify-start"
-                  aria-label="Curvis"
-                >
-                  <img
-                    src="/brand/curvis-logo-dark.svg"
-                    width={187}
-                    height={49}
-                    alt="Curvis"
-                    className="block h-10 w-auto sm:h-12"
-                  />
-                </Link>
-                <p className="mt-4 text-[15px] font-bold leading-snug text-[#163858]">
-                  Tahan sebelum dimakan, transparan setiap hari.
-                </p>
+        <footer className="landing-footer-surface text-curvis-footer-ink">
+          <div aria-hidden="true" className="w-full overflow-hidden">
+            <img
+              src="/illustrations/footer-wave.svg"
+              width={1513}
+              height={8}
+              alt=""
+              className="block h-2 w-full min-w-[94.6rem] select-none"
+              loading="lazy"
+            />
+          </div>
+
+          <div className="landing-container pt-10 pb-9 md:pt-12 md:pb-10">
+            <div className="mx-auto max-w-[68rem]">
+              <div className="grid gap-10 md:grid-cols-12 md:gap-8">
+                <div className="md:col-span-5">
+                  <Link
+                    to="/"
+                    className="inline-flex items-center rounded-lg"
+                    aria-label="Beranda Curvis"
+                  >
+                    <img
+                      src="/brand/curvis-logo-dark.svg"
+                      width={187}
+                      height={49}
+                      alt="Curvis"
+                      className="block h-10 w-auto sm:h-[3.0625rem]"
+                      loading="lazy"
+                    />
+                  </Link>
+                  <p className="mt-4 text-[0.9375rem] font-bold leading-snug text-curvis-footer-ink">
+                    Tahan sebelum dimakan, transparan setiap hari.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7 md:pt-2">
+                  {FOOTER_COLUMNS.map((col) => (
+                    <div key={col.title}>
+                      <h2 className="text-sm font-bold text-curvis-footer-ink">{col.title}</h2>
+                      <ul className="mt-3.5 space-y-2.5 text-sm text-curvis-footer-ink">
+                        {col.links.map((item) => (
+                          <li key={item.label}>
+                            <Link
+                              to={item.to}
+                              className="inline-block rounded-sm py-0.5 transition-opacity hover:underline hover:opacity-80"
+                            >
+                              {item.label}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
-                {FOOTER_COLUMNS.map((col) => (
-                  <div key={col.title}>
-                    <h3 className="text-[14px] font-bold text-[#0f2942]">{col.title}</h3>
-                    <ul className="mt-3 space-y-2.5 text-[14px] text-[#163858]">
-                      {col.links.map((item) => (
-                        <li key={item.label}>
-                          <Link
-                            to={item.to}
-                            className="inline-block py-0.5 transition hover:text-[#081829] hover:underline"
-                          >
-                            {item.label}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
+              <div className="mt-11 border-t border-[var(--curvis-footer-divider)] pt-5 text-[0.8125rem] text-curvis-footer-ink">
+                <p>© 2026 Curvis</p>
               </div>
-            </div>
-
-            <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-[#163858]/15 pt-5 text-center text-[13px] text-[#123250] sm:flex-row sm:text-left">
-              <p>
-                © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan
-                merupakan data simulasi.
-              </p>
-              <LivePulseIndicator
-                tone={isConvexReady ? 'safe' : 'caution'}
-                label={isConvexReady ? 'Pemantauan Aktif' : 'Mode Luring'}
-                className="text-[#0f2942]"
-              />
             </div>
           </div>
         </footer>
       ) : (
-        <footer className="mt-auto border-t border-[#edf2f7] bg-white">
+        <footer className="mt-auto border-t border-curvis-hairline bg-curvis-surface">
           <div className="site-container flex flex-wrap items-center justify-between gap-3 py-4 text-xs text-muted-foreground">
             <div className="flex flex-wrap items-center gap-3">
               <img
@@ -280,10 +309,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 height={32}
                 alt="Curvis"
                 className="h-5 w-auto"
+                loading="lazy"
               />
               <p>
                 © 2026 Curvis · Pengawasan Keamanan Pangan &amp; Transparansi Porsi MBG Wilayah
-                Kota &amp; Kab. Semarang. Data entitas yang ditampilkan merupakan data simulasi.
+                Kota &amp; Kab. Semarang.
               </p>
             </div>
             <LivePulseIndicator
