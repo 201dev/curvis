@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { useRevealOnScroll } from '@/components/landing/useScrollMotion'
+import { useId, type ReactNode } from 'react'
+import { useRevealOnScroll, useScrollProgress } from '@/components/landing/useScrollMotion'
 import { cn } from '@/lib/utils'
 
 interface StepItemProps {
@@ -50,20 +50,55 @@ function StepItem({ id, title, description, mediaSide, artwork }: StepItemProps)
   )
 }
 
-function StepConnector({ src, width, height }: { src: string; width: number; height: number }) {
+interface StepConnectorProps {
+  src: string
+  width: number
+  height: number
+  maskPath: string
+}
+
+function StepConnector({ src, width, height, maskPath }: StepConnectorProps) {
+  const maskId = useId()
+  const { ref, progress } = useScrollProgress<HTMLDivElement>()
+  const dashOffset = 1.04 - progress * 1.04
+
   return (
     <div
+      ref={ref}
       aria-hidden="true"
       className="pointer-events-none hidden select-none justify-center py-2 lg:flex"
     >
-      <img
-        src={src}
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
         width={width}
         height={height}
-        alt=""
-        className="block h-auto w-[56%] max-w-[38.5rem]"
-        loading="lazy"
-      />
+        className="block h-auto w-[56%] max-w-[38.5rem] overflow-visible"
+      >
+        <defs>
+          <mask id={maskId} maskUnits="userSpaceOnUse">
+            <path
+              d={maskPath}
+              fill="none"
+              stroke="white"
+              strokeWidth={46}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              pathLength={1}
+              strokeDasharray="1 1.2"
+              strokeDashoffset={dashOffset}
+              strokeOpacity={progress <= 0.005 ? 0 : 1}
+            />
+          </mask>
+        </defs>
+        <image
+          href={src}
+          x={0}
+          y={0}
+          width={width}
+          height={height}
+          mask={`url(#${maskId})`}
+        />
+      </svg>
     </div>
   )
 }
@@ -246,7 +281,13 @@ const STEPS = [
       'Hanya dapur ber-SLHS valid yang bisa menerbitkan QR. Hitung mundur 4 jam berjalan otomatis.',
     mediaSide: 'left' as const,
     artwork: <StepLockArt />,
-    connector: { src: '/illustrations/step-connector-1.svg', width: 617, height: 169 },
+    connector: {
+      src: '/illustrations/step-connector-1.svg',
+      width: 617,
+      height: 169,
+      maskPath:
+        'M 16.0 16.0 L 51.4 54.9 L 113.5 72.7 L 177.6 80.7 L 240.3 84.7 L 304.7 87.5 L 369.1 90.3 L 431.9 94.0 L 496.1 101.0 L 559.1 115.4 L 609.0 150.0 L 614.1 167.4',
+    },
   },
   {
     id: 'step-sajicheck-title',
@@ -255,7 +296,13 @@ const STEPS = [
       'Inspeksi aroma, tekstur, dan kesesuaian 5 komponen porsi sebelum bel makan berbunyi.',
     mediaSide: 'right' as const,
     artwork: <StepSajiCheckArt />,
-    connector: { src: '/illustrations/step-connector-2.svg', width: 619, height: 159 },
+    connector: {
+      src: '/illustrations/step-connector-2.svg',
+      width: 619,
+      height: 159,
+      maskPath:
+        'M 616.2 1.8 L 581.1 42.6 L 521.5 64.6 L 458.8 75.2 L 397.2 80.4 L 333.8 83.5 L 270.4 85.8 L 208.4 88.3 L 145.1 92.9 L 82.4 102.3 L 25.2 123.8 L 2.9 157.4',
+    },
   },
   {
     id: 'step-hold-title',
@@ -264,7 +311,13 @@ const STEPS = [
       'Saat kuorum sekolah melapor anomali, peringatan tunda menyala bersamaan sebelum dikonsumsi.',
     mediaSide: 'left' as const,
     artwork: <StepHoldArt />,
-    connector: { src: '/illustrations/step-connector-3.svg', width: 599, height: 163 },
+    connector: {
+      src: '/illustrations/step-connector-3.svg',
+      width: 599,
+      height: 163,
+      maskPath:
+        'M 2.9 1.6 L 36.4 43.0 L 97.6 61.9 L 160.9 70.7 L 223.1 75.2 L 286.9 78.5 L 350.7 81.6 L 412.9 85.7 L 476.4 93.1 L 538.6 108.0 L 582.9 146.1',
+    },
   },
   {
     id: 'step-public-title',
@@ -295,6 +348,7 @@ export function LandingSteps() {
                 src={step.connector.src}
                 width={step.connector.width}
                 height={step.connector.height}
+                maskPath={step.connector.maskPath}
               />
             )}
           </div>

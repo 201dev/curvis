@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { computeScrollProgress } from '@/lib/scrollProgress'
 
 export function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -33,4 +34,39 @@ export function useRevealOnScroll<T extends HTMLElement>() {
   }, [revealed])
 
   return { ref, revealed }
+}
+
+export function useScrollProgress<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const [progress, setProgress] = useState(() => (prefersReducedMotion() ? 1 : 0))
+
+  useEffect(() => {
+    if (prefersReducedMotion()) return
+    const node = ref.current
+    if (!node) return
+
+    let frame = 0
+    const measure = () => {
+      frame = 0
+      const rect = node.getBoundingClientRect()
+      const next = computeScrollProgress(rect.top, rect.height, window.innerHeight)
+      setProgress((prev) => (Math.abs(prev - next) > 0.004 ? next : prev))
+    }
+
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(measure)
+    }
+
+    schedule()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule, { passive: true })
+
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+    }
+  }, [])
+
+  return { ref, progress }
 }
