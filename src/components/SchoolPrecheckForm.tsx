@@ -1,9 +1,11 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useMutation } from 'convex/react'
 import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  CloudUpload,
+  Eraser,
   ShieldAlert,
   ShieldCheck,
   WifiOff,
@@ -13,7 +15,14 @@ import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { getConvexErrorMessage } from '@/app/authContext'
+import { PrivacyPhotoBlurEditor } from '@/components/PrivacyPhotoBlurEditor'
 import { stripExifAndCompressPhoto, type SanitizedPhotoResult } from '@/lib/imagePrivacy'
+import {
+  enqueueOfflinePrecheck,
+  loadOfflinePrecheckQueue,
+  removeOfflinePrecheck,
+  type QueuedPrecheckItem,
+} from '@/lib/offlinePrecheckQueue'
 import {
   computePci,
   DEFAULT_PCI_INPUT,
@@ -194,23 +203,108 @@ export function SchoolPrecheckForm({
     previewUrl: string
     meta: SanitizedPhotoResult
   } | null>(null)
+  const [rawPhotoFile, setRawPhotoFile] = useState<File | null>(null)
+  const [blurEditorOpen, setBlurEditorOpen] = useState(false)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [syncingQueue, setSyncingQueue] = useState(false)
+  const [queuedItems, setQueuedItems] = useState<QueuedPrecheckItem[]>(() =>
+    loadOfflinePrecheckQueue(),
+  )
   const [formError, setFormError] = useState<string | null>(null)
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine,
   )
+  const flushingRef = useRef(false)
+
+  const flushOfflineQueue = useCallback(async () => {
+    if (flushingRef.current) return
+    const pending = loadOfflinePrecheckQueue()
+    if (pending.length === 0) return
+
+    flushingRef.current = true
+    setSyncingQueue(true)
+    let syncedCount = 0
+
+    try {
+      for (const item of pending) {
+        try {
+          const res = await submitPrecheck({
+            sessionToken,
+            mode: item.mode,
+            deliveryId: item.deliveryId as Id<'batchDeliveries'> | undefined,
+            kitchenId: item.kitchenId as Id<'sppgKitchens'> | undefined,
+            safetyChecks: item.safetyChecks,
+            pciBreakdown: item.pciBreakdown,
+            decision: item.decision,
+            reportType: item.reportType,
+            affectedCount: item.affectedCount,
+            actualPhotoId: item.actualPhotoId as Id<'_storage'> | undefined,
+            photoSha256: item.photoSha256,
+            sampleSecured: item.sampleSecured,
+            cosignedByRole: item.cosignedByRole,
+            legalAttested: item.legalAttested,
+          })
+          const nextQueue = removeOfflinePrecheck(item.id)
+          setQueuedItems(nextQueue)
+          try {
+            window.localStorage.removeItem(item.draftKey)
+          } catch {
+            // Ignore cleanup failure
+          }
+          syncedCount += 1
+          if (item.deliveryId === deliveryId) {
+            onSubmitted?.({
+              decision: res.decision,
+              pciScore: res.pciScore,
+              holdStage: res.holdStage,
+              batchStatus: res.batchStatus,
+            })
+          }
+        } catch (err) {
+          const msg = getConvexErrorMessage(err, 'Sebagian draf luring belum dapat dikirim.')
+          toast.error(msg)
+          break
+        }
+      }
+
+      if (syncedCount > 0) {
+        toast.success(`${syncedCount} draf pemeriksaan luring berhasil dikirim otomatis.`)
+      }
+    } finally {
+      flushingRef.current = false
+      setSyncingQueue(false)
+    }
+  }, [deliveryId, onSubmitted, sessionToken, submitPrecheck])
 
   useEffect(() => {
-    const onOnline = () => setIsOnline(true)
+    const onOnline = () => {
+      setIsOnline(true)
+      void flushOfflineQueue()
+    }
     const onOffline = () => setIsOnline(false)
     window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
+
+    let initialSyncTimer: number | undefined
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.onLine &&
+      loadOfflinePrecheckQueue().length > 0
+    ) {
+      initialSyncTimer = window.setTimeout(() => {
+        void flushOfflineQueue()
+      }, 0)
+    }
+
     return () => {
       window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
+      if (initialSyncTimer !== undefined) {
+        window.clearTimeout(initialSyncTimer)
+      }
     }
-  }, [])
+  }, [flushOfflineQueue])
 
   // Persist form draft locally for offline resilience
   useEffect(() => {
@@ -299,43 +393,48 @@ export function SchoolPrecheckForm({
     })
   }
 
+  async function uploadSanitizedResult(meta: SanitizedPhotoResult) {
+    const uploadUrl = await generateUploadUrl({ sessionToken })
+    const res = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': meta.contentType },
+      body: meta.blob,
+    })
+    if (!res.ok) throw new Error('Gagal mengunggah foto porsi ke server.')
+    const data = (await res.json()) as { storageId?: Id<'_storage'> }
+    if (!data.storageId) throw new Error('ID penyimpanan foto tidak tersedia.')
+
+    await verifyUploadedPhoto({
+      sessionToken,
+      storageId: data.storageId,
+      clientSha256: meta.sha256Hex,
+      exifStripped: meta.exifStripped,
+      width: meta.width,
+      height: meta.height,
+    })
+
+    setPhoto((prev) => {
+      if (prev) URL.revokeObjectURL(prev.previewUrl)
+      return {
+        storageId: data.storageId!,
+        previewUrl: URL.createObjectURL(meta.blob),
+        meta,
+      }
+    })
+    toast.success(
+      `Foto ompreng siap (${Math.round(meta.sizeBytes / 1024)} KB WebP · EXIF 100% dihapus).`,
+    )
+  }
+
   async function handlePhotoUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
     setFormError(null)
+    setRawPhotoFile(file)
     setUploadingPhoto(true)
     try {
       const meta = await stripExifAndCompressPhoto(file)
-      const uploadUrl = await generateUploadUrl({ sessionToken })
-      const res = await fetch(uploadUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': meta.contentType },
-        body: meta.blob,
-      })
-      if (!res.ok) throw new Error('Gagal mengunggah foto porsi ke server.')
-      const data = (await res.json()) as { storageId?: Id<'_storage'> }
-      if (!data.storageId) throw new Error('ID penyimpanan foto tidak tersedia.')
-
-      await verifyUploadedPhoto({
-        sessionToken,
-        storageId: data.storageId,
-        clientSha256: meta.sha256Hex,
-        exifStripped: meta.exifStripped,
-        width: meta.width,
-        height: meta.height,
-      })
-
-      setPhoto((prev) => {
-        if (prev) URL.revokeObjectURL(prev.previewUrl)
-        return {
-          storageId: data.storageId!,
-          previewUrl: URL.createObjectURL(meta.blob),
-          meta,
-        }
-      })
-      toast.success(
-        `Foto ompreng siap (${Math.round(meta.sizeBytes / 1024)} KB WebP · EXIF 100% dihapus).`,
-      )
+      await uploadSanitizedResult(meta)
     } catch (err) {
       const msg = getConvexErrorMessage(err, 'Gagal memproses foto porsi.')
       setFormError(msg)
@@ -346,16 +445,19 @@ export function SchoolPrecheckForm({
     }
   }
 
+  async function handleBlurConfirm(sanitized: SanitizedPhotoResult) {
+    setFormError(null)
+    setUploadingPhoto(true)
+    try {
+      await uploadSanitizedResult(sanitized)
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError(null)
-
-    if (!isOnline) {
-      setFormError(
-        'Perangkat sedang luring. Draf pemeriksaan tersimpan aman di perangkat dan dapat dikirim segera setelah koneksi kembali.',
-      )
-      return
-    }
 
     if (photo && !noChildFaceConfirmed) {
       setFormError(
@@ -379,6 +481,38 @@ export function SchoolPrecheckForm({
       return
     }
 
+    const normalizedSafety = {
+      ...effectiveSafety,
+      tasteCheckPassed: priorFivePassed ? effectiveSafety.tasteCheckPassed : false,
+    }
+
+    if (!isOnline) {
+      const nextQueue = enqueueOfflinePrecheck({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        queuedAt: Date.now(),
+        draftKey,
+        mode,
+        deliveryId: mode === 'PASSPORT' ? deliveryId : undefined,
+        kitchenId:
+          mode === 'UNILATERAL' ? ((selectedKitchenId || kitchenId) ?? undefined) : undefined,
+        safetyChecks: normalizedSafety,
+        pciBreakdown,
+        decision: derivedDecision,
+        reportType,
+        affectedCount: parsedAffected,
+        actualPhotoId: photo?.storageId,
+        photoSha256: photo?.meta.sha256Hex,
+        sampleSecured,
+        cosignedByRole: cosignedByRole || undefined,
+        legalAttested,
+      })
+      setQueuedItems(nextQueue)
+      toast.info(
+        'Laporan disimpan di antrean luring dan akan dikirim otomatis saat koneksi kembali.',
+      )
+      return
+    }
+
     setSubmitting(true)
     try {
       const res = await submitPrecheck({
@@ -389,10 +523,7 @@ export function SchoolPrecheckForm({
           mode === 'UNILATERAL'
             ? ((selectedKitchenId || kitchenId) as Id<'sppgKitchens'> | undefined)
             : undefined,
-        safetyChecks: {
-          ...effectiveSafety,
-          tasteCheckPassed: priorFivePassed ? effectiveSafety.tasteCheckPassed : false,
-        },
+        safetyChecks: normalizedSafety,
         pciBreakdown,
         decision: derivedDecision,
         reportType,
@@ -446,9 +577,34 @@ export function SchoolPrecheckForm({
         >
           <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            Mode luring terdeteksi. Perubahan Anda otomatis disimpan sebagai draf lokal di perangkat
-            ini.
+            Perangkat sedang luring. Anda tetap dapat menekan kirim — laporan akan masuk ke antrean
+            lokal dan terkirim otomatis begitu koneksi kembali.
           </span>
+        </div>
+      )}
+
+      {queuedItems.length > 0 && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-safe-border bg-safe-bg p-3.5 text-xs text-safe"
+        >
+          <span className="inline-flex items-center gap-2 font-semibold">
+            <CloudUpload className="h-4 w-4 shrink-0" />
+            <span>
+              {queuedItems.length} laporan pemeriksaan menunggu sinkronisasi luring
+              {syncingQueue ? ' (sedang mengirim...)' : '.'}
+            </span>
+          </span>
+          {isOnline && (
+            <button
+              type="button"
+              disabled={syncingQueue}
+              onClick={() => void flushOfflineQueue()}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-safe px-3 font-bold text-white hover:opacity-95 disabled:opacity-50"
+            >
+              <span>{syncingQueue ? 'Menyinkronkan...' : 'Kirim Sekarang'}</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -818,7 +974,7 @@ export function SchoolPrecheckForm({
 
         {photo && (
           <div className="mt-3 space-y-2.5">
-            <div className="flex items-center gap-3 rounded-xl border border-safe-border bg-safe-bg p-2.5">
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-safe-border bg-safe-bg p-2.5">
               <img
                 src={photo.previewUrl}
                 alt="Pratinjau foto porsi ompreng"
@@ -834,6 +990,17 @@ export function SchoolPrecheckForm({
                   SHA-256: {photo.meta.sha256Hex.slice(0, 24)}…
                 </p>
               </div>
+              {rawPhotoFile && (
+                <button
+                  type="button"
+                  disabled={uploadingPhoto}
+                  onClick={() => setBlurEditorOpen(true)}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-safe-border bg-card px-3 text-xs font-bold text-primary hover:bg-secondary disabled:opacity-50"
+                >
+                  <Eraser className="h-3.5 w-3.5 text-safe" />
+                  <span>Kuas Blur Privasi</span>
+                </button>
+              )}
             </div>
 
             <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-xs font-medium text-foreground">
@@ -850,6 +1017,13 @@ export function SchoolPrecheckForm({
             </label>
           </div>
         )}
+
+        <PrivacyPhotoBlurEditor
+          file={rawPhotoFile}
+          open={blurEditorOpen}
+          onOpenChange={setBlurEditorOpen}
+          onConfirmSanitized={handleBlurConfirm}
+        />
       </section>
 
       {/* Legal Attestation & Submit */}

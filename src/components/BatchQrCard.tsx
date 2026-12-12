@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { Check, Copy, Download, Printer } from 'lucide-react'
+import { Check, Copy, Download, ExternalLink, Printer } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { formatIdr, formatWib } from '@/lib/utils'
 
 export interface BatchQrCardProps {
@@ -200,32 +201,41 @@ export function BatchQrCard({
         )}
       </div>
 
-      <div className="no-print mt-3 grid grid-cols-3 gap-1.5">
-        <button
-          type="button"
-          onClick={handleDownloadPng}
-          disabled={!qrDataUrl}
-          className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-border bg-secondary px-2 text-xs font-semibold text-primary hover:bg-background disabled:opacity-50"
+      <div className="no-print mt-3 space-y-1.5">
+        <Link
+          to={scanPath}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-95"
         >
-          <Download className="h-3.5 w-3.5" />
-          <span>Unduh</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-border bg-secondary px-2 text-xs font-semibold text-primary hover:bg-background"
-        >
-          <Printer className="h-3.5 w-3.5" />
-          <span>Cetak</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleCopyToken()}
-          className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-border bg-secondary px-2 text-xs font-semibold text-primary hover:bg-background"
-        >
-          {copied ? <Check className="h-3.5 w-3.5 text-safe" /> : <Copy className="h-3.5 w-3.5" />}
-          <span>{copied ? 'Disalin' : 'Salin'}</span>
-        </button>
+          <ExternalLink className="h-3.5 w-3.5" />
+          <span>Buka Paspor Sekolah</span>
+        </Link>
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={handleDownloadPng}
+            disabled={!qrDataUrl}
+            className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-border bg-secondary px-2 text-xs font-semibold text-primary hover:bg-background disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Unduh</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-border bg-secondary px-2 text-xs font-semibold text-primary hover:bg-background"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Cetak</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopyToken()}
+            className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-border bg-secondary px-2 text-xs font-semibold text-primary hover:bg-background"
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-safe" /> : <Copy className="h-3.5 w-3.5" />}
+            <span>{copied ? 'Disalin' : 'Salin'}</span>
+          </button>
+        </div>
       </div>
     </article>
   )

@@ -22,6 +22,12 @@ import {
   mapBatchStatusForPublic,
 } from '../src/lib/transparency'
 import { getAuditEventMeta, summarizeAuditPayload } from '../src/lib/auditFormat'
+import {
+  enqueueOfflinePrecheck,
+  loadOfflinePrecheckQueue,
+  removeOfflinePrecheck,
+  type StorageLike,
+} from '../src/lib/offlinePrecheckQueue'
 
 describe('HACCP Golden-Hour Rules (SE BGN 16/2026 & Permenkes 2/2023)', () => {
   const cookedAt = 1_764_630_000_000
@@ -259,5 +265,69 @@ describe('Audit Trail Display Formatter (F6)', () => {
       ),
     ).toContain('Batch B-SMG-01-ACTIVE')
     expect(summarizeAuditPayload('not-json')).toContain('Transisi status')
+  })
+})
+
+describe('Offline Pre-Check Outbox Queue (Issue #21)', () => {
+  test('enqueues, deduplicates by deliveryId, and removes synced items cleanly', () => {
+    const store = new Map<string, string>()
+    const memoryStorage: StorageLike = {
+      getItem: (key) => store.get(key) ?? null,
+      setItem: (key, val) => {
+        store.set(key, val)
+      },
+    }
+
+    const baseSafety = {
+      withinTimeWindow: true,
+      containerIntactClean: true,
+      colorNormal: true,
+      odorFresh: true,
+      textureCookedNormal: true,
+      tasteCheckPassed: true,
+    }
+
+    enqueueOfflinePrecheck(
+      {
+        id: 'q1',
+        queuedAt: 1000,
+        draftKey: 'draft:1',
+        mode: 'PASSPORT',
+        deliveryId: 'del-01',
+        safetyChecks: baseSafety,
+        pciBreakdown: DEFAULT_PCI_INPUT,
+        decision: 'PASS',
+        reportType: 'ORGANOLEPTIC',
+        sampleSecured: false,
+        legalAttested: true,
+      },
+      memoryStorage,
+    )
+
+    // Submitting again for same deliveryId replaces previous offline item
+    const deduped = enqueueOfflinePrecheck(
+      {
+        id: 'q2',
+        queuedAt: 2000,
+        draftKey: 'draft:1',
+        mode: 'PASSPORT',
+        deliveryId: 'del-01',
+        safetyChecks: { ...baseSafety, odorFresh: false, tasteCheckPassed: false },
+        pciBreakdown: DEFAULT_PCI_INPUT,
+        decision: 'ANOMALY',
+        reportType: 'ORGANOLEPTIC',
+        sampleSecured: true,
+        legalAttested: true,
+      },
+      memoryStorage,
+    )
+
+    expect(deduped).toHaveLength(1)
+    expect(deduped[0]!.id).toBe('q2')
+    expect(deduped[0]!.decision).toBe('ANOMALY')
+
+    const remaining = removeOfflinePrecheck('q2', memoryStorage)
+    expect(remaining).toHaveLength(0)
+    expect(loadOfflinePrecheckQueue(memoryStorage)).toHaveLength(0)
   })
 })
