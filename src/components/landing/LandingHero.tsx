@@ -40,10 +40,10 @@ export function LandingHero() {
         <div className="curvis-hero-mascot-enter flex justify-center lg:col-span-7 lg:justify-end">
           <img
             src="/illustrations/hero-otter.svg"
-            width={811}
-            height={472}
+            width={867}
+            height={528}
             alt="Maskot Vico dengan kaca pembesar menginspeksi tumpukan ompreng MBG di tepi kolam"
-            className="block h-auto w-full max-w-[33rem] lg:max-w-[44rem] xl:max-w-[50.75rem]"
+            className="block h-auto w-full max-w-[34rem] lg:max-w-[46rem] xl:max-w-[52rem]"
             fetchPriority="high"
           />
         </div>
