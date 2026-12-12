@@ -417,6 +417,23 @@
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
   }
+
+  /* Footer wave: exact 2x28px scallop period for zero-seam infinite drift */
+  @keyframes curvis-footer-wave-drift {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-56px, 0, 0);
+    }
+  }
+
+  .curvis-anim-footer-wave {
+    display: flex;
+    width: max-content;
+    will-change: transform;
+    animation: curvis-footer-wave-drift 4.2s linear infinite;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

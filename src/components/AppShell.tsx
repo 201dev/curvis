@@ -239,14 +239,24 @@ export function AppShell({ children }: { children: ReactNode }) {
       {isLanding ? (
         <footer className="landing-footer-surface text-curvis-footer-ink">
           <div aria-hidden="true" className="w-full overflow-hidden">
-            <img
-              src="/illustrations/footer-wave.svg"
-              width={1513}
-              height={8}
-              alt=""
-              className="block h-2 w-full min-w-[94.6rem] select-none"
-              loading="lazy"
-            />
+            <div className="curvis-anim-footer-wave">
+              <img
+                src="/illustrations/footer-wave.svg"
+                width={1513}
+                height={8}
+                alt=""
+                className="block h-2 w-[1513px] shrink-0 select-none"
+                loading="lazy"
+              />
+              <img
+                src="/illustrations/footer-wave.svg"
+                width={1513}
+                height={8}
+                alt=""
+                className="block h-2 w-[1513px] shrink-0 select-none"
+                loading="lazy"
+              />
+            </div>
           </div>
 
           <div className="landing-container pt-10 pb-9 md:pt-12 md:pb-10">
