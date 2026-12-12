@@ -4,7 +4,7 @@
   "description": "Platform Pengawasan Rantai Keamanan Pangan Preventif (Golden-Hour Hold & Inspect) & Transparansi Porsi-Anggaran MBG.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F7F8F5",
+  "background_color": "#FFFFFF",
   "theme_color": "#0F2942",
   "lang": "id-ID",
   "icons": [
