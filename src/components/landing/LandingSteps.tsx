@@ -108,49 +108,51 @@ function StepSajiCheckArt() {
         className="absolute left-[16.12%] top-[8.22%] block h-auto w-[76.29%]"
         loading="lazy"
       />
-      <img
-        src="/illustrations/step-sajicheck-glasses-bridge.svg"
-        width={7}
-        height={8}
-        alt=""
-        aria-hidden="true"
-        className="absolute left-[25.33%] top-[34.15%] block h-auto w-[2.14%]"
-        loading="lazy"
-      />
-      <img
-        src="/illustrations/step-sajicheck-glasses-frame.svg"
-        width={129}
-        height={59}
-        alt=""
-        aria-hidden="true"
-        className="absolute left-[23.92%] top-[24.04%] block h-auto w-[40.68%]"
-        loading="lazy"
-      />
-      <img
-        src="/illustrations/step-sajicheck-glasses-glare-right.svg"
-        width={48}
-        height={40}
-        alt=""
-        aria-hidden="true"
-        className="absolute left-[46.53%] top-[25.33%] block h-auto w-[15.32%] opacity-50"
-        loading="lazy"
-      />
-      <img
-        src="/illustrations/step-sajicheck-glasses-glare-left.svg"
-        width={45}
-        height={39}
-        alt=""
-        aria-hidden="true"
-        className="absolute left-[26.15%] top-[29.61%] block h-auto w-[14.18%] opacity-50"
-        loading="lazy"
-      />
+      <div className="curvis-anim-glasses pointer-events-none absolute inset-0">
+        <img
+          src="/illustrations/step-sajicheck-glasses-bridge.svg"
+          width={7}
+          height={8}
+          alt=""
+          aria-hidden="true"
+          className="absolute left-[25.33%] top-[34.15%] block h-auto w-[2.14%]"
+          loading="lazy"
+        />
+        <img
+          src="/illustrations/step-sajicheck-glasses-frame.svg"
+          width={129}
+          height={59}
+          alt=""
+          aria-hidden="true"
+          className="absolute left-[23.92%] top-[24.04%] block h-auto w-[40.68%]"
+          loading="lazy"
+        />
+        <img
+          src="/illustrations/step-sajicheck-glasses-glare-right.svg"
+          width={48}
+          height={40}
+          alt=""
+          aria-hidden="true"
+          className="curvis-anim-glare absolute left-[46.53%] top-[25.33%] block h-auto w-[15.32%]"
+          loading="lazy"
+        />
+        <img
+          src="/illustrations/step-sajicheck-glasses-glare-left.svg"
+          width={45}
+          height={39}
+          alt=""
+          aria-hidden="true"
+          className="curvis-anim-glare absolute left-[26.15%] top-[29.61%] block h-auto w-[14.18%]"
+          loading="lazy"
+        />
+      </div>
       <img
         src="/illustrations/step-sajicheck-check.svg"
         width={58}
         height={58}
         alt=""
         aria-hidden="true"
-        className="absolute left-[0.02%] top-[14.45%] block h-auto w-[18.33%]"
+        className="curvis-anim-check-badge absolute left-[0.02%] top-[14.45%] block h-auto w-[18.33%]"
         loading="lazy"
       />
     </div>
