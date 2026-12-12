@@ -1,21 +1,45 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useQuery } from 'convex/react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { AlertTriangle, ClipboardCheck, ShieldCheck, Utensils } from 'lucide-react'
 import { api } from '../convex/_generated/api'
 import { useAuth } from '@/app/authContext'
 import { AppShell } from '@/components/AppShell'
-import { EditorialCard, TouchButton } from '@/components/ui'
+import { EditorialCard, SkeletonCard, TouchButton } from '@/components/ui'
 import { BGN_BUDGET_TIERS } from '@/lib/haccp'
 import { computeRequiredQuorum } from '@/lib/quorum'
 import { getEffectiveSlhsStatus } from '@/lib/slhs'
 import { formatIdr } from '@/lib/utils'
-import { BatchScanPage } from '@/pages/BatchScanPage'
-import { CommandCenterPage } from '@/pages/CommandCenterPage'
-import { KitchenPortalPage } from '@/pages/KitchenPortalPage'
-import { LoginPage } from '@/pages/LoginPage'
-import { PublicTransparencyPage } from '@/pages/PublicTransparencyPage'
-import { SchoolScannerPage } from '@/pages/SchoolScannerPage'
+
+const BatchScanPage = lazy(() =>
+  import('@/pages/BatchScanPage').then((m) => ({ default: m.BatchScanPage })),
+)
+const CommandCenterPage = lazy(() =>
+  import('@/pages/CommandCenterPage').then((m) => ({ default: m.CommandCenterPage })),
+)
+const KitchenPortalPage = lazy(() =>
+  import('@/pages/KitchenPortalPage').then((m) => ({ default: m.KitchenPortalPage })),
+)
+const LoginPage = lazy(() =>
+  import('@/pages/LoginPage').then((m) => ({ default: m.LoginPage })),
+)
+const PublicTransparencyPage = lazy(() =>
+  import('@/pages/PublicTransparencyPage').then((m) => ({ default: m.PublicTransparencyPage })),
+)
+const SchoolScannerPage = lazy(() =>
+  import('@/pages/SchoolScannerPage').then((m) => ({ default: m.SchoolScannerPage })),
+)
+
+function RouteFallback() {
+  return (
+    <main className="site-container py-8">
+      <div className="mx-auto max-w-4xl space-y-4">
+        <SkeletonCard lines={4} />
+        <SkeletonCard lines={3} />
+      </div>
+    </main>
+  )
+}
 
 const ROLE_ROUTES = [
   {
@@ -241,19 +265,21 @@ export default function App() {
   return (
     <BrowserRouter>
       <AppShell>
-        <Routes>
-          <Route path="/" element={<LandingShell />} />
-          <Route path="/masuk" element={<LoginPage />} />
-          <Route path="/transparansi" element={<PublicTransparencyPage />} />
-          <Route path="/dapur" element={<KitchenPortalPage />} />
-          <Route path="/sppg/*" element={<Navigate to="/dapur" replace />} />
-          <Route path="/sekolah" element={<SchoolScannerPage />} />
-          <Route path="/scan" element={<Navigate to="/sekolah" replace />} />
-          <Route path="/scan/:qrToken" element={<BatchScanPage />} />
-          <Route path="/pengawas" element={<CommandCenterPage />} />
-          <Route path="/regulator/*" element={<Navigate to="/pengawas" replace />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<LandingShell />} />
+            <Route path="/masuk" element={<LoginPage />} />
+            <Route path="/transparansi" element={<PublicTransparencyPage />} />
+            <Route path="/dapur" element={<KitchenPortalPage />} />
+            <Route path="/sppg/*" element={<Navigate to="/dapur" replace />} />
+            <Route path="/sekolah" element={<SchoolScannerPage />} />
+            <Route path="/scan" element={<Navigate to="/sekolah" replace />} />
+            <Route path="/scan/:qrToken" element={<BatchScanPage />} />
+            <Route path="/pengawas" element={<CommandCenterPage />} />
+            <Route path="/regulator/*" element={<Navigate to="/pengawas" replace />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
       </AppShell>
     </BrowserRouter>
   )

@@ -19,6 +19,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-svh flex-col bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground"
+      >
+        Lewati ke konten utama
+      </a>
       <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur">
         <div className="site-container flex min-h-16 flex-wrap items-center justify-between gap-2 py-2">
           <Link
@@ -86,7 +92,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <SchoolHoldOverlay />
 
-      <div className="flex-1">{children}</div>
+      <div id="main-content" className="flex-1">
+        {children}
+      </div>
 
       <footer className="mt-auto border-t border-border bg-card">
         <div className="site-container flex flex-wrap items-center justify-between gap-2 py-4 text-xs text-muted-foreground">

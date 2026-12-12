@@ -11,6 +11,7 @@
 import type * as auditTrail from "../auditTrail.js";
 import type * as auth from "../auth.js";
 import type * as batches from "../batches.js";
+import type * as health from "../health.js";
 import type * as killswitch from "../killswitch.js";
 import type * as kitchens from "../kitchens.js";
 import type * as lib_audit from "../lib/audit.js";
@@ -33,6 +34,7 @@ declare const fullApi: ApiFromModules<{
   auditTrail: typeof auditTrail;
   auth: typeof auth;
   batches: typeof batches;
+  health: typeof health;
   killswitch: typeof killswitch;
   kitchens: typeof kitchens;
   "lib/audit": typeof lib_audit;
