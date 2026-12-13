@@ -14,6 +14,7 @@ import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { getConvexErrorMessage } from '@/app/authContext'
+import { TouchButton } from '@/components/ui/TouchButton'
 import { BGN_BUDGET_TIERS, HOLDING_WINDOWS, type HoldingMethod, type PortionTier } from '@/lib/haccp'
 import { stripExifAndCompressPhoto, type SanitizedPhotoResult } from '@/lib/imagePrivacy'
 import { cn, formatCountdown, formatIdr } from '@/lib/utils'
@@ -47,11 +48,13 @@ export function BatchPassportForm({
   kitchenId,
   assignedSchools,
   isBlocked,
+  onCreated,
 }: {
   sessionToken: string
   kitchenId: Id<'sppgKitchens'>
   assignedSchools: AssignedSchoolOption[]
   isBlocked: boolean
+  onCreated: () => void
 }) {
   const generateUploadUrl = useMutation(api.media.generateUploadUrl)
   const verifyUploadedPhoto = useMutation(api.media.verifyUploadedPhoto)
@@ -240,7 +243,7 @@ export function BatchPassportForm({
     }
 
     if (!/^\d{4}$/.test(nonceInput.trim())) {
-      setFormError('Masukkan kode nonce 4 digit yang aktif (berlaku 3 menit).')
+      setFormError('Masukkan kode sesi 4 digit yang aktif (berlaku 3 menit).')
       return
     }
 
@@ -284,6 +287,7 @@ export function BatchPassportForm({
       setSamplePhoto(null)
       setIssuedNonce(null)
       setNonceInput('')
+      onCreated()
     } catch (err) {
       const msg = getConvexErrorMessage(err, 'Gagal menerbitkan Batch Passport.')
       setFormError(msg)
@@ -297,7 +301,7 @@ export function BatchPassportForm({
 
   if (isBlocked) {
     return (
-      <section className="print-hide rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <section className="print-hide portal-panel p-4 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-primary">
@@ -322,24 +326,19 @@ export function BatchPassportForm({
   }
 
   return (
-    <section className="print-hide rounded-2xl border border-border bg-card p-5 sm:p-6">
+    <section className="print-hide portal-panel p-4 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-safe">
-            Segel Kloter Masak &amp; Distribusi
-          </p>
-          <h2 className="mt-0.5 text-lg font-bold text-primary sm:text-xl">
-            Formulir Batch Passport SPPG
+          <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
+            Paspor pangan baru
           </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Waktu selesai masak dikunci otomatis oleh server saat batch disegel.
+          <p className="mt-1 text-sm text-muted-foreground">
+            Waktu selesai masak tercatat otomatis saat Anda menyegel batch.
           </p>
         </div>
-        <div className="rounded-xl border border-safe-border bg-safe-bg px-3 py-2 text-xs text-safe">
-          <p className="font-bold">Pagu BGN Aktif: {formatIdr(tierSpec.budgetTotalIdr)}</p>
-          <p className="tabular-data">
-            Bahan {formatIdr(tierSpec.rawFoodBudgetIdr)} + Ops {formatIdr(tierSpec.operationalBudgetIdr)} + Fasilitas {formatIdr(tierSpec.facilityBudgetIdr)}
-          </p>
+        <div className="flex items-center gap-3 rounded-2xl bg-curvis-sky-end px-4 py-3 text-sm font-semibold">
+          Pagu per porsi
+          <strong className="tabular-data text-lg">{formatIdr(tierSpec.budgetTotalIdr)}</strong>
         </div>
       </div>
 
@@ -347,8 +346,8 @@ export function BatchPassportForm({
         {/* 1. Pagu BGN & Menu */}
         <div className="space-y-4">
           <div>
-            <span className="block text-xs font-bold uppercase tracking-wider text-primary">
-              1. Pagu Resmi BGN &amp; Komponen Menu
+            <span className="block text-base font-extrabold tracking-tight text-primary">
+              1. Porsi dan menu
             </span>
             <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
               {(['SMALL_13K', 'LARGE_15K'] as const).map((tierKey) => {
@@ -358,12 +357,13 @@ export function BatchPassportForm({
                   <button
                     key={tierKey}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setPortionTier(tierKey)}
                     className={cn(
                       'flex min-h-14 flex-col items-start rounded-xl border p-3.5 text-left transition',
                       active
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                        : 'border-border bg-background hover:bg-secondary/60',
+                        ? 'border-curvis-blue-deep bg-curvis-sky-mid ring-1 ring-curvis-blue-deep'
+                        : 'border-border bg-card hover:bg-secondary/60',
                     )}
                   >
                     <div className="flex w-full items-center justify-between gap-2">
@@ -382,7 +382,7 @@ export function BatchPassportForm({
           </div>
 
           <div>
-            <label htmlFor="batch-menu-name" className="block text-xs font-semibold text-primary">
+            <label htmlFor="batch-menu-name" className="block text-sm font-semibold text-primary">
               Nama Menu Acuan *
             </label>
             <input
@@ -391,14 +391,14 @@ export function BatchPassportForm({
               required
               value={menuName}
               onChange={(e) => setMenuName(e.target.value)}
-              placeholder="Contoh: Nasi Putih, Ayam Bakar Kecap, Tumis Buncis Wortel, Tempe Bacem, Pisang Raja"
+              placeholder="Contoh: Nasi ayam bakar dan tumis buncis"
               className="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm text-foreground"
             />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div>
-              <label htmlFor="comp-carb" className="block text-xs font-medium text-muted-foreground">
+              <label htmlFor="comp-carb" className="block text-sm font-semibold text-primary">
                 Makanan Pokok *
               </label>
               <input
@@ -412,7 +412,7 @@ export function BatchPassportForm({
               />
             </div>
             <div>
-              <label htmlFor="comp-animal" className="block text-xs font-medium text-muted-foreground">
+              <label htmlFor="comp-animal" className="block text-sm font-semibold text-primary">
                 Lauk Hewani *
               </label>
               <input
@@ -426,7 +426,7 @@ export function BatchPassportForm({
               />
             </div>
             <div>
-              <label htmlFor="comp-plant" className="block text-xs font-medium text-muted-foreground">
+              <label htmlFor="comp-plant" className="block text-sm font-semibold text-primary">
                 Lauk Nabati *
               </label>
               <input
@@ -440,7 +440,7 @@ export function BatchPassportForm({
               />
             </div>
             <div>
-              <label htmlFor="comp-veg" className="block text-xs font-medium text-muted-foreground">
+              <label htmlFor="comp-veg" className="block text-sm font-semibold text-primary">
                 Sayur *
               </label>
               <input
@@ -454,7 +454,7 @@ export function BatchPassportForm({
               />
             </div>
             <div>
-              <label htmlFor="comp-fruit" className="block text-xs font-medium text-muted-foreground">
+              <label htmlFor="comp-fruit" className="block text-sm font-semibold text-primary">
                 Buah Segar *
               </label>
               <input
@@ -470,7 +470,7 @@ export function BatchPassportForm({
           </div>
 
           <div>
-            <span className="block text-xs font-semibold text-primary">
+            <span className="block text-sm font-semibold text-primary">
               Deklarasi Alergen (Opsional)
             </span>
             <div className="mt-1.5 flex flex-wrap gap-2">
@@ -499,13 +499,13 @@ export function BatchPassportForm({
 
         {/* 2. Suhu, Penyimpanan, Foto Menu & Bank Sampel */}
         <div className="space-y-4 border-t border-border pt-5">
-          <span className="block text-xs font-bold uppercase tracking-wider text-primary">
-            2. Suhu Keluar, Jendela HACCP &amp; Bank Sampel 2×24 Jam
+          <span className="block text-base font-extrabold tracking-tight text-primary">
+            2. Suhu, penyimpanan, dan bank sampel
           </span>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="holding-method" className="block text-xs font-semibold text-primary">
+              <label htmlFor="holding-method" className="block text-sm font-semibold text-primary">
                 Metode Penyimpanan &amp; Distribusi *
               </label>
               <select
@@ -523,7 +523,7 @@ export function BatchPassportForm({
             </div>
 
             <div>
-              <label htmlFor="dispatch-temp" className="block text-xs font-semibold text-primary">
+              <label htmlFor="dispatch-temp" className="block text-sm font-semibold text-primary">
                 Suhu Keluar Dapur (°C, wajib ≥ 60°C) *
               </label>
               <div className="relative mt-1.5">
@@ -552,7 +552,7 @@ export function BatchPassportForm({
             <div className="rounded-xl border border-border bg-background p-4">
               <p className="text-xs font-bold text-primary">Foto Menu Acuan Dapur *</p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Otomatis dikompresi WebP (&le;300 KB) &amp; metadata EXIF dihapus.
+                Ambil foto menu lengkap dari atas, tanpa wajah atau identitas pribadi.
               </p>
               <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 bg-card px-3 text-xs font-semibold text-primary hover:bg-secondary">
                 {uploadingRef ? (
@@ -647,8 +647,8 @@ export function BatchPassportForm({
 
         {/* 3. Sekolah Penerima & Nonce 4 Digit */}
         <div className="space-y-4 border-t border-border pt-5">
-          <span className="block text-xs font-bold uppercase tracking-wider text-primary">
-            3. Sekolah Penerima &amp; Kunci Nonce Sesi (4 Digit)
+          <span className="block text-base font-extrabold tracking-tight text-primary">
+            3. Sekolah penerima dan kode sesi
           </span>
 
           <div className="grid gap-2.5 sm:grid-cols-3">
@@ -715,10 +715,10 @@ export function BatchPassportForm({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-4">
             <div className="space-y-1">
               <p className="text-xs font-bold text-primary">
-                Kode Nonce Sesi Dapur (4 Digit · Berlaku 3 Menit)
+                Kode sesi dapur
               </p>
               <p className="text-[11px] text-muted-foreground">
-                Mencegah penginputan mundur waktu masak di luar sesi dapur aktif.
+                Minta kode saat siap menyegel batch. Kode berlaku selama 3 menit.
               </p>
               {issuedNonce && (
                 <p className="tabular-data text-xs font-semibold text-safe">
@@ -733,10 +733,10 @@ export function BatchPassportForm({
                 type="button"
                 disabled={issuingNonce}
                 onClick={() => void handleRequestNonce()}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-primary bg-card px-3.5 text-xs font-semibold text-primary hover:bg-secondary disabled:opacity-50"
+                className="btn-tactile-secondary px-4 text-sm disabled:opacity-50"
               >
                 <KeyRound className="h-4 w-4" />
-                <span>{issuingNonce ? 'Membuat...' : 'Minta Kode Nonce'}</span>
+                <span>{issuingNonce ? 'Membuat...' : 'Minta kode'}</span>
               </button>
               <input
                 type="text"
@@ -745,7 +745,7 @@ export function BatchPassportForm({
                 value={nonceInput}
                 onChange={(e) => setNonceInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder="4 digit"
-                aria-label="Masukkan kode nonce 4 digit"
+                aria-label="Masukkan kode sesi 4 digit"
                 className="tabular-data min-h-11 w-24 rounded-xl border border-border bg-card px-3 text-center font-mono text-sm font-bold tracking-widest"
               />
             </div>
@@ -765,16 +765,12 @@ export function BatchPassportForm({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <CheckCircle2 className="h-4 w-4 text-safe" />
-            <span>Otomatis menjadwalkan pengawasan waktu HACCP &amp; audit SHA-256</span>
+            <span>Periksa kembali jumlah porsi dan sekolah tujuan sebelum menyegel.</span>
           </div>
-          <button
-            type="submit"
-            disabled={submitting || uploadingRef || uploadingSample}
-            className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-95 disabled:opacity-50"
-          >
+          <TouchButton type="submit" disabled={submitting || uploadingRef || uploadingSample} className="w-full sm:w-auto">
             <QrCode className="h-4 w-4" />
             <span>{submitting ? 'Menyegel Batch...' : 'Segel Batch & Terbitkan QR'}</span>
-          </button>
+          </TouchButton>
         </div>
       </form>
     </section>
