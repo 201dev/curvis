@@ -14,6 +14,7 @@ import {
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
+import { TouchButton } from '@/components/ui'
 import { getConvexErrorMessage } from '@/app/authContext'
 import { stripExifAndCompressPhoto, type SanitizedPhotoResult } from '@/lib/imagePrivacy'
 
@@ -614,11 +615,11 @@ export function SchoolPrecheckForm({
       )}
 
       {mode === 'UNILATERAL' && (
-        <div className="space-y-3 rounded-2xl border border-border bg-background p-4">
+        <div className="portal-panel space-y-3 p-4 sm:p-6">
           {kitchenOptions && kitchenOptions.length > 0 && (
             <div>
               <label htmlFor="unilateral-kitchen" className="block text-xs font-bold text-primary">
-                Dapur SPPG Pengirim (Mode Cek Mandiri)
+                Dapur pengirim
               </label>
               <select
                 id="unilateral-kitchen"
@@ -652,14 +653,14 @@ export function SchoolPrecheckForm({
       )}
 
       {/* Instrumen 1: SajiCheck 15 Detik (Exception-First, Default PASS) */}
-      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <section className="portal-panel p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-safe">
-              Instrumen 1 · SajiCheck 15 Detik
+              01 · SajiCheck
             </p>
-            <h3 className="text-base font-bold text-primary">
-              Pemeriksaan Keamanan Organoleptik (Default Aman)
+            <h3 className="mt-1 text-lg font-extrabold text-primary">
+              Keamanan makanan
             </h3>
           </div>
           <span
@@ -675,10 +676,10 @@ export function SchoolPrecheckForm({
         </div>
 
         <p className="mt-1 text-xs text-muted-foreground">
-          Ketuk indikator hanya apabila ditemukan kejanggalan (pengecualian).
+          Periksa keenam indikator. Ketuk yang tidak sesuai untuk menandai anomali.
         </p>
 
-        <div className="mt-3 grid gap-2">
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {SAFETY_ITEMS.map((item) => {
             const passed =
               item.key === 'tasteCheckPassed'
@@ -710,7 +711,7 @@ export function SchoolPrecheckForm({
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold text-primary sm:text-sm">{item.title}</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">{item.detail}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{item.detail}</p>
                 </div>
                 <span
                   className={cn(
@@ -733,13 +734,14 @@ export function SchoolPrecheckForm({
               <button
                 key={type}
                 type="button"
+                aria-pressed={reportType === type}
                 onClick={() => setReportType(type)}
                 className={cn(
                   'min-h-10 rounded-lg border px-3 text-xs font-semibold transition',
                   reportType === type
                     ? type === 'SYMPTOMATIC'
                       ? 'border-critical bg-critical-bg text-critical'
-                      : 'border-primary bg-primary text-primary-foreground'
+                      : 'border-[#2378bd] bg-[#e2f3ff] text-[#134d80] ring-1 ring-[#2378bd]'
                     : 'border-border bg-card text-muted-foreground',
                 )}
               >
@@ -806,14 +808,14 @@ export function SchoolPrecheckForm({
       </section>
 
       {/* Instrumen 2: Portion Compliance Index (PCI 0-100%) */}
-      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <section className="portal-panel p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-primary">
-              Instrumen 2 · Portion Compliance Index (PCI)
+              02 · Skor PCI
             </p>
-            <h3 className="text-base font-bold text-primary">
-              Kesesuaian 5 Komponen Wajib BGN (Isi Piringku)
+            <h3 className="mt-1 text-lg font-extrabold text-primary">
+              Kelengkapan lima komponen porsi
             </h3>
           </div>
           <div
@@ -839,11 +841,12 @@ export function SchoolPrecheckForm({
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={pciBreakdown.animalProtein === opt.value}
                   onClick={() => setPciBreakdown((p) => ({ ...p, animalProtein: opt.value }))}
                   className={cn(
                     'min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition',
                     pciBreakdown.animalProtein === opt.value
-                      ? 'border-primary bg-primary text-primary-foreground'
+                      ? 'border-[#2378bd] bg-[#e2f3ff] text-[#134d80] ring-1 ring-[#2378bd]'
                       : 'border-border bg-background text-foreground hover:bg-secondary',
                   )}
                 >
@@ -868,11 +871,12 @@ export function SchoolPrecheckForm({
                     <button
                       key={opt.value}
                       type="button"
+                      aria-pressed={pciBreakdown[key] === opt.value}
                       onClick={() => setPciBreakdown((p) => ({ ...p, [key]: opt.value }))}
                       className={cn(
                         'min-h-11 rounded-xl border px-2 text-xs font-semibold transition',
                         pciBreakdown[key] === opt.value
-                          ? 'border-primary bg-primary text-primary-foreground'
+                          ? 'border-[#2378bd] bg-[#e2f3ff] text-[#134d80] ring-1 ring-[#2378bd]'
                           : 'border-border bg-background text-foreground hover:bg-secondary',
                       )}
                     >
@@ -891,11 +895,12 @@ export function SchoolPrecheckForm({
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={pciBreakdown.fruit === opt.value}
                   onClick={() => setPciBreakdown((p) => ({ ...p, fruit: opt.value }))}
                   className={cn(
                     'min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition',
                     pciBreakdown.fruit === opt.value
-                      ? 'border-primary bg-primary text-primary-foreground'
+                      ? 'border-[#2378bd] bg-[#e2f3ff] text-[#134d80] ring-1 ring-[#2378bd]'
                       : 'border-border bg-background text-foreground hover:bg-secondary',
                   )}
                 >
@@ -933,28 +938,27 @@ export function SchoolPrecheckForm({
       </section>
 
       {/* Foto Bukti Ompreng (WebP <= 300KB, EXIF Strip 100%, Privasi Anak UU PDP) */}
-      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <section className="portal-panel p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-safe">
-              Dokumentasi Porsi &amp; Perlindungan Privasi Anak
+              03 · Dokumentasi
             </p>
-            <h3 className="text-base font-bold text-primary">
-              Foto Porsi Riil Ompreng (Opsional)
+            <h3 className="mt-1 text-lg font-extrabold text-primary">
+              Foto porsi yang diterima (opsional)
             </h3>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full border border-safe-border bg-safe-bg px-2.5 py-1 text-[11px] font-bold text-safe">
             <ShieldCheck className="h-3.5 w-3.5" />
-            <span>WebP ≤300 KB · EXIF Dihapus</span>
+            <span>Metadata dihapus otomatis</span>
           </span>
         </div>
 
         <div className="mt-3 rounded-xl border border-caution-border bg-caution-bg p-3 text-xs text-caution">
-          <p className="font-bold">Fokus Ompreng — Tanpa Wajah Siswa (UU PDP)</p>
+          <p className="font-bold">Foto hanya makanan di dalam ompreng</p>
           <p className="mt-0.5">
-            Arahkan kamera tegak lurus ke nampan ompreng. Pastikan tidak ada wajah, seragam
-            bernama, atau identitas siswa di dalam bingkai foto. Metadata GPS &amp; perangkat
-            dihapus otomatis 100% di browser sebelum diunggah.
+            Hindari wajah, nama pada seragam, atau identitas siswa lainnya. Informasi lokasi dan
+            perangkat dihapus sebelum foto diunggah.
           </p>
         </div>
 
@@ -962,7 +966,7 @@ export function SchoolPrecheckForm({
           <Camera className="h-4 w-4" />
           <span>
             {uploadingPhoto
-              ? 'Mengompresi WebP & Menghapus EXIF...'
+              ? 'Menyiapkan foto…'
               : photo
                 ? 'Ambil Ulang Foto Ompreng'
                 : 'Ambil / Unggah Foto Ompreng'}
@@ -986,7 +990,7 @@ export function SchoolPrecheckForm({
                 className="h-16 w-16 rounded-lg object-cover"
               />
               <div className="min-w-0 flex-1 text-xs text-safe">
-                <p className="font-bold">Foto Terkompresi &amp; EXIF 100% Dihapus</p>
+                <p className="font-bold">Foto siap diunggah</p>
                 <p className="tabular-data text-[11px]">
                   {Math.round(photo.meta.sizeBytes / 1024)} KB · {photo.meta.width}×
                   {photo.meta.height}px · WebP
@@ -1036,7 +1040,7 @@ export function SchoolPrecheckForm({
       </section>
 
       {/* Legal Attestation & Submit */}
-      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <section className="portal-panel p-4 sm:p-6">
         <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-xs text-foreground">
           <input
             type="checkbox"
@@ -1080,13 +1084,11 @@ export function SchoolPrecheckForm({
             </strong>
           </div>
 
-          <button
+          <TouchButton
             type="submit"
             disabled={submitting || uploadingPhoto}
-            className={cn(
-              'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-6 text-sm font-bold text-white transition hover:opacity-95 disabled:opacity-50 sm:w-auto',
-              derivedDecision === 'ANOMALY' ? 'bg-critical' : 'bg-primary',
-            )}
+            variant={derivedDecision === 'ANOMALY' ? 'critical' : 'primary'}
+            className="w-full sm:w-auto"
           >
             {derivedDecision === 'ANOMALY' ? (
               <ShieldAlert className="h-4 w-4" />
@@ -1100,7 +1102,7 @@ export function SchoolPrecheckForm({
                   ? 'Kirim Laporan Anomali & Tahan Lokal'
                   : 'Simpan Hasil SajiCheck'}
             </span>
-          </button>
+          </TouchButton>
         </div>
       </section>
     </form>

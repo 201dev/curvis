@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { useQuery } from 'convex/react'
 import { ArrowRight, Eye, EyeOff, KeyRound, Mail, School, ShieldUser, Utensils } from 'lucide-react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
@@ -47,6 +47,7 @@ function normalizeTab(raw: string | null): LoginTab {
 
 export function LoginPage({ portal }: { portal?: LoginTab }) {
   const navigate = useNavigate()
+  const { state } = useLocation() as { state: { qrToken?: string } | null }
   const [searchParams, setSearchParams] = useSearchParams()
   const { isConvexReady, user, isSandbox, login, loginSchoolPic, logout } = useAuth()
 
@@ -121,7 +122,10 @@ export function LoginPage({ portal }: { portal?: LoginTab }) {
         pin: schoolPin,
       })
       toast.success(`Berhasil masuk untuk ${authed.schoolName ?? authed.entityCode}.`)
-      navigate('/sekolah')
+      const token = state?.qrToken
+      navigate(typeof token === 'string' && token ? `/scan/${encodeURIComponent(token)}` : '/sekolah', {
+        replace: true,
+      })
     } catch (err) {
       const msg = getConvexErrorMessage(err, 'PIN PIC Sekolah tidak cocok.')
       setErrorMessage(msg)

@@ -1,12 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from 'convex/react'
-import {
-  CheckCircle2,
-  ClipboardCheck,
-  QrCode,
-  ShieldAlert,
-  Utensils,
-} from 'lucide-react'
+import { CheckCircle2, ClipboardCheck, QrCode, ShieldAlert, Utensils } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { LoginPage } from '@/pages/LoginPage'
 import { api } from '../../convex/_generated/api'
@@ -15,7 +9,7 @@ import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { QrCameraScanner } from '@/components/QrCameraScanner'
 import { SchoolPrecheckForm } from '@/components/SchoolPrecheckForm'
 import { EmptyState, SkeletonCard, TouchButton } from '@/components/ui'
-import { cn, formatIdr, formatWib } from '@/lib/utils'
+import { formatIdr, formatWib } from '@/lib/utils'
 
 export function SchoolScannerPage() {
   const navigate = useNavigate()
@@ -44,7 +38,7 @@ export function SchoolScannerPage() {
 
   return (
     <main className="site-container py-6 sm:py-8">
-      <div className="mx-auto max-w-4xl space-y-5">
+      <div className="space-y-6">
         {!isConvexReady ? (
           <EmptyState
             title="Layanan data sedang tidak terhubung"
@@ -54,65 +48,51 @@ export function SchoolScannerPage() {
           <SkeletonCard lines={3} />
         ) : (
           <>
-            <section className="rounded-2xl border border-safe-border bg-safe-bg p-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-safe">
-                PIC Sekolah Terverifikasi
-              </p>
-              <h1 className="mt-1 text-xl font-bold text-primary sm:text-2xl">
-                {user.schoolName ?? user.entityCode}
-              </h1>
-              <p className="tabular-data mt-0.5 text-xs text-muted-foreground">
-                NPSN {user.entityCode}
-              </p>
-
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('scan')}
-                  className={cn(
-                    'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition sm:text-sm',
-                    activeTab === 'scan'
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border bg-card text-primary hover:bg-secondary',
-                  )}
-                >
-                  <QrCode className="h-4 w-4" />
-                  <span>Pindai QR &amp; Pengiriman</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('unilateral')}
-                  className={cn(
-                    'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition sm:text-sm',
-                    activeTab === 'unilateral'
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border bg-card text-primary hover:bg-secondary',
-                  )}
-                >
-                  <ClipboardCheck className="h-4 w-4" />
-                  <span>Mode Cek Mandiri</span>
-                </button>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="flex items-center gap-1.5 text-sm font-bold text-safe">
+                  <CheckCircle2 size={17} /> PIC Sekolah
+                </p>
+                <h1 className="portal-title mt-2">{user.schoolName ?? user.entityCode}</h1>
+                <p className="tabular-data mt-2 text-sm text-muted-foreground">
+                  NPSN {user.entityCode}
+                </p>
               </div>
-            </section>
+              <img
+                src="/illustrations/vico-run.svg"
+                alt=""
+                className="w-[26%] max-w-36 shrink-0 sm:mr-8"
+              />
+            </div>
+            <div className="portal-tabs" role="group" aria-label="Cara pemeriksaan">
+              <button
+                type="button"
+                aria-pressed={activeTab === 'scan'}
+                onClick={() => setActiveTab('scan')}
+              >
+                <QrCode size={19} /> Pindai QR
+              </button>
+              <button
+                type="button"
+                aria-pressed={activeTab === 'unilateral'}
+                onClick={() => setActiveTab('unilateral')}
+              >
+                <ClipboardCheck size={19} /> Cek mandiri
+              </button>
+            </div>
 
             {activeTab === 'scan' ? (
-              <>
-                <section className="rounded-2xl border border-border bg-card p-5">
+              <div className="grid items-start gap-5 lg:grid-cols-[0.85fr_1.15fr]">
+                <section className="portal-panel p-4 sm:p-6">
                   <QrCameraScanner onTokenDetected={handleDetectedToken} />
                 </section>
-
-                <section className="rounded-2xl border border-border bg-card p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h2 className="flex items-center gap-2 text-base font-bold text-primary">
-                        <Utensils className="h-4 w-4" />
-                        <span>Pengiriman Masuk Sekolah ({deliveries?.length ?? 0})</span>
-                      </h2>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Pilih langsung pengiriman hari ini apabila QR belum sempat dipindai.
-                      </p>
-                    </div>
-                  </div>
+                <section className="portal-panel p-4 sm:p-6">
+                  <h2 className="flex items-center gap-2 text-lg font-extrabold">
+                    <Utensils size={19} /> Pengiriman masuk {deliveries && `(${deliveries.length})`}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Pilih pengiriman untuk memeriksa makanan tanpa memindai QR.
+                  </p>
 
                   {!deliveries ? (
                     <div className="mt-4">
@@ -123,14 +103,14 @@ export function SchoolScannerPage() {
                       className="mt-4"
                       icon={<Utensils className="h-5 w-5" />}
                       title="Belum ada pengiriman ber-QR untuk sekolah ini"
-                      description="Gunakan Mode Cek Mandiri apabila dapur SPPG belum menerbitkan Batch Passport QR."
+                      description="Jika makanan sudah tiba tanpa paspor, lakukan cek mandiri."
                       action={
                         <TouchButton
                           type="button"
                           variant="secondary"
                           onClick={() => setActiveTab('unilateral')}
                         >
-                          Buka Mode Cek Mandiri
+                          Buka cek mandiri
                         </TouchButton>
                       }
                     />
@@ -141,8 +121,8 @@ export function SchoolScannerPage() {
                           key={item.deliveryId}
                           className="rounded-xl border border-border bg-background p-4"
                         >
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="min-w-0 flex-1">
+                          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
+                            <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="tabular-data rounded-md bg-primary px-2 py-0.5 font-mono text-[11px] font-bold text-primary-foreground">
                                   {item.batchCode}
@@ -162,7 +142,7 @@ export function SchoolScannerPage() {
                                   item.batchStatus === 'AUTO_HOLD_EXPIRED' ? (
                                   <span className="inline-flex items-center gap-1 rounded-full border border-critical-border bg-critical-bg px-2.5 py-0.5 text-[11px] font-bold text-critical">
                                     <ShieldAlert className="h-3 w-3" />
-                                    <span>Ditahan / Kunci Distribusi</span>
+                                    <span>Distribusi ditahan</span>
                                   </span>
                                 ) : (
                                   <span className="rounded-full border border-caution-border bg-caution-bg px-2.5 py-0.5 text-[11px] font-bold text-caution">
@@ -171,7 +151,7 @@ export function SchoolScannerPage() {
                                 )}
                               </div>
 
-                              <h3 className="mt-1.5 text-sm font-bold text-primary">
+                              <h3 className="mt-2 text-base font-extrabold text-primary">
                                 {item.menuName}
                               </h3>
                               <p className="tabular-data mt-1 text-xs text-muted-foreground">
@@ -180,15 +160,18 @@ export function SchoolScannerPage() {
                               </p>
                             </div>
 
-                            <Link
-                              to={`/scan/${encodeURIComponent(item.qrToken)}`}
-                              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-95"
+                            <TouchButton
+                              asChild
+                              variant={item.existingPrecheck ? 'secondary' : 'primary'}
+                              className="w-full px-3 text-xs sm:w-auto"
                             >
-                              <ClipboardCheck className="h-4 w-4" />
-                              <span>
-                                {item.existingPrecheck ? 'Lihat Detail' : 'Mulai SajiCheck'}
-                              </span>
-                            </Link>
+                              <Link to={`/scan/${encodeURIComponent(item.qrToken)}`}>
+                                <ClipboardCheck className="h-4 w-4" />
+                                <span>
+                                  {item.existingPrecheck ? 'Lihat Detail' : 'Mulai SajiCheck'}
+                                </span>
+                              </Link>
+                            </TouchButton>
                           </div>
 
                           <div className="mt-3">
@@ -204,16 +187,13 @@ export function SchoolScannerPage() {
                     </div>
                   )}
                 </section>
-              </>
+              </div>
             ) : (
-              <section className="space-y-4">
-                <div className="rounded-2xl border border-border bg-card p-5">
-                  <h2 className="text-base font-bold text-primary">
-                    Mode Cek Mandiri Sekolah (Tanpa QR Dapur)
-                  </h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Catat pemeriksaan keamanan organoleptik dan skor PCI secara mandiri apabila
-                    dapur SPPG belum menerbitkan Batch Passport QR.
+              <section className="mx-auto max-w-4xl space-y-4">
+                <div>
+                  <h2 className="text-xl font-extrabold">Pemeriksaan tanpa QR</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Catat kondisi makanan dan kelengkapan porsi jika dapur belum menerbitkan paspor.
                   </p>
                 </div>
                 <SchoolPrecheckForm
