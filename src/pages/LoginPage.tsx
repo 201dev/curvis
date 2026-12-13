@@ -141,9 +141,49 @@ export function LoginPage() {
   const secretLabel = isSchool ? 'PIN sekolah' : 'Kata sandi'
 
   return (
-    <div className="relative flex min-h-svh flex-1 flex-col overflow-x-clip bg-[linear-gradient(180deg,#eef7ff_0%,#f7fbff_46%,#e7f4fd_100%)]">
+    <div className="relative flex min-h-svh flex-1 flex-col justify-between overflow-x-clip bg-[linear-gradient(180deg,#f3faff_0%,#e7f4fd_52%,#e7f4fd_100%)]">
+      {/* Uncropped full-bleed scenic school & SPPG backdrop anchored cleanly to the horizon */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-0 flex flex-col select-none"
+      >
+        <div className="w-full overflow-hidden">
+          <img
+            src="/illustrations/cta-school-scene.webp"
+            width={1440}
+            height={467}
+            alt=""
+            className="mx-auto block h-auto w-full min-w-[44rem] sm:min-w-0"
+            decoding="async"
+          />
+        </div>
+        <div className="landing-footer-surface">
+          <div className="w-full overflow-hidden">
+            <div className="curvis-anim-footer-wave">
+              <img
+                src="/illustrations/footer-wave.svg"
+                width={1513}
+                height={8}
+                alt=""
+                className="block h-2 w-[1513px] shrink-0"
+                decoding="async"
+              />
+              <img
+                src="/illustrations/footer-wave.svg"
+                width={1513}
+                height={8}
+                alt=""
+                className="block h-2 w-[1513px] shrink-0"
+                decoding="async"
+              />
+            </div>
+          </div>
+          <div className="h-11 sm:h-10" />
+        </div>
+      </div>
+
       <div className="site-container relative z-10 pt-4 sm:pt-6">
-        <div className="mx-auto flex w-full max-w-[66rem] items-center justify-between gap-3">
+        <div className="mx-auto flex w-full max-w-[58rem] items-center justify-between gap-3">
           <Link
             to="/"
             aria-label="Beranda Curvis"
@@ -159,7 +199,7 @@ export function LoginPage() {
           </Link>
           <Link
             to="/"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white/70 px-3.5 text-sm font-bold text-curvis-slate ring-1 ring-curvis-secondary-lip/70 backdrop-blur-xs transition-colors hover:bg-white hover:text-curvis-ink"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white/85 px-3.5 text-sm font-bold text-curvis-slate shadow-xs ring-1 ring-curvis-secondary-lip/80 backdrop-blur-xs transition-colors hover:bg-white hover:text-curvis-ink"
           >
             <ArrowLeft size={16} aria-hidden="true" />
             <span>Kembali ke Beranda</span>
@@ -167,10 +207,13 @@ export function LoginPage() {
         </div>
       </div>
 
-      <main className="site-container relative z-10 flex flex-1 items-center py-5 sm:py-7 lg:py-8">
-        <div className="mx-auto grid w-full max-w-[66rem] items-center gap-6 md:grid-cols-[1fr_1.1fr] md:gap-9 lg:gap-16">
-          <div className="flex items-center justify-between gap-2 md:flex-col md:text-center">
-            <div aria-hidden="true" className="relative order-last w-24 shrink-0 md:order-first md:mb-5 md:aspect-[1.4] md:w-full md:max-w-[24rem]">
+      <main className="site-container relative z-10 flex flex-1 items-center justify-center py-5 sm:py-8">
+        <div className="mx-auto grid w-full max-w-[58rem] overflow-hidden rounded-[1.75rem] border border-white/90 bg-white/95 shadow-[0_4px_0_rgba(214,228,241,0.9),0_24px_56px_rgba(21,41,66,0.14)] backdrop-blur-md md:grid-cols-[0.9fr_1.1fr]">
+          <div className="flex items-center justify-between gap-4 border-b border-curvis-hairline bg-[linear-gradient(180deg,#f7fcff_0%,#eaf6ff_100%)] p-5 sm:p-7 md:flex-col md:justify-center md:border-r md:border-b-0 md:p-8 md:text-center">
+            <div
+              aria-hidden="true"
+              className="relative order-last w-24 shrink-0 md:order-first md:mb-5 md:aspect-[1.4] md:w-full md:max-w-[17rem]"
+            >
               <img
                 src="/illustrations/pond.svg"
                 width={1266}
@@ -188,14 +231,14 @@ export function LoginPage() {
               />
             </div>
             <div>
-              <h1 className="portal-title">{role.title}</h1>
-              <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground lg:text-base">
+              <h1 className="portal-title text-[1.65rem] md:text-[2.1rem]">{role.title}</h1>
+              <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">
                 {role.description}
               </p>
             </div>
           </div>
 
-          <section className="portal-panel p-5 pb-6 shadow-[0_3px_0_#d6e4f1,0_18px_42px_rgba(21,41,66,0.10)] sm:p-8 lg:p-9">
+          <section className="bg-white p-5 pb-6 sm:p-7 md:p-8 lg:p-9">
           <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">Masuk ke Curvis</h2>
           {user && (
             <div className="mt-4 rounded-2xl bg-curvis-sky-mid p-3 text-sm">
@@ -307,7 +350,7 @@ export function LoginPage() {
               </form>
             </Tabs.Content>
           </Tabs.Root>
-            <div className="mt-7 border-t border-border pt-2 text-center text-sm">
+            <div className="mt-6 border-t border-border pt-2 text-center text-sm">
               <Link to="/transparansi" className="inline-flex min-h-11 items-center gap-2 font-bold text-curvis-blue-deep hover:underline">
                 Lihat papan publik tanpa masuk <ArrowRight size={16} />
               </Link>
@@ -316,50 +359,10 @@ export function LoginPage() {
         </div>
       </main>
 
-      <div className="pointer-events-none relative -mt-2 w-full select-none md:-mt-10 lg:-mt-14">
-        <div className="relative h-[10.5rem] w-full overflow-hidden sm:h-[13rem] md:h-[16rem] lg:h-[19.5rem]">
-          <img
-            src="/illustrations/cta-school-scene.webp"
-            width={1440}
-            height={467}
-            alt=""
-            aria-hidden="true"
-            className="block h-full w-full object-cover object-[24%_bottom] md:object-bottom"
-            decoding="async"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-12 bg-[linear-gradient(180deg,#e7f4fd_0%,transparent_100%)]"
-          />
-        </div>
-
-        <div className="landing-footer-surface text-curvis-footer-ink">
-          <div aria-hidden="true" className="w-full overflow-hidden">
-            <div className="curvis-anim-footer-wave">
-              <img
-                src="/illustrations/footer-wave.svg"
-                width={1513}
-                height={8}
-                alt=""
-                className="block h-2 w-[1513px] shrink-0"
-                decoding="async"
-              />
-              <img
-                src="/illustrations/footer-wave.svg"
-                width={1513}
-                height={8}
-                alt=""
-                className="block h-2 w-[1513px] shrink-0"
-                decoding="async"
-              />
-            </div>
-          </div>
-          <p className="site-container py-3 text-center text-xs font-medium text-curvis-footer-ink">
-            © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan
-            merupakan data simulasi.
-          </p>
-        </div>
-      </div>
+      <p className="site-container relative z-10 py-3 text-center text-xs font-medium text-curvis-footer-ink">
+        © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan merupakan
+        data simulasi.
+      </p>
     </div>
   )
 }
