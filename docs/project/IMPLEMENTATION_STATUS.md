@@ -1,6 +1,6 @@
 # Implementation Status - Curvis
 
-Terakhir diperbarui: 2026-12-12.
+Terakhir diperbarui: 2026-12-13.
 
 Status di bawah hanya ditandai selesai jika kode, guard server, penulisan `auditLogs`, dan pengujiannya sudah benar-benar berjalan.
 
@@ -33,7 +33,8 @@ Status di bawah hanya ditandai selesai jika kode, guard server, penulisan `audit
 - [x] Smoke test awal URL produksi `https://curvis.vercel.app` (HTTP 200 di `/`, `/transparansi`, `/masuk`, fallback 404 tanpa bocoran mentah `/AGENTS.md` atau `/PRD.md`, 0 horizontal overflow di 375px, & error login bersih tanpa prefix `[INVALID_CREDENTIALS]`; catatan per 2026-12-09: domain masih menyajikan build `main` `9a46c63` dan `/transparansi` live menampilkan 0 SPPG karena `bunx convex run --prod seed:seedProduction` belum dijalankan pada Convex Prod)
 - [x] Optimasi performa bundle, aksesibilitas & monitoring backend (Issues #39-#43): `React.lazy` route splitting + `manualChunks` (`vite.config.ts`), skip-to-content a11y (`AppShell.tsx`), `convex/health.ts` readiness/SHA-256 check, & benchmark latensi realtime <2 detik (`convex/realtime-load.test.ts`)
 - [x] Slicing UI/UX Figma (`landing-desktop 2` & `landing-mobile 1`, brand Curvis & maskot Vico, navbar responsif, Semarang scenic band & gradient footer) serta penutupan gap FE `#17`, `#20`, `#21`, `#29`, `#30`, `#34`, `#39` (tautan QR langsung, sticky SLHS+HACCP bar, kuas blur privasi `<canvas>`, auto-sync antrean luring, filter kondisi/PCI, rincian pagu BGN, foto pendukung Hak Jawab, & drawer payload audit SHA-256)
-- [ ] Sinkronisasi deploy `dev` -> `main` ke Vercel + eksekusi `bunx convex run --prod seed:seedProduction` + verifikasi Lighthouse >=90 pada URL produksi (code freeze 15 Des)
+- [x] Optimasi Lighthouse >=90 & Audit Production-Ready UI pada build pasca PR #66 (Issues #37, #43): preload LCP `hero-otter.svg`, viewport-gating SVG animasi offscreen + `content-visibility: auto`, variasi responsif `cta-school-scene-{800,1440}.webp`, dynamic import `html5-qrcode`, lazy-load `SemarangCivicMap`/`BlastRadiusGraph`/`AuditTrailPanel`/`PrivacyPhotoBlurEditor`/`SchoolHoldOverlay`, `public/robots.txt`, cache header statis `vercel.json`, kontras WCAG AA tombol & teks muted, `RouteErrorBoundary`, serta pemulihan disclaimer simulasi 1 baris di footer global (terukur lokal: Mobile Performance **97**, Desktop **100**, A11y **100**, Best Practices **100**, SEO **100**, FCP `0.9s`/`0.2s`, CLS `0`)
+- [ ] Sinkronisasi deploy `dev` -> `main` ke Vercel pasca PR #43 + eksekusi `bunx convex run --prod seed:seedProduction` bila data prod masih kosong + uji nyata lintas perangkat (code freeze 15 Des)
 
 ## Presentasi & Video (16-18 Des 2026)
 - [ ] Uji multi-perangkat di URL produksi (laptop + 2 HP)

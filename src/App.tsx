@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from '@/app/authContext'
 import { AppShell } from '@/components/AppShell'
@@ -82,12 +82,64 @@ function RequireConvexRoute({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
+interface ErrorBoundaryState {
+  hasError: boolean
+}
+
+class RouteErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false }
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true }
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    // Error captured cleanly by UI fallback without leaking raw stack traces.
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <main className="site-container py-14">
+          <EditorialCard className="mx-auto max-w-xl p-8 text-center">
+            <h1 className="text-xl font-bold text-primary">
+              Halaman Tidak Dapat Dimuat Saat Ini
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Terjadi kendala sementara saat menyambungkan data layanan. Muat ulang halaman atau
+              kembali ke beranda.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="btn-tactile-primary min-h-12 px-5 text-sm"
+              >
+                Muat Ulang
+              </button>
+              <Link
+                to="/"
+                onClick={() => this.setState({ hasError: false })}
+                className="btn-tactile-secondary min-h-12 px-5 text-sm"
+              >
+                Kembali ke Beranda
+              </Link>
+            </div>
+          </EditorialCard>
+        </main>
+      )
+    }
+    return this.props.children
+  }
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <AppShell>
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
+        <RouteErrorBoundary>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route
               path="/masuk"
@@ -140,9 +192,10 @@ export default function App() {
               }
             />
             <Route path="/regulator/*" element={<Navigate to="/pengawas" replace />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </Suspense>
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
+        </RouteErrorBoundary>
       </AppShell>
     </BrowserRouter>
   )
