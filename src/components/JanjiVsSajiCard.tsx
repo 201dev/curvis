@@ -159,7 +159,7 @@ export function JanjiVsSajiCard({
           sizeKb: Math.round(meta.sizeBytes / 1024),
         }
       })
-      toast.success('Foto pendukung Hak Jawab siap diunggah (bebas EXIF).')
+      toast.success('Foto pendukung siap. Metadata foto telah dihapus.')
     } catch (err) {
       toast.error(getConvexErrorMessage(err, 'Gagal memproses foto pendukung.'))
     } finally {
@@ -193,10 +193,10 @@ export function JanjiVsSajiCard({
   }
 
   return (
-    <article className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+    <article className="portal-panel p-4 sm:p-6">
       {/* Header: Entity, Status, Budget & HACCP Proof */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-        <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="min-w-0 flex-auto basis-72 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="tabular-data rounded-md bg-primary px-2.5 py-0.5 font-mono text-xs font-bold text-primary-foreground">
               {card.kitchenCode}
@@ -208,7 +208,7 @@ export function JanjiVsSajiCard({
               <span>{card.publicStatusLabel}</span>
             </SemanticBadge>
           </div>
-          <h3 className="text-lg font-bold text-primary">{card.menuName}</h3>
+          <h3 className="text-xl font-extrabold tracking-tight text-primary">{card.menuName}</h3>
           <p className="text-xs text-muted-foreground">
             {card.kitchenName} · {card.kitchenDistrict} · Masak selesai{' '}
             <span className="tabular-data font-medium text-foreground">
@@ -218,8 +218,8 @@ export function JanjiVsSajiCard({
         </div>
 
         {/* Official BGN Budget + PCI Pill */}
-        <div className="flex flex-wrap items-stretch gap-2">
-          <div className="rounded-xl border border-border bg-background px-3.5 py-2 text-right">
+        <div className="flex flex-col items-stretch gap-2 max-sm:w-full sm:flex-row">
+          <div className="rounded-xl border border-border bg-background px-3.5 py-2 sm:text-right">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               {tierSpec.label}
             </p>
@@ -235,7 +235,7 @@ export function JanjiVsSajiCard({
 
           <div
             className={cn(
-              'rounded-xl border px-3.5 py-2 text-right',
+              'flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 sm:block sm:text-right',
               card.avgPciScore === null
                 ? 'border-border bg-background text-muted-foreground'
                 : card.avgPciScore >= 85
@@ -263,35 +263,25 @@ export function JanjiVsSajiCard({
       {/* Main Split: Visual Comparator + 5 Components & Allergens */}
       <div className="mt-4 grid gap-5 lg:grid-cols-12">
         {/* Visual Photo Comparator (Janji vs Saji) */}
-        <div className="space-y-3 lg:col-span-7">
+        <div className="min-w-0 space-y-3 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-bold uppercase tracking-wider text-primary">
-              Komparator Visual: Janji Dapur vs. Saji Sekolah
+              Foto porsi
             </p>
             {hasBothPhotos && (
-              <div className="inline-flex rounded-lg border border-border bg-secondary p-0.5 text-[11px] font-semibold">
+              <div className="portal-tabs">
                 <button
                   type="button"
                   onClick={() => setCompareMode('slider')}
-                  className={cn(
-                    'inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 transition',
-                    compareMode === 'slider'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
+                  aria-pressed={compareMode === 'slider'}
                 >
                   <SlidersHorizontal className="h-3 w-3" />
-                  <span>Slider</span>
+                  <span>Geser</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setCompareMode('side')}
-                  className={cn(
-                    'inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 transition',
-                    compareMode === 'side'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
+                  aria-pressed={compareMode === 'side'}
                 >
                   <Columns2 className="h-3 w-3" />
                   <span>Berdampingan</span>
@@ -323,13 +313,14 @@ export function JanjiVsSajiCard({
                   className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_0_1px_rgba(15,41,66,0.65)]"
                 />
                 <span className="absolute left-2.5 top-2.5 rounded-md bg-primary/90 px-2 py-1 text-[11px] font-bold text-white">
-                  Janji · Menu Acuan ({formatIdr(card.rawFoodBudgetIdr)})
+                  Janji · Dapur
                 </span>
                 <span className="absolute right-2.5 top-2.5 rounded-md bg-safe/90 px-2 py-1 text-[11px] font-bold text-white">
-                  Saji · {activeSample!.schoolName}
+                  Saji · Sekolah
                 </span>
               </div>
 
+              <p className="text-sm font-semibold">{activeSample!.schoolName}</p>
               <div className="flex items-center gap-3 px-1">
                 <span className="text-[11px] font-semibold text-primary">Janji</span>
                 <input
@@ -339,7 +330,7 @@ export function JanjiVsSajiCard({
                   value={sliderPct}
                   aria-label="Geser pembanding foto Menu Acuan Dapur dan Porsi Riil Sekolah"
                   onChange={(e) => setSliderPct(Number(e.target.value))}
-                  className="h-2 flex-1 cursor-ew-resize accent-primary"
+                  className="h-11 min-w-0 flex-1 cursor-ew-resize accent-curvis-blue-deep"
                 />
                 <span className="text-[11px] font-semibold text-safe">Saji</span>
               </div>
@@ -401,11 +392,12 @@ export function JanjiVsSajiCard({
                 <button
                   key={sample.precheckId}
                   type="button"
+                  aria-pressed={idx === selectedSampleIdx}
                   onClick={() => setSelectedSampleIdx(idx)}
                   className={cn(
-                    'min-h-9 rounded-lg border px-2.5 text-xs font-semibold transition',
+                    'min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition',
                     idx === selectedSampleIdx
-                      ? 'border-primary bg-primary text-primary-foreground'
+                      ? 'portal-choice-active'
                       : 'border-border bg-background text-primary hover:bg-secondary',
                   )}
                 >
@@ -618,7 +610,7 @@ export function JanjiVsSajiCard({
                 className="w-full rounded-xl border border-border bg-card p-3 text-sm"
               />
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-primary/40 bg-card px-3 text-xs font-semibold text-primary hover:bg-secondary">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-primary/40 bg-card px-3 text-xs font-semibold text-primary hover:bg-secondary">
                   <Camera className="h-3.5 w-3.5" />
                   <span>
                     {uploadingClarifyPhoto
@@ -644,7 +636,7 @@ export function JanjiVsSajiCard({
                       className="h-7 w-7 rounded object-cover"
                     />
                     <span className="tabular-data font-semibold">
-                      {clarifyPhoto.sizeKb} KB · Bebas EXIF
+                      {clarifyPhoto.sizeKb} KB · Metadata dihapus
                     </span>
                     <button
                       type="button"
@@ -653,7 +645,7 @@ export function JanjiVsSajiCard({
                         URL.revokeObjectURL(clarifyPhoto.previewUrl)
                         setClarifyPhoto(null)
                       }}
-                      className="rounded p-0.5 hover:bg-white/60"
+                      className="grid size-11 place-items-center rounded-xl hover:bg-white/60"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>

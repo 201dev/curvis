@@ -1,4 +1,4 @@
-import { Building2, Clock, Compass, Flag, MapPin, ShieldCheck } from 'lucide-react'
+import { Building2, ChevronDown, Clock, Flag, MapPin, ShieldCheck } from 'lucide-react'
 import type { Id } from '../../convex/_generated/dataModel'
 import { IklChecklistGrid, SlhsStatusBadge } from '@/components/StatusBadge'
 import { SemanticBadge, TouchButton } from '@/components/ui'
@@ -64,13 +64,14 @@ function projectPoint(lat: number, lng: number): { x: number; y: number } {
   }
 }
 
+// Offsets in map units keep district names clear of nearby delivery markers.
 const DISTRICT_LABELS = [
-  { label: 'Semarang Tengah', lat: -6.972, lng: 110.42 },
-  { label: 'Pedurungan', lat: -7.015, lng: 110.472 },
-  { label: 'Gunungpati', lat: -7.098, lng: 110.372 },
-  { label: 'Banyumanik', lat: -7.078, lng: 110.415 },
-  { label: 'Tembalang', lat: -7.048, lng: 110.455 },
-  { label: 'Ungaran', lat: -7.148, lng: 110.41 },
+  { label: 'Semarang Tengah', x: 180, y: 101 },
+  { label: 'Pedurungan', x: 492, y: 175 },
+  { label: 'Gunungpati', x: 123, y: 281 },
+  { label: 'Banyumanik', x: 228, y: 222 },
+  { label: 'Tembalang', x: 463, y: 218 },
+  { label: 'Ungaran', x: 338, y: 330 },
 ] as const
 
 export function SemarangCivicMap({
@@ -86,8 +87,7 @@ export function SemarangCivicMap({
   onOpenReport: (kitchenId: Id<'sppgKitchens'>, schoolId?: Id<'schools'>) => void
   nowMs: number
 }) {
-  const selectedKitchen =
-    kitchens.find((k) => k._id === selectedKitchenId) ?? kitchens[0] ?? null
+  const selectedKitchen = kitchens.find((k) => k._id === selectedKitchenId) ?? kitchens[0] ?? null
 
   if (!selectedKitchen) return null
 
@@ -98,152 +98,77 @@ export function SemarangCivicMap({
       aria-label="Peta geospasial SPPG Kota dan Kabupaten Semarang"
       className="grid gap-5 lg:grid-cols-12"
     >
-      {/* Left: Geospatial SVG Civic Map */}
-      <div className="flex flex-col justify-between rounded-2xl border border-border bg-card p-4 sm:p-5 lg:col-span-7">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+      <div className="portal-panel self-start p-4 sm:p-5 lg:sticky lg:top-28 lg:col-span-7">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-safe">
-              <Compass className="h-3.5 w-3.5" />
-              <span>Peta Sebaran Geospasial SPPG</span>
+            <h2 className="text-xl font-extrabold tracking-tight">Sebaran dapur</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {kitchens.length} dapur ·{' '}
+              {kitchens.reduce((sum, k) => sum + k.assignedSchools.length, 0)} sekolah
             </p>
-            <h2 className="mt-0.5 text-base font-bold text-primary sm:text-lg">
-              Wilayah Kota &amp; Kabupaten Semarang
-            </h2>
           </div>
-          <span className="tabular-data rounded-full border border-border bg-secondary px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
-            {kitchens.length} Dapur ·{' '}
-            {kitchens.reduce((sum, k) => sum + k.assignedSchools.length, 0)} Sekolah
-          </span>
+          <select
+            className="w-full px-3 text-sm font-semibold sm:w-auto"
+            aria-label="Pilih dapur di peta"
+            value={selectedKitchen._id}
+            onChange={(event) => onSelectKitchen(event.target.value as Id<'sppgKitchens'>)}
+          >
+            {kitchens.map((k) => (
+              <option key={k._id} value={k._id}>
+                {k.name}
+              </option>
+            ))}
+          </select>
         </div>
 
-        {/* Quick Kitchen Selector Pills (accessible on mobile 375px & keyboard) */}
-        <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
-          {kitchens.map((k) => {
-            const eff = getEffectiveSlhsStatus(k.slhsStatus, k.slhsExpiresAt, nowMs)
-            const active = k._id === selectedKitchen._id
-            return (
-              <button
-                key={k._id}
-                type="button"
-                onClick={() => onSelectKitchen(k._id)}
-                className={cn(
-                  'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition',
-                  active
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-background text-primary hover:bg-secondary',
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'h-2 w-2 rounded-full',
-                    eff === 'VALID' ? 'bg-safe' : 'bg-critical',
-                    active && eff === 'VALID' && 'bg-emerald-300',
-                    active && eff !== 'VALID' && 'bg-red-300',
-                  )}
-                />
-                <span className="tabular-data">{k.kitchenCode}</span>
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="relative overflow-hidden rounded-xl border border-border bg-[#f6f5ef]">
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-[#edf7e9]">
           <svg
             viewBox={`0 0 ${MAP_BOUNDS.width} ${MAP_BOUNDS.height}`}
-            role="img"
+            role="group"
             aria-label="Peta interaktif lokasi dapur SPPG dan sekolah penerima MBG di Kota dan Kabupaten Semarang"
             className="h-auto w-full select-none"
           >
-            {/* Subtle Java Sea north coast tint */}
-            <path
-              d="M 0 0 L 640 0 L 640 58 Q 490 74, 340 52 T 0 64 Z"
-              fill="#e4eef5"
-            />
-            <text
-              x="320"
-              y="26"
-              textAnchor="middle"
-              fontSize="11"
-              fontWeight="600"
-              letterSpacing="2.5"
-              fill="#557794"
-            >
-              LAUT JAWA
-            </text>
-
-            {/* Subtle elevation contours toward Semarang Atas / Ungaran */}
-            <path
-              d="M 0 215 Q 210 185, 420 225 T 640 205"
-              fill="none"
-              stroke="#e3e1d6"
-              strokeWidth="1.5"
-              strokeDasharray="4 4"
-            />
-            <path
-              d="M 0 320 Q 260 285, 480 330 T 640 310"
-              fill="none"
-              stroke="#dfddd1"
-              strokeWidth="1.5"
-              strokeDasharray="4 4"
-            />
-
-            {/* Coordinate graticule */}
-            {[-7.0, -7.06, -7.12].map((lat) => {
-              const { y } = projectPoint(lat, MAP_BOUNDS.minLng)
-              return (
-                <g key={lat}>
-                  <line
-                    x1="0"
-                    y1={y}
-                    x2={MAP_BOUNDS.width}
-                    y2={y}
-                    stroke="#e7e5dc"
-                    strokeWidth="1"
-                  />
-                  <text x="8" y={y - 4} fontSize="9" fill="#8b8a80" fontFamily="monospace">
-                    {Math.abs(lat).toFixed(2)}°S
-                  </text>
-                </g>
-              )
-            })}
-            {[110.38, 110.43, 110.48].map((lng) => {
-              const { x } = projectPoint(MAP_BOUNDS.maxLat, lng)
-              return (
-                <g key={lng}>
-                  <line
-                    x1={x}
-                    y1="56"
-                    x2={x}
-                    y2={MAP_BOUNDS.height}
-                    stroke="#e7e5dc"
-                    strokeWidth="1"
-                  />
-                  <text
-                    x={x + 4}
-                    y={MAP_BOUNDS.height - 8}
-                    fontSize="9"
-                    fill="#8b8a80"
-                    fontFamily="monospace"
-                  >
-                    {lng.toFixed(2)}°E
-                  </text>
-                </g>
-              )
-            })}
+            <defs>
+              <pattern id="map-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+                <circle cx="1" cy="1" r="1.3" fill="#bfdcce" />
+              </pattern>
+            </defs>
+            <g aria-hidden="true">
+              <path d="M0 127 Q90 148 140 222 T380 307 T640 271 V410 H0Z" fill="#d8efd6" />
+              <path d="M0 193 Q80 182 124 264 T357 356 T640 316 V410 H0Z" fill="#c4e7c8" />
+              <path d="M0 298 Q90 289 144 361 T381 405 T640 365 V410 H0Z" fill="#acdcb8" />
+              <rect width="640" height="410" fill="url(#map-grid)" />
+              <path
+                d="M0 0 H640 V64 Q532 44 420 57 T211 45 T0 80Z"
+                fill="#afdefc"
+                stroke="white"
+                strokeWidth="5"
+              />
+              <path d="M0 0 H640 V38 Q532 19 420 34 T211 20 T0 52Z" fill="#91cdf7" />
+              <text
+                x="330"
+                y="33"
+                textAnchor="middle"
+                fontSize="13"
+                fontWeight="700"
+                letterSpacing="3"
+                fill="#225886"
+              >
+                LAUT JAWA
+              </text>
+            </g>
 
             {/* District anchor labels */}
             {DISTRICT_LABELS.map((item) => {
-              const pos = projectPoint(item.lat, item.lng)
               return (
                 <text
                   key={item.label}
-                  x={pos.x}
-                  y={pos.y + 24}
+                  x={item.x}
+                  y={item.y}
                   textAnchor="middle"
-                  fontSize="10"
-                  fontWeight="600"
-                  fill="#7c8591"
+                  fontSize="17"
+                  fontWeight="700"
+                  fill="#395978"
                 >
                   {item.label}
                 </text>
@@ -288,12 +213,7 @@ export function SemarangCivicMap({
                 kitchen.latestBatchPublicStatus === 'HOLD_EXPIRED' ||
                 kitchen.latestBatchPublicStatus === 'OFFICIAL_RECALL'
 
-              const fill =
-                eff !== 'VALID'
-                  ? '#c81e1e'
-                  : isHold
-                    ? '#b45309'
-                    : '#0e7c5b'
+              const fill = eff !== 'VALID' ? '#c81e1e' : isHold ? '#b45309' : '#0e7c5b'
 
               return (
                 <g
@@ -309,24 +229,24 @@ export function SemarangCivicMap({
                       onSelectKitchen(kitchen._id)
                     }
                   }}
-                  className="cursor-pointer focus:outline-none"
+                  className="cursor-pointer"
                 >
                   {/* Invisible 44px touch target */}
-                  <circle cx={pos.x} cy={pos.y} r="22" fill="transparent" />
-
-                  {isSelected && (
-                    <circle
-                      cx={pos.x}
-                      cy={pos.y}
-                      r="18"
-                      fill={fill}
-                      opacity="0.18"
-                    />
-                  )}
                   <circle
                     cx={pos.x}
                     cy={pos.y}
-                    r={isSelected ? 11 : 8.5}
+                    r="22"
+                    fill="transparent"
+                    stroke="transparent"
+                    strokeWidth="24"
+                    vectorEffect="non-scaling-stroke"
+                  />
+
+                  {isSelected && <circle cx={pos.x} cy={pos.y} r="23" fill={fill} opacity="0.18" />}
+                  <circle
+                    cx={pos.x}
+                    cy={pos.y}
+                    r={isSelected ? 15 : 13}
                     fill={fill}
                     stroke={isSelected ? '#0f2942' : '#ffffff'}
                     strokeWidth={isSelected ? 3 : 2}
@@ -335,7 +255,7 @@ export function SemarangCivicMap({
                     x={pos.x}
                     y={pos.y + 3.5}
                     textAnchor="middle"
-                    fontSize="8.5"
+                    fontSize="11"
                     fontWeight="700"
                     fill="#ffffff"
                     fontFamily="monospace"
@@ -343,28 +263,7 @@ export function SemarangCivicMap({
                     {kitchen.kitchenCode.slice(-2)}
                   </text>
 
-                  {isSelected && (
-                    <g transform={`translate(${Math.min(Math.max(pos.x, 78), MAP_BOUNDS.width - 78)}, ${Math.max(pos.y - 26, 22)})`}>
-                      <rect
-                        x="-68"
-                        y="-13"
-                        width="136"
-                        height="22"
-                        rx="6"
-                        fill="#0f2942"
-                      />
-                      <text
-                        x="0"
-                        y="1.5"
-                        textAnchor="middle"
-                        fontSize="10"
-                        fontWeight="700"
-                        fill="#faf9f6"
-                      >
-                        {kitchen.kitchenCode}
-                      </text>
-                    </g>
-                  )}
+                  <title>{kitchen.name}</title>
                 </g>
               )
             })}
@@ -372,28 +271,28 @@ export function SemarangCivicMap({
         </div>
 
         {/* Map Legend */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground">
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-safe" />
-            <span>SLHS Valid</span>
+            <span>SLHS valid</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-critical" />
-            <span>SLHS Ditangguhkan / Kedaluwarsa</span>
+            <span>SLHS tidak aktif</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-caution" />
-            <span>Penundaan Sementara</span>
+            <span>Penundaan sementara</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full border-2 border-primary bg-white" />
-            <span>Sekolah Penerima (Terpilih)</span>
+            <span>Sekolah penerima</span>
           </span>
         </div>
       </div>
 
       {/* Right: Selected SPPG Civic Scorecard */}
-      <article className="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 lg:col-span-5">
+      <article className="portal-panel self-start p-4 sm:p-6 lg:col-span-5">
         <div className="space-y-4">
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -406,8 +305,10 @@ export function SemarangCivicMap({
                 nowMs={nowMs}
               />
             </div>
-            <h3 className="mt-2.5 text-xl font-bold text-primary">{selectedKitchen.name}</h3>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <h3 className="mt-3 text-xl font-extrabold tracking-tight text-primary">
+              {selectedKitchen.name}
+            </h3>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
               <MapPin className="h-3.5 w-3.5 shrink-0" />
               <span>{selectedKitchen.district}</span>
               <span className="tabular-data">
@@ -418,7 +319,7 @@ export function SemarangCivicMap({
 
           {/* Performance Scorecard Strip */}
           <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-xl border border-border bg-background p-2.5 text-center">
+            <div className="rounded-xl bg-background px-1 py-3 text-center">
               <p className="text-[11px] text-muted-foreground">Rata-rata PCI</p>
               <p
                 className={cn(
@@ -435,13 +336,13 @@ export function SemarangCivicMap({
                 {selectedKitchen.avgPciScore !== null ? `${selectedKitchen.avgPciScore}/100` : '—'}
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-background p-2.5 text-center">
+            <div className="rounded-xl bg-background px-1 py-3 text-center">
               <p className="text-[11px] text-muted-foreground">Tepat ≤4 Jam</p>
               <p className="tabular-data mt-0.5 text-lg font-bold text-primary">
                 {selectedKitchen.onTimeRatePct !== null ? `${selectedKitchen.onTimeRatePct}%` : '—'}
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-background p-2.5 text-center">
+            <div className="rounded-xl bg-background px-1 py-3 text-center">
               <p className="text-[11px] text-muted-foreground">Skor IKL</p>
               <p
                 className={cn(
@@ -455,20 +356,20 @@ export function SemarangCivicMap({
           </div>
 
           {/* Certification Metadata */}
-          <dl className="space-y-1.5 rounded-xl border border-border bg-background p-3 text-xs">
-            <div className="flex items-center justify-between gap-2">
+          <dl className="space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <dt className="text-muted-foreground">Nomor Sertifikat SLHS</dt>
               <dd className="tabular-data font-semibold text-primary">
                 {selectedKitchen.slhsNumber}
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <dt className="text-muted-foreground">Masa Berlaku</dt>
               <dd className="tabular-data font-semibold text-primary">
                 {formatWib(selectedKitchen.slhsExpiresAt)}
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <dt className="text-muted-foreground">Status Distribusi Terkini</dt>
               <dd>
                 <SemanticBadge
@@ -495,16 +396,17 @@ export function SemarangCivicMap({
           )}
 
           {/* Compact IKL & Recipient Schools */}
-          <div>
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-primary">
+          <details className="group border-t border-border">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-sm font-bold text-primary">
               <ShieldCheck className="h-3.5 w-3.5 text-safe" />
-              <span>Indikator Kebersihan Lingkungan (IKL)</span>
-            </p>
+              <span>Inspeksi kesehatan lingkungan</span>
+              <ChevronDown size={18} className="ml-auto shrink-0 group-open:rotate-180" />
+            </summary>
             <IklChecklistGrid checklist={selectedKitchen.iklChecklist} />
-          </div>
+          </details>
 
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-primary">
+            <p className="mb-3 flex items-center gap-2 text-sm font-bold text-primary">
               <Building2 className="h-3.5 w-3.5 text-primary" />
               <span>Sekolah Penerima ({selectedKitchen.assignedSchools.length})</span>
             </p>
@@ -539,7 +441,7 @@ export function SemarangCivicMap({
             }
           >
             <Flag className="h-4 w-4" />
-            <span>Kirim Observasi Warga Anonim untuk SPPG Ini</span>
+            <span>Laporkan kondisi dapur ini</span>
           </TouchButton>
         </div>
       </article>

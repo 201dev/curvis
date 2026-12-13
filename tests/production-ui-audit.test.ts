@@ -55,4 +55,14 @@ describe('Production-Ready Civic UI Audit (Issue #37)', () => {
       'Permintaan tidak dapat diproses.',
     )
   })
+
+  test('keeps subtle 1-line simulation notice in global footer and valid robots.txt (#37, #43)', () => {
+    const root = join(import.meta.dir, '..')
+    const appShell = readFileSync(join(root, 'src/components/AppShell.tsx'), 'utf8')
+    expect(appShell).toContain('Data entitas yang ditampilkan merupakan data simulasi.')
+
+    const robotsTxt = readFileSync(join(root, 'public/robots.txt'), 'utf8')
+    expect(robotsTxt).toContain('User-agent: *')
+    expect(robotsTxt).toContain('Allow: /')
+  })
 })

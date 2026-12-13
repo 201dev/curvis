@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   FileText,
   Network,
   ShieldAlert,
@@ -18,7 +20,6 @@ import { IncidentDossierModal } from '@/components/IncidentDossierModal'
 import {
   EmptyState,
   HaccpCountdownTimer,
-  LivePulseIndicator,
   ModalDrawer,
   SemanticBadge,
   SkeletonCard,
@@ -39,12 +40,12 @@ const BATCH_STATUS_META: Record<string, { label: string; tone: SemanticTone; str
     stroke: '#c81e1e',
   },
   AUTO_HOLD_EXPIRED: {
-    label: 'Kunci Otomatis (>Batas HACCP)',
+    label: 'Batas waktu terlewati',
     tone: 'critical',
     stroke: '#c81e1e',
   },
   LOCAL_HOLD: {
-    label: 'Tahan Lokal (Internal)',
+    label: 'Ditahan di sekolah',
     tone: 'caution',
     stroke: '#b45309',
   },
@@ -119,13 +120,13 @@ export function BlastRadiusGraph({
       <EmptyState
         icon={<Network className="h-5 w-5" />}
         title="Belum ada batch distribusi aktif"
-        description="Grafik topologi dampak 1 SPPG → N Sekolah akan tampil otomatis saat dapur menerbitkan Batch Passport."
+        description="Daftar sekolah penerima akan muncul setelah dapur menerbitkan paspor pengiriman."
       />
     )
   }
 
-  const activeBatch =
-    feed.find((item) => item.batchId === selectedBatchId) ?? feed[0]!
+  const activeIndex = Math.max(0, feed.findIndex((item) => item.batchId === selectedBatchId))
+  const activeBatch = feed[activeIndex]!
   const batchMeta = BATCH_STATUS_META[activeBatch.status] ?? {
     label: activeBatch.status,
     tone: 'neutral' as SemanticTone,
@@ -167,45 +168,51 @@ export function BlastRadiusGraph({
 
   return (
     <div className="space-y-5">
-      {/* Selector strip of batches sorted by severity */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {feed.map((item) => {
-          const meta = BATCH_STATUS_META[item.status] ?? {
-            label: item.status,
-            tone: 'neutral' as SemanticTone,
-            stroke: '#1f4f7a',
-          }
-          const selected = item.batchId === activeBatch.batchId
-          return (
-            <button
-              key={item.batchId}
-              type="button"
-              onClick={() => setSelectedBatchId(item.batchId)}
-              className={cn(
-                'flex min-h-14 min-w-56 shrink-0 flex-col items-start justify-between rounded-xl border p-3 text-left transition',
-                selected
-                  ? 'border-primary bg-card ring-2 ring-primary/15'
-                  : 'border-border bg-card/70 hover:border-primary/40',
-              )}
-            >
-              <div className="flex w-full items-center justify-between gap-2">
-                <span className="tabular-data font-mono text-xs font-bold text-primary">
-                  {item.batchCode}
-                </span>
-                <LivePulseIndicator tone={meta.tone} />
-              </div>
-              <p className="mt-1 truncate text-xs text-muted-foreground">
-                {item.kitchen.kitchenCode} · {meta.label}
-              </p>
-            </button>
-          )
-        })}
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <label htmlFor="monitored-delivery" className="mr-auto flex items-center gap-2 font-extrabold">
+          Pengiriman
+          <span className="tabular-data text-sm font-medium text-muted-foreground">
+            {activeIndex + 1} dari {feed.length}
+          </span>
+        </label>
+        <select
+          id="monitored-delivery"
+          className="order-last w-full px-3 text-sm sm:order-none sm:w-auto sm:max-w-[54%]"
+          value={activeBatch.batchId}
+          onChange={(event) => setSelectedBatchId(event.target.value as Id<'foodBatches'>)}
+        >
+          {feed.map((item) => (
+            <option key={item.batchId} value={item.batchId}>
+              {item.batchCode} · {BATCH_STATUS_META[item.status]?.label ?? 'Menunggu status'}
+            </option>
+          ))}
+        </select>
+        <TouchButton
+          type="button"
+          size="icon"
+          variant="secondary"
+          aria-label="Pengiriman sebelumnya"
+          disabled={activeIndex === 0}
+          onClick={() => setSelectedBatchId(feed[activeIndex - 1]!.batchId)}
+        >
+          <ChevronLeft size={20} />
+        </TouchButton>
+        <TouchButton
+          type="button"
+          size="icon"
+          variant="secondary"
+          aria-label="Pengiriman berikutnya"
+          disabled={activeIndex === feed.length - 1}
+          onClick={() => setSelectedBatchId(feed[activeIndex + 1]!.batchId)}
+        >
+          <ChevronRight size={20} />
+        </TouchButton>
       </div>
 
       {/* Topology Canvas: 1 Dapur SPPG -> N Sekolah */}
       <section
         className={cn(
-          'rounded-2xl border-2 bg-card p-5 sm:p-6',
+          'min-w-0 rounded-3xl border-2 bg-card p-4 shadow-[var(--portal-shadow)] sm:p-6',
           isCriticalActive ? 'border-critical' : 'border-border',
         )}
       >
@@ -224,7 +231,7 @@ export function BlastRadiusGraph({
                 {activeBatch.batchCode}
               </span>
               <span className="tabular-data text-xs text-muted-foreground">
-                Kuorum Q({activeBatch.recipientCount}) = {activeBatch.requiredQuorum} sekolah
+                Ambang kuorum {activeBatch.requiredQuorum} dari {activeBatch.recipientCount} sekolah
               </span>
             </div>
 
@@ -238,11 +245,11 @@ export function BlastRadiusGraph({
                 <Utensils className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <h2 className="truncate text-lg font-bold text-primary">
-                  {activeBatch.kitchen.kitchenCode} · {activeBatch.kitchen.name}
+                <h2 className="text-lg font-extrabold text-primary">
+                  {activeBatch.kitchen.name}
                 </h2>
-                <p className="truncate text-xs text-muted-foreground">
-                  {activeBatch.menuName} · Suhu keluar {activeBatch.dispatchTempC.toFixed(1)} °C
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {activeBatch.kitchen.kitchenCode} · {activeBatch.menuName} · Suhu pengiriman {activeBatch.dispatchTempC.toFixed(1)} °C
                 </p>
               </div>
             </div>
@@ -259,15 +266,15 @@ export function BlastRadiusGraph({
         </div>
 
         {/* Summary KPI Strip */}
-        <div className="mt-4 grid grid-cols-3 gap-2.5">
-          <div className="rounded-xl border border-border bg-background p-3 text-center">
-            <p className="text-[11px] text-muted-foreground">Sekolah Penerima</p>
+        <div className="mt-4 grid grid-cols-3 gap-1.5 sm:gap-3">
+          <div className="rounded-xl bg-background px-1 py-3 text-center sm:px-3">
+            <p className="text-xs text-muted-foreground">Sekolah penerima</p>
             <p className="tabular-data mt-0.5 text-lg font-bold text-primary">
               {activeBatch.recipientCount}
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-background p-3 text-center">
-            <p className="text-[11px] text-muted-foreground">Lapor Anomali</p>
+          <div className="rounded-xl bg-background px-1 py-3 text-center sm:px-3">
+            <p className="text-xs text-muted-foreground">Laporan anomali</p>
             <p
               className={cn(
                 'tabular-data mt-0.5 text-lg font-bold',
@@ -277,8 +284,8 @@ export function BlastRadiusGraph({
               {activeBatch.anomalySchoolCount}/{activeBatch.requiredQuorum}
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-background p-3 text-center">
-            <p className="text-[11px] text-muted-foreground">Ompreng Diamankan</p>
+          <div className="rounded-xl bg-background px-1 py-3 text-center sm:px-3">
+            <p className="text-xs text-muted-foreground">Ompreng diamankan</p>
             <p className="tabular-data mt-0.5 text-lg font-bold text-safe">
               {activeBatch.securedAckCount}/{activeBatch.recipientCount}
             </p>
@@ -387,7 +394,7 @@ export function BlastRadiusGraph({
             onClick={() => setDossierBatchId(activeBatch.batchId)}
           >
             <FileText className="h-4 w-4" />
-            <span>Unduh Dossier PDF (Formulir 1)</span>
+            <span>Buka laporan PDF</span>
           </TouchButton>
 
           {isRegulator &&

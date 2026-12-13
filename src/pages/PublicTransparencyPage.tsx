@@ -1,8 +1,14 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { RegionSummary } from '@/components/ui/RegionSummary'
 import { useQuery } from 'convex/react'
 import {
   CheckCircle2,
-  ClipboardList,
+  Map,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  School,
   Clock,
   Flag,
   MapPin,
@@ -13,10 +19,15 @@ import {
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { useAuth } from '@/app/authContext'
-import { AnonymousReportModal } from '@/components/AnonymousReportModal'
 import { JanjiVsSajiCard } from '@/components/JanjiVsSajiCard'
-import { SemarangCivicMap } from '@/components/SemarangCivicMap'
 import { EmptyState, SemanticBadge, SkeletonCard, TouchButton } from '@/components/ui'
+
+const SemarangCivicMap = lazy(() =>
+  import('@/components/SemarangCivicMap').then((m) => ({ default: m.SemarangCivicMap })),
+)
+const AnonymousReportModal = lazy(() =>
+  import('@/components/AnonymousReportModal').then((m) => ({ default: m.AnonymousReportModal })),
+)
 import type { SlhsStatus } from '@/lib/slhs'
 import {
   getPublicCategoryLabel,
@@ -26,10 +37,11 @@ import {
 import { cn, formatWib } from '@/lib/utils'
 
 const PUBLIC_STATUS_FILTERS: ReadonlyArray<{ value: SlhsStatus | 'ALL'; label: string }> = [
-  { value: 'ALL', label: 'Semua SPPG' },
+  { value: 'ALL', label: 'Semua SLHS' },
   { value: 'VALID', label: 'SLHS Valid' },
   { value: 'SUSPENDED', label: 'Ditangguhkan' },
   { value: 'EXPIRED', label: 'Kedaluwarsa' },
+  { value: 'UNVERIFIED', label: 'Belum terverifikasi' },
 ]
 
 type ConditionFilter = 'ALL' | 'HOLD' | 'NORMAL'
@@ -51,6 +63,9 @@ const HOLD_PUBLIC_STATUSES = new Set(['HOLD_VERIFICATION', 'HOLD_EXPIRED', 'OFFI
 
 export function PublicTransparencyPage() {
   const { isConvexReady, isSandbox, user, sessionToken } = useAuth()
+  const { hash } = useLocation()
+  const view = hash === '#komparator' || hash === '#observasi' ? hash : '#peta'
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [statusFilter, setStatusFilter] = useState<SlhsStatus | 'ALL'>('ALL')
   const [conditionFilter, setConditionFilter] = useState<ConditionFilter>('ALL')
   const [pciFilter, setPciFilter] = useState<PciFilter>('ALL')
@@ -70,8 +85,8 @@ export function PublicTransparencyPage() {
     isConvexReady
       ? {
           isSandbox,
-          slhsStatus: statusFilter === 'ALL' ? undefined : statusFilter,
-          district: districtFilter.trim() || undefined,
+          slhsStatus: view === '#observasi' || statusFilter === 'ALL' ? undefined : statusFilter,
+          district: view === '#observasi' ? undefined : districtFilter.trim() || undefined,
         }
       : 'skip',
   )
@@ -133,109 +148,176 @@ export function PublicTransparencyPage() {
     setReportModalOpen(true)
   }
 
+  function resetFilters() {
+    setDistrictFilter('')
+    setStatusFilter('ALL')
+    setConditionFilter('ALL')
+    setPciFilter('ALL')
+    setOnlySelectedKitchenCards(false)
+  }
+
+  const hasFilters = Boolean(
+    districtFilter ||
+    statusFilter !== 'ALL' ||
+    conditionFilter !== 'ALL' ||
+    pciFilter !== 'ALL' ||
+    onlySelectedKitchenCards,
+  )
+
   return (
-    <main className="site-container py-6 sm:py-8">
-      <div className="space-y-6">
-        {/* Editorial Hero & Filter Header */}
-        <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-3xl">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-widest text-safe">
-                <ShieldCheck className="h-4 w-4" />
-                <span>Papan Transparansi Publik · Akses Terbuka Tanpa Login</span>
-              </div>
-              <h1 className="mt-2 text-2xl font-bold tracking-tight text-primary sm:text-3xl">
-                Peta SPPG, Komparator Janji vs. Saji &amp; Hak Jawab MBG Semarang
-              </h1>
-              <p className="mt-1.5 text-sm text-muted-foreground">
-                Pantau validitas sertifikat SLHS, ketepatan jendela konsumsi 4 jam, perbandingan foto
-                menu acuan terhadap porsi riil sekolah (Skor PCI 0–100%), serta klarifikasi resmi
-                SPPG secara terbuka.
-              </p>
-            </div>
-
-            {board && board.kitchens.length > 0 && (
-              <TouchButton
-                type="button"
-                variant="primary"
-                onClick={() => handleOpenReport()}
-              >
-                <Flag className="h-4 w-4" />
-                <span>Observasi Warga Anonim</span>
-              </TouchButton>
-            )}
+    <main className="site-container py-6 sm:pb-14">
+      <div className="space-y-4 sm:space-y-6">
+        <div className="flex items-center justify-between gap-3 sm:gap-6">
+          <div>
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-curvis-blue-deep sm:text-sm">
+              <MapPin size={16} /> Kota &amp; Kabupaten Semarang
+            </p>
+            <h1 className="portal-title">Papan Transparansi</h1>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Pantau dapur MBG dan bandingkan menu dengan porsi yang diterima sekolah.
+            </p>
           </div>
+          <img
+            src="/illustrations/step-public-scene.svg"
+            alt=""
+            className="w-[26%] max-w-44 shrink-0 lg:mr-8"
+          />
+        </div>
 
-          <div className="mt-5 space-y-3 border-t border-border pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-1.5">
-                {PUBLIC_STATUS_FILTERS.map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => setStatusFilter(item.value)}
-                    className={cn(
-                      'min-h-10 rounded-lg px-3 text-xs font-semibold transition',
-                      statusFilter === item.value
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-secondary text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
+        {board ? (
+          <RegionSummary
+            metrics={[
+              {
+                label: 'SLHS valid',
+                value: board.summary.validSlhsCount + '/' + board.summary.totalKitchens,
+                icon: ShieldCheck,
+                tone: 'green',
+              },
+              {
+                label: 'Sekolah penerima',
+                value: board.summary.totalSchools,
+                icon: School,
+                tone: 'blue',
+              },
+              {
+                label: 'Rata-rata PCI',
+                value:
+                  board.summary.avgPciScore === null ? '–' : board.summary.avgPciScore + '/100',
+                icon: Utensils,
+                tone: 'amber',
+              },
+              {
+                label: 'Tepat waktu',
+                value:
+                  board.summary.onTimeRatePct === null ? '–' : board.summary.onTimeRatePct + '%',
+                icon: Clock,
+                tone: 'blue',
+              },
+            ]}
+          />
+        ) : (
+          <div className="portal-panel h-36 animate-pulse lg:h-26" />
+        )}
+
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <nav aria-label="Papan publik" className="portal-tabs flex-1 md:max-w-[34rem]">
+            <Link to="#peta" aria-current={view === '#peta' ? 'location' : undefined}>
+              <Map size={18} /> Peta dapur
+            </Link>
+            <Link to="#komparator" aria-current={view === '#komparator' ? 'location' : undefined}>
+              <Utensils size={18} /> Janji vs. Saji
+            </Link>
+            <Link to="#observasi" aria-current={view === '#observasi' ? 'location' : undefined}>
+              <MessageSquareQuote size={18} /> Laporan warga
+            </Link>
+          </nav>
+          {board && board.kitchens.length > 0 && (
+            <TouchButton onClick={() => handleOpenReport()}>
+              <Flag size={17} /> Buat laporan anonim
+            </TouchButton>
+          )}
+        </div>
+
+        {view !== '#observasi' && (
+          <div className="grid grid-cols-[1fr_auto] items-center gap-2 text-sm font-semibold lg:grid-cols-[2fr_3fr]">
+            <label className="relative min-w-0">
+              <Search
+                size={18}
+                aria-hidden="true"
+                className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground"
+              />
               <input
                 type="search"
-                aria-label="Filter kecamatan Semarang"
+                aria-label="Cari kecamatan"
                 value={districtFilter}
                 onChange={(e) => setDistrictFilter(e.target.value)}
-                placeholder="Filter kecamatan (Tembalang, Banyumanik, Ungaran...)"
-                className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm sm:w-80"
+                placeholder="Cari kecamatan"
+                className="w-full pr-3 pl-11 font-medium"
               />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 text-xs">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-semibold text-muted-foreground">Kondisi:</span>
+            </label>
+            <TouchButton
+              variant="secondary"
+              aria-expanded={filtersOpen}
+              aria-controls="board-filters"
+              onClick={() => setFiltersOpen(!filtersOpen)}
+              className="px-3 lg:hidden"
+            >
+              <SlidersHorizontal size={17} /> Filter{hasFilters ? ' aktif' : ''}
+            </TouchButton>
+            <div
+              id="board-filters"
+              className={cn(
+                'col-span-2 grid-cols-2 gap-2 lg:col-span-1 lg:grid lg:grid-cols-[1fr_1fr_1fr_auto]',
+                filtersOpen ? 'grid' : 'hidden',
+              )}
+            >
+              <select
+                aria-label="Status SLHS"
+                value={statusFilter}
+                className="px-2"
+                onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+              >
+                {PUBLIC_STATUS_FILTERS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Kondisi distribusi"
+                value={conditionFilter}
+                className="px-2"
+                onChange={(e) => setConditionFilter(e.target.value as ConditionFilter)}
+              >
                 {CONDITION_FILTERS.map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => setConditionFilter(item.value)}
-                    className={cn(
-                      'min-h-9 rounded-lg border px-2.5 text-xs font-semibold transition',
-                      conditionFilter === item.value
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-border bg-background text-muted-foreground hover:text-foreground',
-                    )}
-                  >
+                  <option key={item.value} value={item.value}>
                     {item.label}
-                  </button>
+                  </option>
                 ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-semibold text-muted-foreground">Skor PCI:</span>
+              </select>
+              <select
+                aria-label="Skor PCI"
+                value={pciFilter}
+                className="px-2"
+                onChange={(e) => setPciFilter(e.target.value as PciFilter)}
+              >
                 {PCI_FILTERS.map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => setPciFilter(item.value)}
-                    className={cn(
-                      'min-h-9 rounded-lg border px-2.5 text-xs font-semibold transition',
-                      pciFilter === item.value
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-border bg-background text-muted-foreground hover:text-foreground',
-                    )}
-                  >
+                  <option key={item.value} value={item.value}>
                     {item.label}
-                  </button>
+                  </option>
                 ))}
-              </div>
+              </select>
+              <TouchButton
+                variant="ghost"
+                disabled={!hasFilters}
+                onClick={resetFilters}
+                className="px-2"
+              >
+                <RotateCcw size={16} /> Reset
+              </TouchButton>
             </div>
           </div>
-        </section>
+        )}
 
         {!isConvexReady ? (
           <EmptyState
@@ -243,274 +325,201 @@ export function PublicTransparencyPage() {
             description="Muat ulang halaman beberapa saat lagi untuk menampilkan papan transparansi publik."
           />
         ) : !board ? (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <SkeletonCard lines={2} />
-              <SkeletonCard lines={2} />
-              <SkeletonCard lines={2} />
-              <SkeletonCard lines={2} />
-            </div>
-            <SkeletonCard lines={5} />
-          </div>
+          <SkeletonCard lines={5} />
         ) : board.kitchens.length === 0 ? (
           <EmptyState
+            action={
+              <TouchButton variant="secondary" onClick={resetFilters}>
+                Reset filter
+              </TouchButton>
+            }
             icon={<MapPin className="h-5 w-5" />}
             title="Tidak ada dapur SPPG yang cocok"
             description="Coba ubah filter status SLHS atau kata kunci kecamatan Semarang."
           />
         ) : (
           <>
-            {/* 4-KPI Summary Strip */}
-            <section
-              aria-label="Ringkasan capaian kepatuhan wilayah"
-              className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-            >
-              <div className="rounded-xl border border-safe-border bg-safe-bg p-4">
-                <p className="text-xs font-medium text-safe">SLHS Valid Aktif</p>
-                <p className="tabular-data mt-1 text-2xl font-bold text-safe">
-                  {board.summary.validSlhsCount}/{board.summary.totalKitchens}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Melayani {board.summary.totalSchools} sekolah
-                </p>
-              </div>
-              <div className="rounded-xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">Rata-rata Skor PCI</p>
-                <p className="tabular-data mt-1 text-2xl font-bold text-primary">
-                  {board.summary.avgPciScore !== null ? `${board.summary.avgPciScore}/100` : '—'}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Kesesuaian 5 komponen wajib BGN
-                </p>
-              </div>
-              <div className="rounded-xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">Ketepatan Waktu ≤4 Jam</p>
-                <p className="tabular-data mt-1 text-2xl font-bold text-primary">
-                  {board.summary.onTimeRatePct !== null ? `${board.summary.onTimeRatePct}%` : '—'}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Kepatuhan jendela aman HACCP
-                </p>
-              </div>
-              <div className="rounded-xl border border-border bg-card p-4">
-                <p className="text-xs font-medium text-muted-foreground">Hak Jawab &amp; Tiket</p>
-                <p className="tabular-data mt-1 text-2xl font-bold text-primary">
-                  {board.summary.clarificationsCount} · {board.recentPublicReports.length}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Klarifikasi SPPG · observasi warga
-                </p>
-              </div>
-            </section>
-
-            {/* Interactive Geospatial Semarang Civic Map + Scorecard */}
-            {filteredKitchens.length === 0 ? (
-              <EmptyState
-                icon={<MapPin className="h-5 w-5" />}
-                title="Tidak ada dapur yang sesuai filter kondisi/PCI"
-                description="Reset filter kondisi atau skor PCI untuk melihat seluruh sebaran SPPG Semarang."
-                action={
-                  <TouchButton
-                    type="button"
-                    variant="secondary"
-                    onClick={() => {
-                      setConditionFilter('ALL')
-                      setPciFilter('ALL')
-                    }}
-                  >
-                    Reset Filter Kondisi &amp; PCI
-                  </TouchButton>
-                }
-              />
-            ) : (
-              <SemarangCivicMap
-                kitchens={filteredKitchens}
-                selectedKitchenId={activeKitchenId}
-                onSelectKitchen={(id) => setSelectedKitchenId(id)}
-                onOpenReport={(kId, sId) => handleOpenReport(kId, sId)}
-                nowMs={nowMs}
-              />
-            )}
-
-            {/* Janji vs. Saji Visual Comparator Section */}
-            <section id="komparator" aria-label="Komparator Janji versus Saji" className="scroll-mt-24 space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-safe">
-                    <Utensils className="h-3.5 w-3.5" />
-                    <span>Transparansi Porsi &amp; Pagu Resmi BGN</span>
-                  </p>
-                  <h2 className="mt-0.5 text-xl font-bold text-primary">
-                    Komparator Visual Janji vs. Saji ({visibleCards.length})
-                  </h2>
-                </div>
-
-                {activeKitchenId && (
-                  <div className="inline-flex rounded-xl border border-border bg-card p-1 text-xs font-semibold">
-                    <button
-                      type="button"
-                      onClick={() => setOnlySelectedKitchenCards(false)}
-                      className={cn(
-                        'min-h-9 rounded-lg px-3 transition',
-                        !onlySelectedKitchenCards
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      Semua Dapur ({board.janjiVsSajiCards.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setOnlySelectedKitchenCards(true)}
-                      className={cn(
-                        'min-h-9 rounded-lg px-3 transition',
-                        onlySelectedKitchenCards
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      Hanya Dapur Terpilih
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {visibleCards.length === 0 ? (
+            {view === '#peta' &&
+              (filteredKitchens.length === 0 ? (
                 <EmptyState
-                  icon={<Utensils className="h-5 w-5" />}
-                  title="Belum ada batch terpublikasi untuk filter ini"
-                  description="Tampilkan semua dapur untuk meninjau komparator foto menu acuan vs porsi sekolah."
+                  icon={<MapPin className="h-5 w-5" />}
+                  title="Tidak ada dapur yang sesuai filter kondisi/PCI"
+                  description="Reset filter kondisi atau skor PCI untuk melihat seluruh sebaran SPPG Semarang."
                   action={
-                    onlySelectedKitchenCards ? (
-                      <TouchButton
-                        type="button"
-                        variant="secondary"
-                        onClick={() => setOnlySelectedKitchenCards(false)}
-                      >
-                        Tampilkan Semua Dapur
-                      </TouchButton>
-                    ) : undefined
+                    <TouchButton
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setConditionFilter('ALL')
+                        setPciFilter('ALL')
+                      }}
+                    >
+                      Reset Filter Kondisi &amp; PCI
+                    </TouchButton>
                   }
                 />
               ) : (
-                <div className="space-y-4">
-                  {visibleCards.map((card) => {
-                    const canClarify =
-                      user?.role === 'sppg_operator' &&
-                      user.kitchenId === card.kitchenId &&
-                      Boolean(sessionToken)
-                    return (
-                      <JanjiVsSajiCard
-                        key={card.batchId}
-                        card={card}
-                        canSubmitClarification={canClarify}
-                        sessionToken={sessionToken}
-                        onOpenReport={(kId, sId, dId) => handleOpenReport(kId, sId, dId)}
+                <Suspense fallback={<SkeletonCard lines={6} />}>
+                  <SemarangCivicMap
+                    kitchens={filteredKitchens}
+                    selectedKitchenId={activeKitchenId}
+                    onSelectKitchen={(id) => setSelectedKitchenId(id)}
+                    onOpenReport={(kId, sId) => handleOpenReport(kId, sId)}
+                    nowMs={nowMs}
+                  />
+                </Suspense>
+              ))}
+
+            {/* Janji vs. Saji Visual Comparator Section */}
+            {view === '#komparator' && (
+              <section id="komparator" aria-label="Janji versus Saji" className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-extrabold tracking-tight">
+                      Janji vs. Saji ({visibleCards.length})
+                    </h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Bandingkan anggaran, foto porsi, dan skor kesesuaian porsi (PCI).
+                    </p>
+                  </div>
+                  {activeKitchenId && (
+                    <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+                      <input
+                        type="checkbox"
+                        className="size-5"
+                        checked={onlySelectedKitchenCards}
+                        onChange={(e) => setOnlySelectedKitchenCards(e.target.checked)}
                       />
-                    )
-                  })}
-                </div>
-              )}
-            </section>
-
-            {/* Anonymous Citizen Report Queue & Legal Safeguards */}
-            <section
-              id="observasi"
-              aria-label="Antrean observasi warga anonim"
-              className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-6"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-                <div>
-                  <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
-                    <ClipboardList className="h-3.5 w-3.5 text-safe" />
-                    <span>Pengawasan Partisipatif Berbasis Bukti (Zero-PII)</span>
-                  </p>
-                  <h2 className="mt-0.5 text-lg font-bold text-primary">
-                    Status Antrean Tiket Observasi Warga ({board.recentPublicReports.length})
-                  </h2>
-                  <p className="mt-1 max-w-2xl text-xs text-muted-foreground">
-                    Setiap tiket warga berstatus anonim (tanpa data pribadi sesuai UU PDP),
-                    diteruskan ke verifikasi UKS sekolah, dan ditampilkan sejajar dengan Hak Jawab
-                    SPPG.
-                  </p>
+                      Hanya {filteredKitchens.find((k) => k._id === activeKitchenId)?.name}
+                    </label>
+                  )}
                 </div>
 
-                <TouchButton
-                  type="button"
-                  variant="secondary"
-                  onClick={() => handleOpenReport()}
-                >
-                  <Flag className="h-4 w-4" />
-                  <span>Buat Tiket Anonim</span>
-                </TouchButton>
-              </div>
+                {visibleCards.length === 0 ? (
+                  <EmptyState
+                    icon={<Utensils className="h-5 w-5" />}
+                    title="Belum ada batch terpublikasi untuk filter ini"
+                    description="Tampilkan semua dapur untuk meninjau komparator foto menu acuan vs porsi sekolah."
+                    action={
+                      onlySelectedKitchenCards ? (
+                        <TouchButton
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setOnlySelectedKitchenCards(false)}
+                        >
+                          Tampilkan Semua Dapur
+                        </TouchButton>
+                      ) : undefined
+                    }
+                  />
+                ) : (
+                  <div className="space-y-4">
+                    {visibleCards.map((card) => {
+                      const canClarify =
+                        user?.role === 'sppg_operator' &&
+                        user.kitchenId === card.kitchenId &&
+                        Boolean(sessionToken)
+                      return (
+                        <JanjiVsSajiCard
+                          key={card.batchId}
+                          card={card}
+                          canSubmitClarification={canClarify}
+                          sessionToken={sessionToken}
+                          onOpenReport={(kId, sId, dId) => handleOpenReport(kId, sId, dId)}
+                        />
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+            {view === '#observasi' && (
+              <section id="observasi" className="portal-panel p-5 sm:p-6">
+                <h2 className="text-xl font-extrabold tracking-tight">
+                  Laporan warga ({board.recentPublicReports.length})
+                </h2>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+                  <p>UKS meninjau setiap laporan anonim.</p>
+                  <Link
+                    className="inline-flex min-h-11 items-center gap-1.5 font-bold text-[#155f9f] hover:underline"
+                    to="#komparator"
+                  >
+                    <MessageSquareQuote size={17} />
+                    Lihat klarifikasi dapur ({board.summary.clarificationsCount})
+                  </Link>
+                </div>
 
-              {board.recentPublicReports.length === 0 ? (
-                <EmptyState
-                  className="mt-4"
-                  icon={<MessageSquareQuote className="h-5 w-5" />}
-                  title="Belum ada tiket observasi warga tercatat"
-                  description="Orang tua atau komite sekolah dapat mengirim observasi porsi atau kesegaran makanan secara anonim kapan saja."
+                {board.recentPublicReports.length === 0 ? (
+                  <EmptyState
+                    className="mt-4"
+                    icon={<MessageSquareQuote className="h-5 w-5" />}
+                    title="Belum ada tiket observasi warga tercatat"
+                    description="Orang tua atau komite sekolah dapat mengirim observasi porsi atau kesegaran makanan secara anonim kapan saja."
+                  />
+                ) : (
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    {board.recentPublicReports.map((report) => {
+                      const statusMeta = PUBLIC_REPORT_STATUS_META[report.status]
+                      const tone =
+                        report.status === 'DITINDAKLANJUTI'
+                          ? 'safe'
+                          : report.status === 'DIVERIFIKASI'
+                            ? 'caution'
+                            : 'neutral'
+                      return (
+                        <article
+                          key={report._id}
+                          className="rounded-xl border border-border bg-background p-4 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="tabular-data rounded-md bg-secondary px-2 py-0.5 font-mono font-bold text-primary">
+                              {report.kitchenCode}
+                            </span>
+                            <SemanticBadge tone={tone}>
+                              {report.status === 'DITINDAKLANJUTI' ? (
+                                <CheckCircle2 className="h-3 w-3" />
+                              ) : (
+                                <Clock className="h-3 w-3" />
+                              )}
+                              <span>{statusMeta.label}</span>
+                            </SemanticBadge>
+                          </div>
+
+                          <p className="mt-2 font-bold text-primary">
+                            {getPublicCategoryLabel(report.category)}
+                          </p>
+                          <p className="mt-0.5 text-muted-foreground">
+                            {getPublicNoteLabel(report.noteCode)}
+                          </p>
+
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground">
+                            <span className="font-medium text-foreground">
+                              {report.schoolName} · {report.kitchenName}
+                            </span>
+                            <span className="tabular-data">{formatWib(report.createdAt)}</span>
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {reportModalOpen && (
+              <Suspense fallback={null}>
+                <AnonymousReportModal
+                  key={`${reportModalOpen}:${reportTarget.kitchenId ?? ''}:${reportTarget.schoolId ?? ''}`}
+                  open={reportModalOpen}
+                  onOpenChange={setReportModalOpen}
+                  kitchens={board.kitchens}
+                  initialKitchenId={reportTarget.kitchenId}
+                  initialSchoolId={reportTarget.schoolId}
+                  initialDeliveryId={reportTarget.deliveryId}
+                  isSandbox={isSandbox}
                 />
-              ) : (
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {board.recentPublicReports.map((report) => {
-                    const statusMeta = PUBLIC_REPORT_STATUS_META[report.status]
-                    const tone =
-                      report.status === 'DITINDAKLANJUTI'
-                        ? 'safe'
-                        : report.status === 'DIVERIFIKASI'
-                          ? 'caution'
-                          : 'neutral'
-                    return (
-                      <article
-                        key={report._id}
-                        className="rounded-xl border border-border bg-background p-4 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="tabular-data rounded-md bg-secondary px-2 py-0.5 font-mono font-bold text-primary">
-                            {report.kitchenCode}
-                          </span>
-                          <SemanticBadge tone={tone}>
-                            {report.status === 'DITINDAKLANJUTI' ? (
-                              <CheckCircle2 className="h-3 w-3" />
-                            ) : (
-                              <Clock className="h-3 w-3" />
-                            )}
-                            <span>{statusMeta.label}</span>
-                          </SemanticBadge>
-                        </div>
-
-                        <p className="mt-2 font-bold text-primary">
-                          {getPublicCategoryLabel(report.category)}
-                        </p>
-                        <p className="mt-0.5 text-muted-foreground">
-                          {getPublicNoteLabel(report.noteCode)}
-                        </p>
-
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground">
-                          <span className="font-medium text-foreground">
-                            {report.schoolName} · {report.kitchenName}
-                          </span>
-                          <span className="tabular-data">{formatWib(report.createdAt)}</span>
-                        </div>
-                      </article>
-                    )
-                  })}
-                </div>
-              )}
-            </section>
-
-            <AnonymousReportModal
-              key={`${reportModalOpen}:${reportTarget.kitchenId ?? ''}:${reportTarget.schoolId ?? ''}`}
-              open={reportModalOpen}
-              onOpenChange={setReportModalOpen}
-              kitchens={board.kitchens}
-              initialKitchenId={reportTarget.kitchenId}
-              initialSchoolId={reportTarget.schoolId}
-              initialDeliveryId={reportTarget.deliveryId}
-              isSandbox={isSandbox}
-            />
+              </Suspense>
+            )}
           </>
         )}
       </div>

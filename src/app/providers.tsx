@@ -1,14 +1,17 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { ConvexProvider } from 'convex/react'
-import { Toaster } from 'sonner'
 import { AuthProvider } from '@/app/auth'
 import { convexClient } from '@/lib/convex'
+
+const Toaster = lazy(() => import('sonner').then((m) => ({ default: m.Toaster })))
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const content = (
     <AuthProvider>
       {children}
-      <Toaster richColors closeButton position="top-right" />
+      <Suspense fallback={null}>
+        <Toaster richColors closeButton position="top-right" />
+      </Suspense>
     </AuthProvider>
   )
 
