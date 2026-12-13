@@ -93,7 +93,7 @@
   border-radius: 1.125rem;
 }
 
-.portal-tabs > button {
+.portal-tabs > :is(button, a) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -109,18 +109,18 @@
   transition: color 150ms, background 150ms, box-shadow 150ms;
 }
 
-.portal-tabs > button:hover {
+.portal-tabs > :is(button, a):hover {
   background: #f4faff;
 }
 
-.portal-tabs > button:is([aria-pressed=true], [aria-selected=true]) {
+.portal-tabs > :is(button, a):is([aria-pressed=true], [aria-selected=true], [aria-current=location]) {
   background: white;
   color: #155f9f;
   box-shadow: 0 2px 0 #b3d4ef, 0 3px 8px #16487912;
 }
 
 @media (max-width: 639px) {
-  .portal-tabs > button {
+  .portal-tabs > :is(button, a) {
     padding-inline: 0.25rem;
     font-size: 0.8125rem;
     flex-direction: column;

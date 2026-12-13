@@ -102,19 +102,18 @@ export function AnonymousReportModal({
     <ModalDrawer
       open={open}
       onOpenChange={onOpenChange}
-      title="Kirim Observasi Warga Anonim"
-      description="Pelaporan terstruktur 2-ketuk tanpa akun dan tanpa data pribadi (UU PDP) untuk membantu verifikasi UKS sekolah."
+      title="Buat laporan anonim"
+      description="Pilih dapur, sekolah, dan kondisi yang Anda amati."
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         {/* Privacy & Legal Framing Shield */}
         <div className="rounded-xl border border-safe-border bg-safe-bg p-3 text-xs text-safe">
           <p className="flex items-center gap-1.5 font-bold">
             <ShieldCheck className="h-4 w-4 shrink-0" />
-            <span>Perlindungan Privasi &amp; Koroborasi Netral</span>
+            <span>Identitas Anda tetap anonim</span>
           </p>
           <p className="mt-1 text-foreground">
-            Sistem tidak menyimpan nama, email, nomor HP, NIK, atau alamat IP Anda. Tiket masuk ke
-            antrean verifikasi UKS &amp; Pengawas (tidak menghentikan distribusi secara sepihak).
+            UKS dan pengawas akan memeriksa laporan Anda sebelum mengambil tindakan.
           </p>
         </div>
 

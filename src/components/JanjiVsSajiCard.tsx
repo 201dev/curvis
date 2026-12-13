@@ -193,10 +193,10 @@ export function JanjiVsSajiCard({
   }
 
   return (
-    <article className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+    <article className="portal-panel p-4 sm:p-6">
       {/* Header: Entity, Status, Budget & HACCP Proof */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-        <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="min-w-0 flex-auto basis-72 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="tabular-data rounded-md bg-primary px-2.5 py-0.5 font-mono text-xs font-bold text-primary-foreground">
               {card.kitchenCode}
@@ -208,7 +208,7 @@ export function JanjiVsSajiCard({
               <span>{card.publicStatusLabel}</span>
             </SemanticBadge>
           </div>
-          <h3 className="text-lg font-bold text-primary">{card.menuName}</h3>
+          <h3 className="text-xl font-extrabold tracking-tight text-primary">{card.menuName}</h3>
           <p className="text-xs text-muted-foreground">
             {card.kitchenName} · {card.kitchenDistrict} · Masak selesai{' '}
             <span className="tabular-data font-medium text-foreground">
@@ -263,35 +263,25 @@ export function JanjiVsSajiCard({
       {/* Main Split: Visual Comparator + 5 Components & Allergens */}
       <div className="mt-4 grid gap-5 lg:grid-cols-12">
         {/* Visual Photo Comparator (Janji vs Saji) */}
-        <div className="space-y-3 lg:col-span-7">
+        <div className="min-w-0 space-y-3 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-bold uppercase tracking-wider text-primary">
-              Komparator Visual: Janji Dapur vs. Saji Sekolah
+              Foto porsi
             </p>
             {hasBothPhotos && (
-              <div className="inline-flex rounded-lg border border-border bg-secondary p-0.5 text-[11px] font-semibold">
+              <div className="portal-tabs">
                 <button
                   type="button"
                   onClick={() => setCompareMode('slider')}
-                  className={cn(
-                    'inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 transition',
-                    compareMode === 'slider'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
+                  aria-pressed={compareMode === 'slider'}
                 >
                   <SlidersHorizontal className="h-3 w-3" />
-                  <span>Slider</span>
+                  <span>Geser</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setCompareMode('side')}
-                  className={cn(
-                    'inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 transition',
-                    compareMode === 'side'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
+                  aria-pressed={compareMode === 'side'}
                 >
                   <Columns2 className="h-3 w-3" />
                   <span>Berdampingan</span>
@@ -323,13 +313,14 @@ export function JanjiVsSajiCard({
                   className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_0_1px_rgba(15,41,66,0.65)]"
                 />
                 <span className="absolute left-2.5 top-2.5 rounded-md bg-primary/90 px-2 py-1 text-[11px] font-bold text-white">
-                  Janji · Menu Acuan ({formatIdr(card.rawFoodBudgetIdr)})
+                  Janji · Dapur
                 </span>
                 <span className="absolute right-2.5 top-2.5 rounded-md bg-safe/90 px-2 py-1 text-[11px] font-bold text-white">
-                  Saji · {activeSample!.schoolName}
+                  Saji · Sekolah
                 </span>
               </div>
 
+              <p className="text-sm font-semibold">{activeSample!.schoolName}</p>
               <div className="flex items-center gap-3 px-1">
                 <span className="text-[11px] font-semibold text-primary">Janji</span>
                 <input
@@ -339,7 +330,7 @@ export function JanjiVsSajiCard({
                   value={sliderPct}
                   aria-label="Geser pembanding foto Menu Acuan Dapur dan Porsi Riil Sekolah"
                   onChange={(e) => setSliderPct(Number(e.target.value))}
-                  className="h-2 flex-1 cursor-ew-resize accent-primary"
+                  className="h-11 min-w-0 flex-1 cursor-ew-resize accent-curvis-blue-deep"
                 />
                 <span className="text-[11px] font-semibold text-safe">Saji</span>
               </div>
