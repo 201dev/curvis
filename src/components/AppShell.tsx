@@ -77,6 +77,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const menuButtonRef = useRef<HTMLButtonElement>(null)
 
   const isLanding = pathname === '/'
+  const isLogin = pathname === '/masuk'
   const isCompactFooter = pathname.startsWith('/scan/')
   const mobileMenuOpen = openMenuPath === pathname
   const closeMobileMenu = () => setOpenMenuPath(null)
@@ -109,7 +110,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         Lewati ke konten utama
       </a>
 
-      <header className="sticky top-0 z-30 border-b border-curvis-hairline bg-curvis-surface/95 backdrop-blur">
+      {!isLogin && (
+        <header className="sticky top-0 z-30 border-b border-curvis-hairline bg-curvis-surface/95 backdrop-blur">
         <div className="landing-container flex h-[4.25rem] items-center justify-between gap-3 md:h-[5.25rem]">
           <Link
             to="/"
@@ -261,6 +263,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         )}
       </header>
+      )}
 
       {isConvexReady && user?.role === 'school_pic' && (
         <Suspense fallback={null}>
@@ -268,11 +271,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Suspense>
       )}
 
-      <div id="main-content" className="flex-1">
+      <div id="main-content" className={cn('flex-1', isLogin && 'flex flex-col')}>
         {children}
       </div>
 
-      {!isCompactFooter ? (
+      {isLogin ? null : !isCompactFooter ? (
         <footer className={cn('text-curvis-footer-ink', !isLanding && 'mt-8')}>
           {!isLanding && (
             <div

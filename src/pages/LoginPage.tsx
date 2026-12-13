@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { useQuery } from 'convex/react'
-import { ArrowRight, Eye, EyeOff, KeyRound, Mail, School, ShieldUser, Utensils } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Eye, EyeOff, KeyRound, Mail, School, ShieldUser, Utensils } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
@@ -23,6 +23,8 @@ const roles = {
     description: 'Siapkan menu, terbitkan paspor pangan, dan pantau pengiriman ke sekolah.',
     icon: Utensils,
     mascot: 'vico-present',
+    mascotWidth: 378,
+    mascotHeight: 386,
   },
   school: {
     label: 'PIC Sekolah',
@@ -30,6 +32,8 @@ const roles = {
     description: 'Pindai kode QR dan periksa makanan sebelum dibagikan kepada siswa.',
     icon: School,
     mascot: 'vico-thumb',
+    mascotWidth: 339,
+    mascotHeight: 386,
   },
   regulator: {
     label: 'Pengawas',
@@ -37,6 +41,8 @@ const roles = {
     description: 'Tinjau sertifikat dapur, pantau distribusi, dan periksa riwayat audit.',
     icon: ShieldUser,
     mascot: 'vico-think',
+    mascotWidth: 330,
+    mascotHeight: 386,
   },
 } as const
 
@@ -45,13 +51,13 @@ function normalizeTab(raw: string | null): LoginTab {
   return 'sppg'
 }
 
-export function LoginPage({ portal }: { portal?: LoginTab }) {
+export function LoginPage() {
   const navigate = useNavigate()
   const { state } = useLocation() as { state: { qrToken?: string } | null }
   const [searchParams, setSearchParams] = useSearchParams()
   const { isConvexReady, user, isSandbox, login, loginSchoolPic, logout } = useAuth()
 
-  const activeTab = portal ?? normalizeTab(searchParams.get('tab'))
+  const activeTab = normalizeTab(searchParams.get('tab'))
   const role = roles[activeTab]
   const [visibleTab, setVisibleTab] = useState<LoginTab | null>(null)
   const revealed = visibleTab === activeTab
@@ -75,11 +81,7 @@ export function LoginPage({ portal }: { portal?: LoginTab }) {
   function handleTabChange(nextTab: string) {
     setErrorMessage(null)
     setVisibleTab(null)
-    if (portal) {
-      navigate('/masuk?tab=' + nextTab)
-    } else {
-      setSearchParams({ tab: nextTab })
-    }
+    setSearchParams({ tab: nextTab }, { replace: true })
   }
 
   function routeForRole(role: UserRole): string {
@@ -139,18 +141,45 @@ export function LoginPage({ portal }: { portal?: LoginTab }) {
   const secretLabel = isSchool ? 'PIN sekolah' : 'Kata sandi'
 
   return (
-    <main className="site-container flex flex-1 flex-col justify-center py-7 md:py-14">
-      <div className="mx-auto grid w-full max-w-[66rem] items-center gap-6 md:grid-cols-[1fr_1.1fr] md:gap-9 lg:gap-20">
+    <main className="site-container flex min-h-svh flex-1 flex-col justify-between py-5 sm:py-7">
+      <div className="mx-auto flex w-full max-w-[66rem] items-center justify-between gap-3">
+        <Link
+          to="/"
+          aria-label="Beranda Curvis"
+          className="inline-flex min-h-11 items-center rounded-lg"
+        >
+          <img
+            src="/brand/curvis-logo-color.svg"
+            width={121}
+            height={32}
+            alt="Curvis"
+            className="block h-7 w-auto sm:h-8"
+          />
+        </Link>
+        <Link
+          to="/"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-curvis-slate transition-colors hover:bg-curvis-sky-end hover:text-curvis-ink"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Kembali ke Beranda</span>
+        </Link>
+      </div>
+
+      <div className="mx-auto my-auto grid w-full max-w-[66rem] items-center gap-6 py-6 md:grid-cols-[1fr_1.1fr] md:gap-9 md:py-10 lg:gap-20">
         <div className="flex items-center justify-between gap-2 md:flex-col md:text-center">
           <div aria-hidden="true" className="relative order-last w-24 shrink-0 md:order-first md:mb-6 md:aspect-[1.4] md:w-full">
             <img
               src="/illustrations/pond.svg"
+              width={1266}
+              height={527}
               alt=""
               className="absolute bottom-0 hidden w-full md:block"
             />
             <img
               key={role.mascot}
               src={`/illustrations/${role.mascot}.svg`}
+              width={role.mascotWidth}
+              height={role.mascotHeight}
               alt=""
               className="curvis-hero-mascot-enter relative mx-auto h-24 w-auto md:h-auto md:w-[57%]"
             />
@@ -282,6 +311,11 @@ export function LoginPage({ portal }: { portal?: LoginTab }) {
           </div>
         </section>
       </div>
+
+      <p className="mx-auto w-full max-w-[66rem] text-center text-xs text-muted-foreground">
+        © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan merupakan
+        data simulasi.
+      </p>
     </main>
   )
 }
