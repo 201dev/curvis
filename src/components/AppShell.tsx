@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
 import { LivePulseIndicator } from '@/components/ui/SemanticBadge'
 import { cn } from '@/lib/utils'
+import '@/portal.css'
 
 const SchoolHoldOverlay = lazy(() =>
   import('@/components/SchoolHoldOverlay').then((m) => ({ default: m.SchoolHoldOverlay })),
@@ -73,7 +74,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div
       className={cn(
         'flex min-h-svh flex-col text-foreground',
-        isLanding ? 'bg-curvis-surface' : 'bg-background',
+        isLanding ? 'bg-curvis-surface' : 'portal bg-background',
       )}
     >
       <a
@@ -102,7 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <nav
             aria-label="Navigasi utama"
-            className="hidden items-center gap-7 md:flex lg:gap-10"
+            className={cn('hidden items-center gap-7 lg:gap-10', user && !isLanding ? 'lg:flex' : 'md:flex')}
           >
             {NAV_ITEMS.map((item) => {
               const active =
@@ -153,7 +154,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </nav>
 
-          <div className="flex items-center gap-2 md:hidden">
+          <div className={cn('flex items-center gap-2', user && !isLanding ? 'lg:hidden' : 'md:hidden')}>
             {user ? (
               <button
                 type="button"
@@ -196,7 +197,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <nav
             id="mobile-nav-panel"
             aria-label="Navigasi seluler"
-            className="border-t border-curvis-hairline bg-curvis-surface px-4 py-3 shadow-sm md:hidden"
+            className={cn(
+              'border-t border-curvis-hairline bg-curvis-surface px-4 py-3 shadow-sm',
+              user && !isLanding ? 'lg:hidden' : 'md:hidden',
+            )}
           >
             {user && (
               <div className="mb-2.5 flex items-center justify-between rounded-xl border border-curvis-secondary-lip bg-curvis-sky-mid px-3.5 py-2 text-xs">
@@ -320,7 +324,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </footer>
       ) : (
-        <footer className="mt-auto border-t border-curvis-hairline bg-curvis-surface">
+        <footer className="mt-auto border-t border-border bg-white">
           <div className="site-container flex flex-wrap items-center justify-between gap-3 py-4 text-xs text-muted-foreground">
             <div className="flex flex-wrap items-center gap-3">
               <img
@@ -332,8 +336,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 loading="lazy"
               />
               <p>
-                © 2026 Curvis · Pengawasan Keamanan Pangan &amp; Transparansi Porsi MBG Wilayah
-                Kota &amp; Kab. Semarang. Data entitas yang ditampilkan merupakan data simulasi.
+                © 2026 Curvis · Semarang. Data entitas yang ditampilkan merupakan data simulasi.
               </p>
             </div>
             <LivePulseIndicator

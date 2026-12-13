@@ -39,8 +39,9 @@ function RouteFallback() {
 function NotFoundPage() {
   return (
     <main className="site-container py-14">
-      <EditorialCard className="mx-auto max-w-xl p-8 text-center">
-        <p className="tabular-data text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+      <EditorialCard className="portal-panel mx-auto max-w-xl p-8 text-center">
+        <img src="/illustrations/vico-think.svg" alt="" className="mx-auto mb-6 h-40 w-auto" />
+        <p className="tabular-data text-xs font-bold text-curvis-blue-deep">
           404 · Halaman Tidak Ditemukan
         </p>
         <h1 className="mt-2 text-2xl font-bold text-primary">
@@ -64,7 +65,7 @@ function RequireConvexRoute({ children }: { children: ReactNode }) {
   if (!isConvexReady) {
     return (
       <main className="site-container py-14">
-        <EditorialCard className="mx-auto max-w-xl p-8 text-center">
+        <EditorialCard className="portal-panel mx-auto max-w-xl p-8 text-center">
           <h1 className="text-xl font-bold text-primary">Layanan Data Belum Terhubung</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Halaman ini memerlukan sambungan layanan data aktif untuk menampilkan informasi dapur,
@@ -101,7 +102,7 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundar
     if (this.state.hasError) {
       return (
         <main className="site-container py-14">
-          <EditorialCard className="mx-auto max-w-xl p-8 text-center">
+          <EditorialCard className="portal-panel mx-auto max-w-xl p-8 text-center">
             <h1 className="text-xl font-bold text-primary">
               Halaman Tidak Dapat Dimuat Saat Ini
             </h1>
