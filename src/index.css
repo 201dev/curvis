@@ -282,8 +282,18 @@
     animation-delay: 200ms;
   }
 
+  .curvis-below-fold {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 600px;
+  }
+
+  .curvis-footer-below-fold {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 340px;
+  }
+
   .curvis-hero-mascot-enter {
-    animation: curvis-enter-mascot 760ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+    animation: curvis-enter-mascot 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .curvis-reveal-text,

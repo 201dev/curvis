@@ -237,7 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       {isLanding ? (
-        <footer className="landing-footer-surface text-curvis-footer-ink">
+        <footer className="curvis-footer-below-fold landing-footer-surface text-curvis-footer-ink">
           <div aria-hidden="true" className="w-full overflow-hidden">
             <div className="curvis-anim-footer-wave">
               <img
