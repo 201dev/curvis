@@ -4,10 +4,10 @@ export function LandingHero() {
   return (
     <section
       aria-labelledby="hero-heading"
-      className="landing-container pt-10 pb-14 sm:pt-14 sm:pb-16 lg:pt-[5.25rem] lg:pb-[7rem]"
+      className="landing-container pt-12 pb-16 sm:pt-16 sm:pb-20 lg:pt-[6.5rem] lg:pb-[10.5rem] xl:pt-[7rem] xl:pb-[12.5rem]"
     >
-      <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-6">
-        <div className="text-center lg:col-span-5 lg:text-left">
+      <div className="grid items-center gap-10 lg:grid-cols-[24.75rem_minmax(0,1fr)] lg:gap-4 xl:gap-5">
+        <div className="text-center lg:pt-5 lg:text-left">
           <h1
             id="hero-heading"
             className="curvis-hero-enter text-[length:var(--curvis-text-hero)] font-bold leading-[1.15] tracking-[-0.025em] text-curvis-ink"
@@ -37,13 +37,13 @@ export function LandingHero() {
           </div>
         </div>
 
-        <div className="curvis-hero-mascot-enter flex justify-center lg:col-span-7 lg:justify-end">
+        <div className="curvis-hero-mascot-enter flex justify-center lg:justify-end">
           <img
             src="/illustrations/hero-otter.svg"
-            width={867}
-            height={528}
+            width={835}
+            height={496}
             alt="Maskot Vico dengan kaca pembesar menginspeksi tumpukan ompreng MBG di tepi kolam"
-            className="block h-auto w-full max-w-[34rem] lg:max-w-[46rem] xl:max-w-[52rem]"
+            className="block h-auto w-full max-w-[36rem] lg:max-w-none"
             fetchPriority="high"
           />
         </div>

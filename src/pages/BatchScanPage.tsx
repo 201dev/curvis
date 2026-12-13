@@ -114,7 +114,7 @@ export function BatchScanPage() {
       <div className="mx-auto max-w-4xl space-y-5">
         <Link
           to="/sekolah"
-          className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-primary"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Kembali ke Layanan Sekolah</span>
@@ -170,9 +170,9 @@ export function BatchScanPage() {
         )}
 
         {/* Batch Passport Header */}
-        <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0 flex-1">
+        <section className="portal-panel p-5 sm:p-6">
+          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
+            <div className="w-full min-w-0 flex-1 [overflow-wrap:anywhere]">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="tabular-data rounded-md bg-primary px-2.5 py-0.5 font-mono text-xs font-bold text-primary-foreground">
                   {batch.batchCode}
@@ -186,13 +186,13 @@ export function BatchScanPage() {
                 </span>
               </div>
 
-              <h1 className="mt-2 text-lg font-bold text-primary sm:text-xl">{batch.menuName}</h1>
+              <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{batch.menuName}</h1>
               <p className="tabular-data mt-1 text-xs text-muted-foreground">
                 Dapur {kitchen.kitchenCode} ({kitchen.name}) · Pagu BGN{' '}
                 {formatIdr(batch.budgetTotalIdr)} (Bahan baku {formatIdr(batch.rawFoodBudgetIdr)})
               </p>
 
-              <div className="mt-3 grid gap-1.5 rounded-xl border border-border bg-background p-3 text-xs sm:grid-cols-2">
+              <div className="mt-3 grid gap-2 rounded-xl bg-background p-4 text-sm sm:grid-cols-2">
                 <p>
                   <strong className="text-primary">Pokok:</strong> {batch.plannedComponents.stapleCarb}
                 </p>
@@ -222,7 +222,7 @@ export function BatchScanPage() {
               <img
                 src={batch.referencePhotoUrl}
                 alt={`Foto menu acuan ${batch.menuName}`}
-                className="h-32 w-full rounded-xl border border-border object-cover sm:w-44"
+                className="h-44 w-full rounded-2xl object-cover sm:w-52"
               />
             )}
           </div>
@@ -249,7 +249,7 @@ export function BatchScanPage() {
             </div>
           </section>
         ) : !user ? (
-          <section className="rounded-2xl border border-border bg-card p-6">
+          <section className="portal-panel p-6">
             <h2 className="text-base font-bold text-primary">
               Masuk sebagai PIC Sekolah Penerima
             </h2>
@@ -260,7 +260,7 @@ export function BatchScanPage() {
             </p>
             <div className="mt-4">
               <TouchButton asChild variant="primary">
-                <Link to="/masuk?tab=school">
+                <Link to="/masuk?tab=school" state={{ qrToken }}>
                   <KeyRound className="h-4 w-4" />
                   <span>Masuk PIC Sekolah</span>
                 </Link>

@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
-import { useRevealOnScroll } from '@/components/landing/useScrollMotion'
+import { useNearViewport, useRevealOnScroll } from '@/components/landing/useScrollMotion'
 
 export function LandingCta() {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>()
+  const { ref: sceneRef, near: sceneNear } = useNearViewport<HTMLDivElement>('320px 0px')
 
   return (
-    <section aria-labelledby="closing-cta-heading">
+    <section aria-labelledby="closing-cta-heading" className="curvis-below-fold">
       <div className="landing-cta-surface px-4 pt-16 pb-10 text-center sm:px-8 sm:pt-20 sm:pb-12">
         <div
           ref={ref}
@@ -32,15 +33,21 @@ export function LandingCta() {
         </div>
       </div>
 
-      <div className="w-full overflow-hidden bg-curvis-sky-end">
-        <img
-          src="/illustrations/cta-school-scene.webp"
-          width={1440}
-          height={467}
-          alt="Pemandangan gedung sekolah, taman bermain, dapur SPPG, dan pantulan air di tepi perairan"
-          className="block h-[15rem] w-full object-cover object-[24%_center] sm:h-[18rem] md:h-auto md:object-center"
-          loading="lazy"
-        />
+      <div
+        ref={sceneRef}
+        className="h-[15rem] w-full overflow-hidden bg-curvis-sky-end sm:h-[18rem] md:aspect-[1440/467] md:h-auto"
+      >
+        {sceneNear && (
+          <img
+            src="/illustrations/cta-school-scene.webp"
+            width={1440}
+            height={467}
+            alt="Pemandangan gedung sekolah, taman bermain, dapur SPPG, dan pantulan air di tepi perairan"
+            className="block h-full w-full object-cover object-[24%_center] md:object-center"
+            loading="lazy"
+            decoding="async"
+          />
+        )}
       </div>
     </section>
   )

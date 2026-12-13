@@ -1,5 +1,10 @@
 import { useId } from 'react'
-import { useRevealOnScroll, useScrollProgress } from '@/components/landing/useScrollMotion'
+import {
+  useMediaQuery,
+  useNearViewport,
+  useRevealOnScroll,
+  useScrollProgress,
+} from '@/components/landing/useScrollMotion'
 import { cn } from '@/lib/utils'
 
 interface StepArtwork {
@@ -20,29 +25,39 @@ interface StepItemProps {
 
 function StepItem({ id, title, description, mediaSide, artwork }: StepItemProps) {
   const isMediaRight = mediaSide === 'right'
-  const { ref, revealed } = useRevealOnScroll<HTMLElement>()
+  const { ref: revealRef, revealed } = useRevealOnScroll<HTMLElement>()
+  const { ref: mediaRef, near } = useNearViewport<HTMLDivElement>('240px 0px')
 
   return (
     <section
-      ref={ref}
+      ref={revealRef}
       data-revealed={revealed ? 'true' : 'false'}
       aria-labelledby={id}
       className="grid items-center gap-8 py-6 lg:grid-cols-2 lg:gap-12 lg:py-2"
     >
       <div
+        ref={mediaRef}
         className={cn(
           'curvis-reveal-mascot flex justify-center',
           isMediaRight ? 'order-1 lg:order-2' : 'order-1',
         )}
       >
-        <img
-          src={artwork.src}
-          width={artwork.width}
-          height={artwork.height}
-          alt={artwork.alt}
-          className={cn('block h-auto w-full', artwork.maxWidthClass)}
-          loading="lazy"
-        />
+        <div
+          className={cn('w-full', artwork.maxWidthClass)}
+          style={{ aspectRatio: `${artwork.width} / ${artwork.height}` }}
+        >
+          {near && (
+            <img
+              src={artwork.src}
+              width={artwork.width}
+              height={artwork.height}
+              alt={artwork.alt}
+              className="block h-full w-full"
+              loading="lazy"
+              decoding="async"
+            />
+          )}
+        </div>
       </div>
 
       <div
@@ -72,48 +87,65 @@ interface StepConnectorProps {
   maskPath: string
 }
 
-function StepConnector({ src, width, height, maskPath }: StepConnectorProps) {
+function StepConnector({
+  src,
+  width,
+  height,
+  maskPath,
+  isDesktop,
+}: StepConnectorProps & { isDesktop: boolean }) {
   const maskId = useId()
-  const { ref, progress } = useScrollProgress<HTMLDivElement>()
+  const { ref: nearRef, near } = useNearViewport<HTMLDivElement>('240px 0px')
+  const { ref: scrollRef, progress } = useScrollProgress<HTMLDivElement>(isDesktop && near)
   const dashOffset = 1.04 - progress * 1.04
+
+  if (!isDesktop) return null
 
   return (
     <div
-      ref={ref}
+      ref={nearRef}
       aria-hidden="true"
       className="pointer-events-none hidden select-none justify-center py-1 lg:flex"
     >
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        width={width}
-        height={height}
-        className="block h-auto w-[56%] max-w-[38.5rem] overflow-visible"
+      <div
+        ref={scrollRef}
+        className="w-[56%] max-w-[38.5rem]"
+        style={{ aspectRatio: `${width} / ${height}` }}
       >
-        <defs>
-          <mask id={maskId} maskUnits="userSpaceOnUse">
-            <path
-              d={maskPath}
-              fill="none"
-              stroke="white"
-              strokeWidth={46}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              pathLength={1}
-              strokeDasharray="1 1.2"
-              strokeDashoffset={dashOffset}
-              strokeOpacity={progress <= 0.005 ? 0 : 1}
+        {near && (
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            width={width}
+            height={height}
+            className="block h-full w-full overflow-visible"
+          >
+            <defs>
+              <mask id={maskId} maskUnits="userSpaceOnUse">
+                <path
+                  d={maskPath}
+                  fill="none"
+                  stroke="white"
+                  strokeWidth={46}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  pathLength={1}
+                  strokeDasharray="1 1.2"
+                  strokeDashoffset={dashOffset}
+                  strokeOpacity={progress <= 0.005 ? 0 : 1}
+                />
+              </mask>
+            </defs>
+            <image
+              href={src}
+              x={0}
+              y={0}
+              width={width}
+              height={height}
+              mask={`url(#${maskId})`}
             />
-          </mask>
-        </defs>
-        <image
-          href={src}
-          x={0}
-          y={0}
-          width={width}
-          height={height}
-          mask={`url(#${maskId})`}
-        />
-      </svg>
+          </svg>
+        )}
+      </div>
     </div>
   )
 }
@@ -200,8 +232,10 @@ const STEPS = [
 ] as const
 
 export function LandingSteps() {
+  const isDesktop = useMediaQuery('(min-width: 1024px)')
+
   return (
-    <div className="landing-container pt-4 pb-12 lg:pt-8 lg:pb-20">
+    <div className="curvis-below-fold landing-container pt-4 pb-12 lg:pt-8 lg:pb-20">
       <div className="mx-auto max-w-[65rem]">
         {STEPS.map((step) => (
           <div key={step.id}>
@@ -218,6 +252,7 @@ export function LandingSteps() {
                 width={step.connector.width}
                 height={step.connector.height}
                 maskPath={step.connector.maskPath}
+                isDesktop={isDesktop}
               />
             )}
           </div>

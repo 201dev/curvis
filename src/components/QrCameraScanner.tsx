@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Html5Qrcode } from 'html5-qrcode'
-import { Camera, CameraOff, QrCode, Search } from 'lucide-react'
+import type { Html5Qrcode } from 'html5-qrcode'
+import { Camera, CameraOff, ScanLine, Search } from 'lucide-react'
+import { TouchButton } from '@/components/ui'
 import { extractQrToken } from '@/lib/qrToken'
 
 export function QrCameraScanner({
@@ -51,6 +52,7 @@ export function QrCameraScanner({
         )
       }
 
+      const { Html5Qrcode } = await import('html5-qrcode')
       const scanner = new Html5Qrcode(regionId)
       scannerRef.current = scanner
 
@@ -69,14 +71,14 @@ export function QrCameraScanner({
         },
       )
 
+      if (scannerRef.current !== scanner) {
+        if (scanner.isScanning) await scanner.stop()
+        return
+      }
       setCameraActive(true)
-    } catch (err) {
+    } catch {
       await stopScanner()
-      const message =
-        err instanceof Error && err.message
-          ? err.message
-          : 'Izin kamera ditolak atau kamera tidak ditemukan. Gunakan input manual di bawah.'
-      setCameraError(message)
+      setCameraError('Kamera belum bisa dibuka. Periksa izin kamera atau masukkan kode di bawah.')
     } finally {
       setStartingCamera(false)
     }
@@ -90,86 +92,64 @@ export function QrCameraScanner({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-border bg-background p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-bold text-primary">Pemindai QR Kamera</p>
-            <p className="text-xs text-muted-foreground">
-              Arahkan kamera ke Kartu Passport Pangan yang ditempel pada wadah pengiriman.
-            </p>
-          </div>
-          {cameraActive ? (
-            <button
-              type="button"
-              onClick={() => void stopScanner()}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-critical-border bg-critical-bg px-4 text-xs font-semibold text-critical"
-            >
-              <CameraOff className="h-4 w-4" />
-              <span>Matikan Kamera</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={startingCamera}
-              onClick={() => void handleStartCamera()}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-95 disabled:opacity-50"
-            >
-              <Camera className="h-4 w-4" />
-              <span>{startingCamera ? 'Membuka Kamera...' : 'Buka Kamera QR'}</span>
-            </button>
-          )}
-        </div>
-
-        <div
-          id={regionId}
-          className={
-            cameraActive
-              ? 'mt-3 overflow-hidden rounded-xl border border-border bg-black'
-              : 'sr-only'
-          }
-        />
-
+    <div className="space-y-5">
+      <div className="rounded-2xl bg-[#e9f5ff] p-4 text-center sm:p-6">
+        {!cameraActive && !startingCamera && (
+          <ScanLine size={52} strokeWidth={1.6} className="mx-auto mb-3 text-[#1665aa]" />
+        )}
+        <h2 className="text-lg font-extrabold">Pindai paspor pengiriman</h2>
+        <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
+          Arahkan kamera ke kode QR pada wadah pengiriman.
+        </p>
+        <div id={regionId} className="mt-4 w-full overflow-hidden rounded-xl bg-black" />
+        {cameraActive ? (
+          <TouchButton
+            type="button"
+            variant="secondary"
+            className="mt-3"
+            onClick={() => void stopScanner()}
+          >
+            <CameraOff size={18} /> Matikan kamera
+          </TouchButton>
+        ) : (
+          <TouchButton
+            type="button"
+            disabled={startingCamera}
+            onClick={() => void handleStartCamera()}
+          >
+            <Camera size={18} /> {startingCamera ? 'Membuka kamera…' : 'Buka kamera'}
+          </TouchButton>
+        )}
         {cameraError && (
           <p
             role="alert"
-            className="mt-3 rounded-xl border border-caution-border bg-caution-bg px-3.5 py-2.5 text-xs text-caution"
+            className="mt-4 rounded-xl border border-caution-border bg-caution-bg p-3 text-sm text-caution"
           >
             {cameraError}
           </p>
         )}
       </div>
-
-      <form
-        onSubmit={handleManualSubmit}
-        className="rounded-2xl border border-border bg-background p-4"
-      >
-        <label htmlFor="manual-qr-input" className="flex items-center gap-1.5 text-xs font-bold text-primary">
-          <QrCode className="h-4 w-4" />
-          <span>Fallback Input Kode QR Manual</span>
+      <form onSubmit={handleManualSubmit}>
+        <label htmlFor="manual-qr-input" className="text-sm font-bold">
+          Atau masukkan kode QR atau tautan paspor
         </label>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Masukkan kode QR (mis. <code className="tabular-data">CURVIS-1001-...</code> atau{' '}
-          <code className="tabular-data">QR-SMG-01-SCH01</code>) atau tempel tautan paspor
-          pengiriman jika kamera sedang tidak dapat digunakan.
-        </p>
-        <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+        <div className="mt-2 flex gap-2">
           <input
             id="manual-qr-input"
             type="text"
             value={manualInput}
             onChange={(e) => setManualInput(e.target.value)}
-            placeholder="Tempel kode QR atau tautan /scan/..."
-            className="tabular-data min-h-11 flex-1 rounded-xl border border-border bg-card px-3.5 text-sm text-foreground"
+            placeholder="Kode atau tautan"
+            className="flex-1 px-3.5 text-sm"
           />
-          <button
+          <TouchButton
             type="submit"
+            variant="secondary"
             disabled={!manualInput.trim()}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-95 disabled:opacity-50"
+            className="px-3"
           >
-            <Search className="h-4 w-4" />
-            <span>Buka Paspor</span>
-          </button>
+            <Search size={17} /> Buka
+          </TouchButton>
         </div>
       </form>
     </div>

@@ -117,7 +117,7 @@ export function BatchQrCard({
       ctx.fillText(`Menu: ${menuName.slice(0, 48)}`, 28, 454)
       ctx.fillText(`Masak Selesai: ${formatWib(cookingFinishedAt)}`, 28, 486)
       ctx.fillText(`Batas Konsumsi: ${formatWib(expiresAt)}`, 28, 514)
-      ctx.fillText(`Suhu Keluar: ${dispatchTempC.toFixed(1)} °C · Bank Sampel 2x24 Jam`, 28, 542)
+      ctx.fillText(`Suhu Keluar: ${dispatchTempC.toFixed(1).replace('.', ',')} °C · Bank Sampel 2x24 Jam`, 28, 542)
       ctx.fillText(
         `Alergen: ${allergens.length > 0 ? allergens.join(', ') : 'Tidak ada alergen umum'}`,
         28,
@@ -144,7 +144,7 @@ export function BatchQrCard({
             <p className="tabular-data text-[11px] font-semibold text-muted-foreground">
               NPSN {npsn} · {portionCount} porsi
             </p>
-            <h4 className="mt-0.5 truncate text-sm font-bold text-primary">{schoolName}</h4>
+            <h4 className="mt-0.5 text-sm font-bold text-primary">{schoolName}</h4>
           </div>
           <span className="shrink-0 rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-semibold text-primary">
             {DELIVERY_STATUS_LABELS[deliveryStatus] ?? deliveryStatus}
@@ -163,7 +163,7 @@ export function BatchQrCard({
               Menyiapkan QR...
             </div>
           )}
-          <p className="tabular-data mt-2 text-center text-[11px] font-semibold text-primary">
+          <p className="tabular-data mt-2 break-all text-center text-[11px] font-semibold text-primary">
             {qrToken}
           </p>
         </div>
@@ -178,7 +178,7 @@ export function BatchQrCard({
           <div className="flex justify-between gap-2">
             <dt>Suhu Keluar:</dt>
             <dd className="tabular-data font-semibold text-foreground">
-              {dispatchTempC.toFixed(1)} °C
+              {dispatchTempC.toFixed(1).replace('.', ',')} °C
             </dd>
           </div>
           <div className="flex justify-between gap-2">
@@ -201,10 +201,10 @@ export function BatchQrCard({
         )}
       </div>
 
-      <div className="no-print mt-3 space-y-1.5">
+      <div className="no-print mt-3 space-y-3">
         <Link
           to={scanPath}
-          className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-95"
+          className="btn-tactile-primary min-h-12 w-full px-3 text-sm"
         >
           <ExternalLink className="h-3.5 w-3.5" />
           <span>Buka Paspor Sekolah</span>

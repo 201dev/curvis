@@ -1,0 +1,150 @@
+/* Surfaces shared by the portal routes and their Radix dialogs. */
+.portal, .portal-dialog {
+  --background: #f4f9fe;
+  --secondary: #e9f3fe;
+  --foreground: var(--curvis-ink);
+  --card-foreground: var(--curvis-ink);
+  --primary: var(--curvis-ink);
+  --muted-foreground: #4e637b;
+  --border: #d6e4f1;
+  --ring: #195d9e;
+  --portal-shadow: 0 3px 0 #dfeaf6, 0 10px 26px rgba(37, 94, 149, 0.05);
+}
+
+.portal #main-content {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #e7f5ff, transparent 28rem);
+}
+
+.portal .site-container {
+  max-width: var(--curvis-container-max);
+  padding-inline: var(--curvis-container-pad);
+}
+
+.portal nav a[aria-current="page"] {
+  color: #195d9e;
+  text-decoration: underline 3px var(--curvis-blue-face);
+  text-underline-offset: 0.55rem;
+}
+
+.portal :is(button, a.btn-tactile-primary, a.btn-tactile-secondary):not(.min-h-12),
+.portal-dialog button:not(.min-h-12) {
+  min-height: 44px;
+}
+
+.portal button:not(:disabled), .portal-dialog button:not(:disabled) {
+  cursor: pointer;
+}
+
+.portal .btn-tactile-primary, .portal-dialog .btn-tactile-primary {
+  color: #082541;
+}
+
+.portal :where(input:not([type=checkbox],[type=radio],[type=file],[type=range]), select, textarea),
+.portal-dialog :where(input:not([type=checkbox],[type=radio],[type=file],[type=range]), select, textarea) {
+  min-height: 48px;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 0.875rem;
+  border: 1.5px solid #a9bfd5;
+  background-color: white;
+  color: var(--curvis-ink);
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+:is(.portal, .portal-dialog) :is(input, textarea)::placeholder {
+  color: #5e7288;
+}
+
+:is(.portal, .portal-dialog) :is(input, textarea, select):focus-visible {
+  border-color: var(--curvis-blue-deep);
+  outline: 2px solid var(--curvis-blue-deep);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px var(--curvis-sky-end);
+}
+
+:is(.portal, .portal-dialog) input[type=checkbox] {
+  accent-color: var(--curvis-blue-deep);
+}
+
+.portal-panel {
+  min-width: 0;
+  border-radius: 1.5rem;
+  border: 1px solid var(--border);
+  background-color: white;
+  box-shadow: var(--portal-shadow);
+}
+
+.portal-title {
+  font-size: clamp(1.625rem, 3.2vw, 2.625rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  color: var(--curvis-ink);
+}
+
+.portal-choice-active {
+  border-color: #2378bd;
+  background-color: #e2f3ff;
+  color: #134d80;
+  box-shadow: inset 0 0 0 1px #2378bd;
+}
+
+.portal-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.3125rem;
+  background: #e1effc;
+  border-radius: 1.125rem;
+}
+
+.portal-tabs > :is(button, a) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex: 1 1 0;
+  min-height: 48px;
+  border-radius: 0.875rem;
+  padding: 0.5rem;
+  font-weight: 750;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: #395978;
+  transition: color 150ms, background 150ms, box-shadow 150ms;
+}
+
+.portal-tabs > :is(button, a):hover {
+  background: #f4faff;
+}
+
+.portal-tabs > :is(button, a):is([aria-pressed=true], [aria-selected=true], [aria-current=location]) {
+  background: white;
+  color: #155f9f;
+  box-shadow: 0 2px 0 #b3d4ef, 0 3px 8px #16487912;
+}
+
+@media (max-width: 639px) {
+  .portal-tabs > :is(button, a) {
+    padding-inline: 0.25rem;
+    font-size: 0.8125rem;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  :is(.portal, .portal-dialog) :is(input, select, textarea) {
+    font-size: 1rem;
+  }
+}
+
+@media print {
+  .portal #main-content {
+    display: block;
+    background: white;
+  }
+  .portal-panel {
+    box-shadow: none;
+  }
+}

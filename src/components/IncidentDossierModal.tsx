@@ -88,48 +88,45 @@ export function IncidentDossierModal({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="dossier-print-backdrop fixed inset-0 z-50 bg-primary/65 backdrop-blur-[2px]" />
-        <Dialog.Content className="dossier-print-dialog fixed inset-3 z-50 mx-auto flex max-h-[94svh] max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl focus:outline-none sm:inset-6">
+        <Dialog.Content className="portal-dialog dossier-print-dialog fixed inset-3 z-50 mx-auto flex max-h-[94svh] max-w-4xl flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl focus:outline-none sm:inset-6">
           {/* Action Toolbar (hidden in print/PDF output) */}
           <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/70 px-4 py-3 sm:px-6">
             <div className="min-w-0">
-              <Dialog.Title className="flex items-center gap-2 text-sm font-bold text-primary sm:text-base">
+              <Dialog.Title className="flex items-center gap-2 font-extrabold text-primary sm:text-lg">
                 <FileText className="h-4 w-4 shrink-0 text-safe" />
-                <span className="truncate">
-                  Incident &amp; Audit Dossier (Formulir 1 Permenkes No. 2/2013)
-                </span>
+                Laporan insiden dan audit
               </Dialog.Title>
-              <Dialog.Description className="text-xs text-muted-foreground">
-                Siap cetak atau simpan sebagai PDF A4 (1–2 halaman) untuk BGN, Dinkes, BPOM, dan
-                Puskesmas.
+              <Dialog.Description className="mt-1 text-xs text-muted-foreground">
+                Formulir 1 Permenkes No. 2/2013 · A4
               </Dialog.Description>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 pb-1">
               {dossier && (
                 <>
                   <button
                     type="button"
                     onClick={() => void handleCopyChecksum(dossier.dossierChecksumSha256)}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-primary hover:bg-background"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-primary hover:bg-background"
                   >
                     {copiedChecksum ? (
                       <Check className="h-3.5 w-3.5 text-safe" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
-                    <span>{copiedChecksum ? 'Checksum Disalin' : 'Salin SHA-256'}</span>
+                    <span>{copiedChecksum ? 'Disalin' : 'Salin'}<span className="max-sm:sr-only"> SHA-256</span></span>
                   </button>
-                  <TouchButton type="button" variant="primary" onClick={handlePrintPdf}>
+                  <TouchButton type="button" className="px-3 text-xs sm:px-5 sm:text-sm" onClick={handlePrintPdf}>
                     <Printer className="h-4 w-4" />
-                    <span>Cetak / Simpan PDF</span>
+                    <span>Cetak atau simpan PDF</span>
                   </TouchButton>
                 </>
               )}
               <Dialog.Close asChild>
                 <button
                   type="button"
-                  aria-label="Tutup pratinjau dossier"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground"
+                  aria-label="Tutup pratinjau laporan"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>

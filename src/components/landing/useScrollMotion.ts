@@ -36,12 +36,59 @@ export function useRevealOnScroll<T extends HTMLElement>() {
   return { ref, revealed }
 }
 
-export function useScrollProgress<T extends HTMLElement>() {
+export function useNearViewport<T extends HTMLElement>(rootMargin = '280px 0px') {
+  const ref = useRef<T>(null)
+  const [near, setNear] = useState(
+    () => typeof IntersectionObserver === 'undefined',
+  )
+
+  useEffect(() => {
+    if (near) return
+    const node = ref.current
+    if (!node) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNear(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin },
+    )
+
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [near, rootMargin])
+
+  return { ref, near }
+}
+
+export function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false
+    }
+    return window.matchMedia(query).matches
+  })
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mql = window.matchMedia(query)
+    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches)
+    mql.addEventListener('change', onChange)
+    return () => mql.removeEventListener('change', onChange)
+  }, [query])
+
+  return matches
+}
+
+export function useScrollProgress<T extends HTMLElement>(enabled = true) {
   const ref = useRef<T>(null)
   const [progress, setProgress] = useState(() => (prefersReducedMotion() ? 1 : 0))
 
   useEffect(() => {
-    if (prefersReducedMotion()) return
+    if (!enabled || prefersReducedMotion()) return
     const node = ref.current
     if (!node) return
 
@@ -66,7 +113,7 @@ export function useScrollProgress<T extends HTMLElement>() {
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
     }
-  }, [])
+  }, [enabled])
 
   return { ref, progress }
 }

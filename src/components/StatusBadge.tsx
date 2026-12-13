@@ -70,7 +70,7 @@ export function IklChecklistGrid({
   onToggle?: (key: keyof IklChecklist, nextValue: boolean) => void
 }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2">
       {IKL_ITEMS.map((item) => {
         const passed = checklist[item.key]
         const cardClass = cn(
@@ -88,9 +88,9 @@ export function IklChecklistGrid({
             ) : (
               <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-critical" />
             )}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               <p className="text-xs font-bold text-primary">{item.label}</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">{item.detail}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{item.detail}</p>
             </div>
             <span
               className={cn(

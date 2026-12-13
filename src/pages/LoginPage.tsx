@@ -1,8 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { useQuery } from 'convex/react'
-import { ArrowRight, KeyRound, School, ShieldCheck, ShieldUser, Utensils } from 'lucide-react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowRight, Eye, EyeOff, KeyRound, Mail, School, ShieldUser, Utensils } from 'lucide-react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
@@ -12,21 +12,49 @@ import {
   useAuth,
   type UserRole,
 } from '@/app/authContext'
-import { EditorialCard } from '@/components/ui'
+import { TouchButton } from '@/components/ui'
 
 type LoginTab = 'sppg' | 'school' | 'regulator'
+
+const roles = {
+  sppg: {
+    label: 'Operator SPPG',
+    title: 'Portal Dapur SPPG',
+    description: 'Siapkan menu, terbitkan paspor pangan, dan pantau pengiriman ke sekolah.',
+    icon: Utensils,
+    mascot: 'vico-present',
+  },
+  school: {
+    label: 'PIC Sekolah',
+    title: 'Portal Sekolah',
+    description: 'Pindai kode QR dan periksa makanan sebelum dibagikan kepada siswa.',
+    icon: School,
+    mascot: 'vico-thumb',
+  },
+  regulator: {
+    label: 'Pengawas',
+    title: 'Pusat Pengawasan',
+    description: 'Tinjau sertifikat dapur, pantau distribusi, dan periksa riwayat audit.',
+    icon: ShieldUser,
+    mascot: 'vico-think',
+  },
+} as const
 
 function normalizeTab(raw: string | null): LoginTab {
   if (raw === 'school' || raw === 'regulator') return raw
   return 'sppg'
 }
 
-export function LoginPage() {
+export function LoginPage({ portal }: { portal?: LoginTab }) {
   const navigate = useNavigate()
+  const { state } = useLocation() as { state: { qrToken?: string } | null }
   const [searchParams, setSearchParams] = useSearchParams()
   const { isConvexReady, user, isSandbox, login, loginSchoolPic, logout } = useAuth()
 
-  const activeTab = normalizeTab(searchParams.get('tab'))
+  const activeTab = portal ?? normalizeTab(searchParams.get('tab'))
+  const role = roles[activeTab]
+  const [visibleTab, setVisibleTab] = useState<LoginTab | null>(null)
+  const revealed = visibleTab === activeTab
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>('')
@@ -46,7 +74,12 @@ export function LoginPage() {
 
   function handleTabChange(nextTab: string) {
     setErrorMessage(null)
-    setSearchParams({ tab: nextTab })
+    setVisibleTab(null)
+    if (portal) {
+      navigate('/masuk?tab=' + nextTab)
+    } else {
+      setSearchParams({ tab: nextTab })
+    }
   }
 
   function routeForRole(role: UserRole): string {
@@ -89,7 +122,10 @@ export function LoginPage() {
         pin: schoolPin,
       })
       toast.success(`Berhasil masuk untuk ${authed.schoolName ?? authed.entityCode}.`)
-      navigate('/sekolah')
+      const token = state?.qrToken
+      navigate(typeof token === 'string' && token ? `/scan/${encodeURIComponent(token)}` : '/sekolah', {
+        replace: true,
+      })
     } catch (err) {
       const msg = getConvexErrorMessage(err, 'PIN PIC Sekolah tidak cocok.')
       setErrorMessage(msg)
@@ -99,301 +135,152 @@ export function LoginPage() {
     }
   }
 
+  const isSchool = activeTab === 'school'
+  const secretLabel = isSchool ? 'PIN sekolah' : 'Kata sandi'
+
   return (
-    <main className="site-container py-8 sm:py-12">
-      <div className="mx-auto max-w-5xl space-y-5">
-        {user && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-safe-border bg-safe-bg px-4 py-3 text-sm">
-            <div>
-              <span className="font-semibold text-safe">Sesi aktif:</span>{' '}
-              <strong className="text-primary">{formatRoleLabel(user.role)}</strong>{' '}
-              <span className="tabular-data text-muted-foreground">({user.entityCode})</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                to={routeForRole(user.role)}
-                className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"
-              >
-                <span>Buka Portal</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="min-h-10 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground"
-              >
-                Ganti Akun
-              </button>
-            </div>
+    <main className="site-container flex flex-1 flex-col justify-center py-7 md:py-14">
+      <div className="mx-auto grid w-full max-w-[66rem] items-center gap-6 md:grid-cols-[1fr_1.1fr] md:gap-9 lg:gap-20">
+        <div className="flex items-center justify-between gap-2 md:flex-col md:text-center">
+          <div aria-hidden="true" className="relative order-last w-24 shrink-0 md:order-first md:mb-6 md:aspect-[1.4] md:w-full">
+            <img
+              src="/illustrations/pond.svg"
+              alt=""
+              className="absolute bottom-0 hidden w-full md:block"
+            />
+            <img
+              key={role.mascot}
+              src={`/illustrations/${role.mascot}.svg`}
+              alt=""
+              className="curvis-hero-mascot-enter relative mx-auto h-24 w-auto md:h-auto md:w-[57%]"
+            />
           </div>
-        )}
+          <div>
+            <h1 className="portal-title">{role.title}</h1>
+            <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground lg:text-base">
+              {role.description}
+            </p>
+          </div>
+        </div>
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          <section className="space-y-4 lg:col-span-5">
-            <EditorialCard
-              eyebrow="Portal Akses Terverifikasi"
-              title="Masuk ke Layanan Curvis"
-              description="Pilih peran sesuai kewenangan Anda untuk mengelola sertifikasi dapur SPPG, pemeriksaan penerimaan makanan sekolah, atau pengawasan kepatuhan wilayah."
-            >
-              <div className="mt-5 flex items-center gap-3 rounded-xl border border-[#d6e3f0] bg-[#f4faff] p-3.5">
-                <img
-                  src="/brand/curvis-icon-color.svg"
-                  width={40}
-                  height={40}
-                  alt="Logo Curvis"
-                  className="h-10 w-10 shrink-0"
-                />
-                <p className="text-xs leading-relaxed text-[#475569]">
-                  Akses peran terpisah untuk Operator Dapur SPPG, PIC Sekolah / Guru UKS, dan
-                  Pengawas BGN/Dinkes/BPOM.
-                </p>
+        <section className="portal-panel p-5 pb-6 sm:p-8 lg:p-10">
+          <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">Masuk ke Curvis</h2>
+          {user && (
+            <div className="mt-4 rounded-2xl bg-curvis-sky-mid p-3 text-sm">
+              <p className="font-semibold">{formatRoleLabel(user.role)} · {user.entityCode}</p>
+              <div className="flex flex-wrap gap-4 font-bold text-curvis-blue-deep">
+                <Link to={routeForRole(user.role)} className="inline-flex min-h-11 items-center gap-1">
+                  Buka portal <ArrowRight size={16} />
+                </Link>
+                <button type="button" onClick={() => void logout()}>Ganti akun</button>
               </div>
-              <Link
-                to="/transparansi"
-                className="mt-4 flex min-h-12 items-center justify-between rounded-xl border border-safe-border bg-safe-bg px-4 py-3 text-sm font-semibold text-safe transition hover:opacity-95"
+            </div>
+          )}
+
+          <Tabs.Root value={activeTab} onValueChange={handleTabChange}>
+            <Tabs.List aria-label="Pilih peran masuk" className="portal-tabs mt-5">
+              {Object.entries(roles).map(([id, { label, icon: Icon }]) => (
+                <Tabs.Trigger key={id} value={id} aria-label={label} disabled={submitting} className="flex-col">
+                  <Icon size={21} aria-hidden="true" />
+                  <span className="text-xs">
+                    <span className="sm:hidden">{id === 'sppg' ? 'Dapur' : id === 'school' ? 'Sekolah' : label}</span>
+                    <span className="hidden sm:inline">{label}</span>
+                  </span>
+                </Tabs.Trigger>
+              ))}
+            </Tabs.List>
+            <Tabs.Content key={activeTab} value={activeTab} className="mt-6">
+              <form
+                onSubmit={(e) => isSchool
+                  ? void handleSchoolPicLogin(e)
+                  : void handleEmailLogin(e, activeTab === 'sppg' ? 'sppg_operator' : 'regulator_auditor')}
+                className="space-y-5 text-sm font-bold"
               >
-                <span className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 shrink-0" />
-                  <span>Papan Transparansi Publik</span>
-                </span>
-                <ArrowRight className="h-4 w-4 shrink-0" />
-              </Link>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Orang tua dan masyarakat dapat memantau kepatuhan SLHS dapur SPPG tanpa perlu
-                masuk.
-              </p>
-            </EditorialCard>
-          </section>
-
-          <section className="rounded-2xl border border-border bg-card p-5 sm:p-7 lg:col-span-7">
-            <Tabs.Root value={activeTab} onValueChange={handleTabChange}>
-              <Tabs.List
-                aria-label="Pilih peran masuk"
-                className="grid grid-cols-3 gap-1.5 rounded-xl bg-secondary p-1"
-              >
-                <Tabs.Trigger
-                  value="sppg"
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-muted-foreground transition data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-sm"
-                >
-                  <Utensils className="h-4 w-4 shrink-0" />
-                  <span>Operator SPPG</span>
-                </Tabs.Trigger>
-                <Tabs.Trigger
-                  value="school"
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-muted-foreground transition data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-sm"
-                >
-                  <School className="h-4 w-4 shrink-0" />
-                  <span>PIC Sekolah</span>
-                </Tabs.Trigger>
-                <Tabs.Trigger
-                  value="regulator"
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-muted-foreground transition data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:text-sm"
-                >
-                  <ShieldUser className="h-4 w-4 shrink-0" />
-                  <span>Pengawas</span>
-                </Tabs.Trigger>
-              </Tabs.List>
-
-              {errorMessage && (
-                <div
-                  role="alert"
-                  className="mt-4 rounded-xl border border-critical-border bg-critical-bg px-3.5 py-2.5 text-xs font-medium text-critical"
-                >
-                  {errorMessage}
-                </div>
-              )}
-
-              <Tabs.Content value="sppg" className="mt-5 space-y-4">
-                <div>
-                  <h2 className="text-lg font-bold text-primary">Masuk Operator Dapur SPPG</h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Gunakan akun terdaftar milik satuan pelayanan pemenuhan gizi Anda.
-                  </p>
-                </div>
-
-                <form
-                  onSubmit={(e) => void handleEmailLogin(e, 'sppg_operator')}
-                  className="space-y-3.5"
-                >
+                {isSchool ? (
                   <div>
-                    <label
-                      htmlFor="sppg-email"
-                      className="block text-xs font-semibold text-primary"
-                    >
-                      Email Entitas SPPG
-                    </label>
-                    <input
-                      id="sppg-email"
-                      type="email"
-                      required
-                      autoComplete="username"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="nama-dapur@curvis.sim"
-                      className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="sppg-password"
-                      className="block text-xs font-semibold text-primary"
-                    >
-                      Kata Sandi
-                    </label>
-                    <input
-                      id="sppg-password"
-                      type="password"
-                      required
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Masukkan kata sandi"
-                      className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={submitting || !isConvexReady}
-                    className="btn-tactile-primary min-h-12 w-full px-4 text-sm disabled:opacity-50"
-                  >
-                    <KeyRound className="h-4 w-4" />
-                    <span>{submitting ? 'Memverifikasi...' : 'Masuk Portal Dapur SPPG'}</span>
-                  </button>
-                </form>
-              </Tabs.Content>
-
-              <Tabs.Content value="school" className="mt-5 space-y-4">
-                <div>
-                  <h2 className="text-lg font-bold text-primary">
-                    Masuk PIC Sekolah / Guru UKS
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Pilih satuan pendidikan penerima MBG dan masukkan PIN verifikasi sekolah.
-                  </p>
-                </div>
-
-                <form onSubmit={(e) => void handleSchoolPicLogin(e)} className="space-y-3.5">
-                  <div>
-                    <label
-                      htmlFor="school-select"
-                      className="block text-xs font-semibold text-primary"
-                    >
-                      Sekolah Penerima MBG
-                    </label>
+                    <label htmlFor="school-select">Sekolah penerima</label>
                     <select
                       id="school-select"
                       required
                       value={effectiveSchoolId}
                       onChange={(e) => setSelectedSchoolId(e.target.value)}
-                      className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                      className="mt-2 w-full px-3 font-medium"
                     >
-                      {!schools ? (
-                        <option value="">Memuat daftar sekolah...</option>
-                      ) : (
-                        schools.map((school) => (
-                          <option key={school._id} value={school._id}>
-                            [{school.npsn}] {school.name} — {school.district}
-                          </option>
-                        ))
-                      )}
+                      {!schools?.length ? (
+                        <option value="">{schools ? 'Belum ada sekolah' : 'Memuat daftar sekolah…'}</option>
+                      ) : schools.map((school) => (
+                        <option key={school._id} value={school._id}>
+                          {school.name} · {school.district} ({school.npsn})
+                        </option>
+                      ))}
                     </select>
                   </div>
-
+                ) : (
                   <div>
-                    <label
-                      htmlFor="school-pin"
-                      className="block text-xs font-semibold text-primary"
-                    >
-                      PIN PIC Sekolah
+                    <label htmlFor={activeTab + '-email'}>
+                      {activeTab === 'sppg' ? 'Email SPPG' : 'Email pengawas'}
                     </label>
-                    <input
-                      id="school-pin"
-                      type="password"
-                      inputMode="numeric"
-                      required
-                      maxLength={12}
-                      value={schoolPin}
-                      onChange={(e) => setSchoolPin(e.target.value)}
-                      placeholder="Masukkan 6 digit PIN sekolah"
-                      className="tabular-data mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
-                    />
+                    <div className="relative mt-2">
+                      <Mail aria-hidden="true" className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" size={18} />
+                      <input
+                        id={activeTab + '-email'}
+                        type="email"
+                        required
+                        autoComplete="username"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="Masukkan alamat email"
+                        className="w-full pr-3 pl-12 font-medium"
+                      />
+                    </div>
                   </div>
-
-                  <button
-                    type="submit"
-                    disabled={submitting || !isConvexReady || !effectiveSchoolId}
-                    className="btn-tactile-primary min-h-12 w-full px-4 text-sm disabled:opacity-50"
-                  >
-                    <School className="h-4 w-4" />
-                    <span>{submitting ? 'Memverifikasi PIN...' : 'Masuk Layanan Sekolah'}</span>
-                  </button>
-                </form>
-              </Tabs.Content>
-
-              <Tabs.Content value="regulator" className="mt-5 space-y-4">
+                )}
                 <div>
-                  <h2 className="text-lg font-bold text-primary">
-                    Masuk Pengawas (BGN · Dinkes · BPOM)
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Akses verifikasi sertifikat SLHS, inspeksi IKL, dan pemantauan distribusi
-                    wilayah.
-                  </p>
-                </div>
-
-                <form
-                  onSubmit={(e) => void handleEmailLogin(e, 'regulator_auditor')}
-                  className="space-y-3.5"
-                >
-                  <div>
-                    <label
-                      htmlFor="regulator-email"
-                      className="block text-xs font-semibold text-primary"
-                    >
-                      Email Pengawas
-                    </label>
+                  <label htmlFor={isSchool ? 'school-pin' : activeTab + '-password'}>{secretLabel}</label>
+                  <div className="relative mt-2">
+                    <KeyRound aria-hidden="true" className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" size={18} />
                     <input
-                      id="regulator-email"
-                      type="email"
-                      required
-                      autoComplete="username"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="pengawas@curvis.sim"
-                      className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="regulator-password"
-                      className="block text-xs font-semibold text-primary"
-                    >
-                      Kata Sandi
-                    </label>
-                    <input
-                      id="regulator-password"
-                      type="password"
+                      id={isSchool ? 'school-pin' : activeTab + '-password'}
+                      type={revealed ? 'text' : 'password'}
+                      inputMode={isSchool ? 'numeric' : undefined}
                       required
                       autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Masukkan kata sandi"
-                      className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                      maxLength={isSchool ? 12 : undefined}
+                      value={isSchool ? schoolPin : password}
+                      onChange={(e) => isSchool ? setSchoolPin(e.target.value) : setPassword(e.target.value)}
+                      placeholder={isSchool ? 'Masukkan PIN sekolah' : 'Masukkan kata sandi'}
+                      className="w-full px-12 font-medium"
                     />
+                    <button
+                      type="button"
+                      aria-label={(revealed ? 'Sembunyikan ' : 'Tampilkan ') + secretLabel.toLowerCase()}
+                      onClick={() => setVisibleTab(revealed ? null : activeTab)}
+                      className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-xl text-muted-foreground hover:text-primary"
+                    >
+                      {revealed ? <EyeOff size={19} /> : <Eye size={19} />}
+                    </button>
                   </div>
-                  <button
-                    type="submit"
-                    disabled={submitting || !isConvexReady}
-                    className="btn-tactile-primary min-h-12 w-full px-4 text-sm disabled:opacity-50"
-                  >
-                    <ShieldUser className="h-4 w-4" />
-                    <span>{submitting ? 'Memverifikasi...' : 'Masuk Pusat Pengawasan'}</span>
-                  </button>
-                </form>
-              </Tabs.Content>
-            </Tabs.Root>
-          </section>
-        </div>
+                </div>
+                {errorMessage && (
+                  <p role="alert" className="rounded-xl bg-critical-bg p-3 font-medium text-critical">{errorMessage}</p>
+                )}
+                <TouchButton
+                  type="submit"
+                  disabled={submitting || !isConvexReady || (isSchool && !effectiveSchoolId)}
+                  className="mt-1 w-full text-base"
+                >
+                  {submitting ? 'Memverifikasi…' : 'Masuk sebagai ' + role.label}
+                  <ArrowRight size={18} />
+                </TouchButton>
+              </form>
+            </Tabs.Content>
+          </Tabs.Root>
+          <div className="mt-7 border-t border-border pt-2 text-center text-sm">
+            <Link to="/transparansi" className="inline-flex min-h-11 items-center gap-2 font-bold text-curvis-blue-deep hover:underline">
+              Lihat papan publik tanpa masuk <ArrowRight size={16} />
+            </Link>
+          </div>
+        </section>
       </div>
     </main>
   )
