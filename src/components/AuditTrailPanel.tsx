@@ -155,7 +155,7 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
         <section
           aria-label="Verifier integritas rantai audit SHA-256"
           className={cn(
-            'rounded-2xl border-2 bg-card p-5 lg:col-span-7',
+            'min-w-0 rounded-3xl border-2 bg-card p-4 shadow-[var(--portal-shadow)] sm:p-6 lg:col-span-7',
             auditData.valid ? 'border-safe-border' : 'border-critical',
           )}
         >
@@ -180,16 +180,16 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
                     auditData.valid ? 'text-safe' : 'text-critical',
                   )}
                 >
-                  Audit Trail Berantai SHA-256 (Append-Only)
+                  Rantai audit SHA-256
                 </p>
                 <h2 className="mt-0.5 text-lg font-bold text-primary">
                   {auditData.valid
-                    ? 'Integritas Rantai SHA-256 Terverifikasi Utuh'
-                    : 'Indikasi Perubahan Data Terdeteksi pada Rantai'}
+                    ? 'Rantai audit terverifikasi'
+                    : 'Ada catatan yang perlu diperiksa'}
                 </h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {auditData.valid
-                    ? `Seluruh ${auditData.checkedCount} entri audit cocok berurutan dari Genesis Hash tanpa celah atau modifikasi mundur.`
+                    ? `Seluruh ${auditData.checkedCount} catatan cocok dan tersambung secara berurutan.`
                     : (auditData.reason ?? 'Checksum SHA-256 tidak konsisten.')}
                 </p>
               </div>
@@ -201,7 +201,7 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
               onClick={handleRunClientVerification}
             >
               <RefreshCw className="h-4 w-4" />
-              <span>Verifikasi di Browser</span>
+              <span>Verifikasi ulang</span>
             </TouchButton>
           </div>
 
@@ -219,7 +219,7 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
                   {clientVerifyResult.valid
-                    ? `Verifikasi independen browser lulus: ${clientVerifyResult.checkedCount}/${clientVerifyResult.checkedCount} tautan hash sah (${clientVerifyResult.durationMs} ms).`
+                    ? `Verifikasi di perangkat ini berhasil untuk ${clientVerifyResult.checkedCount} catatan (${clientVerifyResult.durationMs} ms).`
                     : (clientVerifyResult.reason ?? 'Verifikasi browser menemukan ketidaksesuaian.')}
                 </span>
               </span>
@@ -233,7 +233,7 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
           <div className="mt-4 space-y-2.5 rounded-xl border border-border bg-background p-3.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-muted-foreground">
-                Head Hash Terbaru (Entri #{auditData.checkedCount})
+                Hash terbaru (catatan #{auditData.checkedCount})
               </span>
               {auditData.headHash && (
                 <button
@@ -255,26 +255,26 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
             </p>
             <div className="grid grid-cols-2 gap-2 border-t border-border pt-2.5 sm:grid-cols-4">
               <div>
-                <p className="text-[10px] text-muted-foreground">Segel Batch</p>
+                <p className="text-xs text-muted-foreground">Segel Batch</p>
                 <p className="tabular-data font-mono text-sm font-bold text-primary">
                   {auditData.eventCounts.batchesSealed}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] text-muted-foreground">SajiCheck</p>
+                <p className="text-xs text-muted-foreground">SajiCheck</p>
                 <p className="tabular-data font-mono text-sm font-bold text-primary">
                   {auditData.eventCounts.prechecksSubmitted}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] text-muted-foreground">Penundaan / Recall</p>
+                <p className="text-xs text-muted-foreground">Penundaan / Recall</p>
                 <p className="tabular-data font-mono text-sm font-bold text-critical">
                   {auditData.eventCounts.holdsTriggered +
                     auditData.eventCounts.recallsOrClearances}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] text-muted-foreground">Hak Jawab / SLHS</p>
+                <p className="text-xs text-muted-foreground">Hak Jawab / SLHS</p>
                 <p className="tabular-data font-mono text-sm font-bold text-safe">
                   {auditData.eventCounts.clarifications + auditData.eventCounts.slhsUpdates}
                 </p>
@@ -286,7 +286,7 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
         {/* Incident & Audit Dossier PDF Exporter */}
         <section
           aria-label="Ekspor Incident Dossier PDF"
-          className="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 lg:col-span-5"
+          className="flex flex-col justify-between portal-panel p-4 sm:p-6 lg:col-span-5"
         >
           <div className="space-y-3">
             <div>
@@ -295,12 +295,11 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
                 <span>Formulir 1 Permenkes No. 2/2013</span>
               </p>
               <h2 className="mt-0.5 text-lg font-bold text-primary">
-                Ekspor Incident &amp; Audit Dossier PDF
+                Laporan insiden dan audit
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                Menghasilkan laporan siap cetak A4 (1–2 halaman) berisi kepatuhan SLHS, status Bank
-                Sampel 2×24 jam, log PCI sekolah, Hak Jawab SPPG, dan checksum SHA-256 tanpa PII
-                siswa.
+                Laporan memuat status SLHS dan bank sampel, skor PCI, hak jawab dapur, serta
+                bukti audit tanpa identitas siswa.
               </p>
             </div>
 
@@ -313,7 +312,7 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
             ) : (
               <div>
                 <label htmlFor="dossier-batch-select" className="block text-xs font-bold text-primary">
-                  Pilih Batch Pangan untuk Dossier
+                  Pilih batch pengiriman
                 </label>
                 <select
                   id="dossier-batch-select"
@@ -344,23 +343,22 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
               }}
             >
               <FileText className="h-4 w-4" />
-              <span>Buka Pratinjau &amp; Unduh Dossier PDF</span>
+              <span>Pratinjau dan unduh PDF</span>
             </TouchButton>
           </div>
         </section>
       </div>
 
       {/* Chronological Hash-Chained Audit Timeline */}
-      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <section className="portal-panel p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
             <h3 className="flex items-center gap-2 text-base font-bold text-primary">
               <Hash className="h-4 w-4 text-safe" />
-              <span>Linimasa Audit Trail Berantai ({filteredEntries.length} Entri)</span>
+              <span>Riwayat audit ({filteredEntries.length})</span>
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Setiap transisi status dicatat atomik dalam transaksi server yang sama dan ditautkan
-              ke hash entri sebelumnya.
+              Setiap perubahan status terhubung dengan catatan sebelumnya.
             </p>
           </div>
 
@@ -369,12 +367,13 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
               <button
                 key={item.value}
                 type="button"
+                aria-pressed={categoryFilter === item.value}
                 onClick={() => setCategoryFilter(item.value)}
                 className={cn(
-                  'min-h-9 rounded-lg px-2.5 text-xs font-semibold transition',
+                  'min-h-11 rounded-xl border px-3 text-xs font-bold transition',
                   categoryFilter === item.value
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-secondary text-muted-foreground hover:text-foreground',
+                    ? 'border-[#2378bd] bg-[#e2f3ff] text-[#134d80]'
+                    : 'border-border bg-card text-muted-foreground hover:bg-secondary',
                 )}
               >
                 {item.label}
@@ -421,7 +420,7 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
                   </p>
 
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
                       <span className="tabular-data inline-flex items-center gap-1">
                         <Link2 className="h-3 w-3 text-safe" />
                         <span>prev: {entry.prevHash.slice(0, 14)}…</span>
@@ -450,7 +449,7 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
                         className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-primary hover:bg-secondary"
                       >
                         <Code2 className="h-3 w-3 text-safe" />
-                        <span>Detail Payload</span>
+                        <span>Detail catatan</span>
                       </button>
                     </div>
                   </div>
