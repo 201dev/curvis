@@ -3,6 +3,7 @@ import { LogOut, Menu, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
 import { LivePulseIndicator } from '@/components/ui/SemanticBadge'
+import { getPageTitle } from '@/lib/pageTitle'
 import { cn } from '@/lib/utils'
 import '@/portal.css'
 
@@ -53,6 +54,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const menuButtonRef = useRef<HTMLButtonElement>(null)
 
   const isLanding = pathname === '/'
+
+  useEffect(() => {
+    document.title = getPageTitle(pathname)
+  }, [pathname])
   const mobileMenuOpen = openMenuPath === pathname
   const closeMobileMenu = () => setOpenMenuPath(null)
   const toggleMobileMenu = () =>
