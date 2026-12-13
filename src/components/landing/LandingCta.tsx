@@ -39,9 +39,7 @@ export function LandingCta() {
       >
         {sceneNear && (
           <img
-            src="/illustrations/cta-school-scene-1440.webp"
-            srcSet="/illustrations/cta-school-scene-800.webp 800w, /illustrations/cta-school-scene-1440.webp 1440w, /illustrations/cta-school-scene.webp 2880w"
-            sizes="(max-width: 640px) 800px, (max-width: 1440px) 100vw, 1440px"
+            src="/illustrations/cta-school-scene.webp"
             width={1440}
             height={467}
             alt="Pemandangan gedung sekolah, taman bermain, dapur SPPG, dan pantulan air di tepi perairan"
