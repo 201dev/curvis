@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom'
-import { useNearViewport, useRevealOnScroll } from '@/components/landing/useScrollMotion'
+import { useRevealOnScroll } from '@/components/landing/useScrollMotion'
 
 export function LandingCta() {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>()
-  const { ref: sceneRef, near: sceneNear } = useNearViewport<HTMLDivElement>('320px 0px')
 
   return (
     <section aria-labelledby="closing-cta-heading" className="curvis-below-fold">
@@ -31,23 +30,6 @@ export function LandingCta() {
             </Link>
           </div>
         </div>
-      </div>
-
-      <div
-        ref={sceneRef}
-        className="h-[15rem] w-full overflow-hidden bg-curvis-sky-end sm:h-[18rem] md:aspect-[1440/467] md:h-auto"
-      >
-        {sceneNear && (
-          <img
-            src="/illustrations/cta-school-scene.webp"
-            width={1440}
-            height={467}
-            alt="Pemandangan gedung sekolah, taman bermain, dapur SPPG, dan pantulan air di tepi perairan"
-            className="block h-full w-full object-cover object-[24%_center] md:object-center"
-            loading="lazy"
-            decoding="async"
-          />
-        )}
       </div>
     </section>
   )
