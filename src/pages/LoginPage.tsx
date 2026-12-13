@@ -182,7 +182,7 @@ export function LoginPage() {
         </div>
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-[84rem] px-5 pt-4 sm:px-8 sm:pt-6 lg:px-12">
+      <div className="relative z-10 mx-auto w-full max-w-[88rem] px-5 pt-5 sm:px-8 sm:pt-7 lg:px-12">
         <div className="flex w-full items-center justify-between gap-3">
           <Link
             to="/"
@@ -194,25 +194,25 @@ export function LoginPage() {
               width={121}
               height={32}
               alt="Curvis"
-              className="block h-7 w-auto sm:h-8"
+              className="block h-8 w-auto sm:h-9 lg:h-10"
             />
           </Link>
           <Link
             to="/"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-bold text-curvis-slate transition-colors hover:text-curvis-ink"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-bold text-curvis-slate transition-colors hover:text-curvis-ink lg:text-[0.95rem]"
           >
-            <ArrowLeft size={16} aria-hidden="true" />
+            <ArrowLeft size={18} aria-hidden="true" />
             <span>Kembali ke Beranda</span>
           </Link>
         </div>
       </div>
 
-      <main className="site-container relative z-10 flex flex-1 items-center justify-center py-5 sm:py-8">
-        <div className="mx-auto grid w-full max-w-[58rem] overflow-hidden rounded-[1.75rem] border border-white/90 bg-white/95 shadow-[0_4px_0_rgba(214,228,241,0.9),0_24px_56px_rgba(21,41,66,0.14)] backdrop-blur-md md:grid-cols-[0.9fr_1.1fr]">
-          <div className="flex items-center justify-between gap-4 border-b border-curvis-hairline bg-[linear-gradient(180deg,#f7fcff_0%,#eaf6ff_100%)] p-5 sm:p-7 md:flex-col md:justify-center md:border-r md:border-b-0 md:p-8 md:text-center">
+      <main className="site-container relative z-10 flex flex-1 items-center justify-center py-6 sm:py-9">
+        <div className="mx-auto grid w-full max-w-[66rem] overflow-hidden rounded-[2rem] border border-white/90 bg-white/95 shadow-[0_4px_0_rgba(214,228,241,0.9),0_26px_64px_rgba(21,41,66,0.15)] backdrop-blur-md md:grid-cols-[0.92fr_1.08fr]">
+          <div className="flex items-center justify-between gap-4 border-b border-curvis-hairline bg-[linear-gradient(180deg,#f7fcff_0%,#eaf6ff_100%)] p-6 sm:p-8 md:flex-col md:justify-center md:border-r md:border-b-0 md:p-10 lg:p-12 md:text-center">
             <div
               aria-hidden="true"
-              className="relative order-last w-24 shrink-0 md:order-first md:mb-5 md:aspect-[1.4] md:w-full md:max-w-[17rem]"
+              className="relative order-last w-28 shrink-0 md:order-first md:mb-6 md:aspect-[1.4] md:w-full md:max-w-[20rem] lg:max-w-[22.5rem]"
             >
               <img
                 src="/illustrations/pond.svg"
@@ -227,19 +227,21 @@ export function LoginPage() {
                 width={role.mascotWidth}
                 height={role.mascotHeight}
                 alt=""
-                className="curvis-hero-mascot-enter relative mx-auto h-24 w-auto md:h-auto md:w-[57%]"
+                className="curvis-hero-mascot-enter relative mx-auto h-28 w-auto md:h-auto md:w-[59%]"
               />
             </div>
             <div>
-              <h1 className="portal-title text-[1.65rem] md:text-[2.1rem]">{role.title}</h1>
-              <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">
+              <h1 className="portal-title text-[1.85rem] md:text-[2.4rem] lg:text-[2.7rem]">
+                {role.title}
+              </h1>
+              <p className="mx-auto mt-2.5 max-w-sm text-sm leading-relaxed text-muted-foreground md:text-[0.95rem] lg:text-base">
                 {role.description}
               </p>
             </div>
           </div>
 
-          <section className="bg-white p-5 pb-6 sm:p-7 md:p-8 lg:p-9">
-          <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">Masuk ke Curvis</h2>
+          <section className="bg-white p-6 pb-7 sm:p-8 md:p-10 lg:p-12">
+          <h2 className="text-2xl font-extrabold tracking-tight md:text-[1.85rem] lg:text-[2rem]">Masuk ke Curvis</h2>
           {user && (
             <div className="mt-4 rounded-2xl bg-curvis-sky-mid p-3 text-sm">
               <p className="font-semibold">{formatRoleLabel(user.role)} · {user.entityCode}</p>
@@ -253,23 +255,23 @@ export function LoginPage() {
           )}
 
           <Tabs.Root value={activeTab} onValueChange={handleTabChange}>
-            <Tabs.List aria-label="Pilih peran masuk" className="portal-tabs mt-5">
+            <Tabs.List aria-label="Pilih peran masuk" className="portal-tabs mt-6">
               {Object.entries(roles).map(([id, { label, icon: Icon }]) => (
-                <Tabs.Trigger key={id} value={id} aria-label={label} disabled={submitting} className="flex-col">
-                  <Icon size={21} aria-hidden="true" />
-                  <span className="text-xs">
+                <Tabs.Trigger key={id} value={id} aria-label={label} disabled={submitting} className="flex-col py-2.5">
+                  <Icon size={22} aria-hidden="true" />
+                  <span className="text-xs sm:text-[0.8125rem]">
                     <span className="sm:hidden">{id === 'sppg' ? 'Dapur' : id === 'school' ? 'Sekolah' : label}</span>
                     <span className="hidden sm:inline">{label}</span>
                   </span>
                 </Tabs.Trigger>
               ))}
             </Tabs.List>
-            <Tabs.Content key={activeTab} value={activeTab} className="mt-6">
+            <Tabs.Content key={activeTab} value={activeTab} className="mt-7">
               <form
                 onSubmit={(e) => isSchool
                   ? void handleSchoolPicLogin(e)
                   : void handleEmailLogin(e, activeTab === 'sppg' ? 'sppg_operator' : 'regulator_auditor')}
-                className="space-y-5 text-sm font-bold"
+                className="space-y-5 text-[0.9375rem] font-bold"
               >
                 {isSchool ? (
                   <div>
@@ -342,7 +344,7 @@ export function LoginPage() {
                 <TouchButton
                   type="submit"
                   disabled={submitting || !isConvexReady || (isSchool && !effectiveSchoolId)}
-                  className="mt-1 w-full text-base"
+                  className="mt-2 min-h-[3.25rem] w-full text-base"
                 >
                   {submitting ? 'Memverifikasi…' : 'Masuk sebagai ' + role.label}
                   <ArrowRight size={18} />
