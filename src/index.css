@@ -355,8 +355,9 @@
 }
 
 @media print {
-  header,
-  footer,
+  #root header,
+  #root footer,
+  [data-sonner-toaster],
   .print-hide,
   .no-print {
     display: none !important;
