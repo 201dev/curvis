@@ -311,7 +311,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
 
               <div className="mt-11 border-t border-[var(--curvis-footer-divider)] pt-5 text-[0.8125rem] text-curvis-footer-ink">
-                <p>© 2026 Curvis</p>
+                <p>
+                  © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan
+                  merupakan data simulasi.
+                </p>
               </div>
             </div>
           </div>
@@ -330,7 +333,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               />
               <p>
                 © 2026 Curvis · Pengawasan Keamanan Pangan &amp; Transparansi Porsi MBG Wilayah
-                Kota &amp; Kab. Semarang.
+                Kota &amp; Kab. Semarang. Data entitas yang ditampilkan merupakan data simulasi.
               </p>
             </div>
             <LivePulseIndicator
