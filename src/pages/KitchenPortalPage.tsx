@@ -3,7 +3,6 @@ import { useMutation, useQuery } from 'convex/react'
 import {
   Building2,
   Camera,
-  KeyRound,
   MessageSquareQuote,
   Printer,
   QrCode,
@@ -12,11 +11,11 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import { LoginPage } from '@/pages/LoginPage'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { formatRoleLabel, getConvexErrorMessage, useAuth } from '@/app/authContext'
+import { getConvexErrorMessage, useAuth } from '@/app/authContext'
 import { BatchPassportForm } from '@/components/BatchPassportForm'
 import { BatchQrCard } from '@/components/BatchQrCard'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
@@ -134,6 +133,10 @@ export function KitchenPortalPage() {
       : 'skip',
   )
 
+  if (isConvexReady && !isLoadingUser && !isOperator) {
+    return <LoginPage portal="sppg" />
+  }
+
   return (
     <main className="site-container py-6 sm:py-8">
       <div className="mx-auto max-w-5xl space-y-5">
@@ -144,28 +147,6 @@ export function KitchenPortalPage() {
           />
         ) : isLoadingUser ? (
           <SkeletonCard lines={3} />
-        ) : !isOperator ? (
-          <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-            <p className="text-xs font-semibold uppercase tracking-widest text-safe">
-              Portal Dapur SPPG
-            </p>
-            <h1 className="mt-1.5 text-2xl font-bold text-primary">
-              Masuk sebagai Operator SPPG
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-              {user
-                ? `Anda sedang masuk sebagai ${formatRoleLabel(user.role)} (${user.entityCode}). Halaman ini dikhususkan bagi akun Operator Dapur SPPG.`
-                : 'Kelola kepatuhan SLHS, checklist inspeksi kesehatan lingkungan, dan penerbitan Batch QR pengiriman ke sekolah binaan.'}
-            </p>
-            <div className="mt-5">
-              <TouchButton asChild variant="primary">
-                <Link to="/masuk?tab=sppg">
-                  <KeyRound className="h-4 w-4" />
-                  <span>Masuk Operator SPPG</span>
-                </Link>
-              </TouchButton>
-            </div>
-          </section>
         ) : !gateData ? (
           <SkeletonCard lines={4} />
         ) : (

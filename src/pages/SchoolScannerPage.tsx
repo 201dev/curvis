@@ -3,14 +3,14 @@ import { useQuery } from 'convex/react'
 import {
   CheckCircle2,
   ClipboardCheck,
-  KeyRound,
   QrCode,
   ShieldAlert,
   Utensils,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { LoginPage } from '@/pages/LoginPage'
 import { api } from '../../convex/_generated/api'
-import { formatRoleLabel, useAuth } from '@/app/authContext'
+import { useAuth } from '@/app/authContext'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { QrCameraScanner } from '@/components/QrCameraScanner'
 import { SchoolPrecheckForm } from '@/components/SchoolPrecheckForm'
@@ -38,6 +38,10 @@ export function SchoolScannerPage() {
     void navigate(`/scan/${encodeURIComponent(qrToken)}`)
   }
 
+  if (isConvexReady && !isLoadingUser && !isSchoolPic) {
+    return <LoginPage portal="school" />
+  }
+
   return (
     <main className="site-container py-6 sm:py-8">
       <div className="mx-auto max-w-4xl space-y-5">
@@ -46,33 +50,8 @@ export function SchoolScannerPage() {
             title="Layanan data sedang tidak terhubung"
             description="Muat ulang halaman beberapa saat lagi."
           />
-        ) : isLoadingUser ? (
+        ) : isLoadingUser || !user ? (
           <SkeletonCard lines={3} />
-        ) : !isSchoolPic ? (
-          <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-            <p className="text-xs font-semibold uppercase tracking-widest text-safe">
-              Layanan Sekolah &amp; UKS
-            </p>
-            <h1 className="mt-1.5 text-2xl font-bold text-primary">
-              Pemeriksaan Penerimaan Makanan (SajiCheck 15 Detik)
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-              {user
-                ? `Anda sedang masuk sebagai ${formatRoleLabel(user.role)} (${user.entityCode}). Halaman pemeriksaan penerimaan makanan ini dikhususkan untuk akun PIC Sekolah.`
-                : 'Masuk dengan akun PIC Sekolah (pilih satuan pendidikan dan PIN) untuk memindai QR pengiriman, mengisi SajiCheck 15 detik, dan mencatat skor PCI.'}
-            </p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <TouchButton asChild variant="primary">
-                <Link to="/masuk?tab=school">
-                  <KeyRound className="h-4 w-4" />
-                  <span>Masuk PIC Sekolah</span>
-                </Link>
-              </TouchButton>
-              <TouchButton asChild variant="secondary">
-                <Link to="/transparansi">Lihat Papan Transparansi</Link>
-              </TouchButton>
-            </div>
-          </section>
         ) : (
           <>
             <section className="rounded-2xl border border-safe-border bg-safe-bg p-5">
