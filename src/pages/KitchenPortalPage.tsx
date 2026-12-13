@@ -82,7 +82,7 @@ export function KitchenPortalPage() {
           sizeKb: Math.round(meta.sizeBytes / 1024),
         }
       })
-      toast.success('Foto pendukung Hak Jawab siap (WebP bebas EXIF).')
+      toast.success('Foto pendukung siap. Metadata foto telah dihapus.')
     } catch (err) {
       toast.error(getConvexErrorMessage(err, 'Gagal memproses foto pendukung.'))
     } finally {
@@ -480,7 +480,7 @@ export function KitchenPortalPage() {
                     </div>
                     <div>
                       <span className="block text-xs font-bold text-primary">
-                        Foto Pendukung Klarifikasi (Opsional, WebP ≤300 KB bebas EXIF)
+                        Foto pendukung klarifikasi (opsional)
                       </span>
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
                         <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-primary/40 bg-background px-3.5 text-xs font-semibold text-primary hover:bg-secondary">

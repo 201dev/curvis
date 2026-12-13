@@ -428,7 +428,7 @@ export function SchoolPrecheckForm({
       }
     })
     toast.success(
-      `Foto ompreng siap (${Math.round(meta.sizeBytes / 1024)} KB WebP · EXIF 100% dihapus).`,
+      `Foto ompreng siap (${Math.round(meta.sizeBytes / 1024)} KB · metadata dihapus).`,
     )
   }
 
@@ -741,7 +741,7 @@ export function SchoolPrecheckForm({
                   reportType === type
                     ? type === 'SYMPTOMATIC'
                       ? 'border-critical bg-critical-bg text-critical'
-                      : 'border-[#2378bd] bg-[#e2f3ff] text-[#134d80] ring-1 ring-[#2378bd]'
+                      : 'portal-choice-active'
                     : 'border-border bg-card text-muted-foreground',
                 )}
               >
@@ -846,7 +846,7 @@ export function SchoolPrecheckForm({
                   className={cn(
                     'min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition',
                     pciBreakdown.animalProtein === opt.value
-                      ? 'border-[#2378bd] bg-[#e2f3ff] text-[#134d80] ring-1 ring-[#2378bd]'
+                      ? 'portal-choice-active'
                       : 'border-border bg-background text-foreground hover:bg-secondary',
                   )}
                 >
@@ -876,7 +876,7 @@ export function SchoolPrecheckForm({
                       className={cn(
                         'min-h-11 rounded-xl border px-2 text-xs font-semibold transition',
                         pciBreakdown[key] === opt.value
-                          ? 'border-[#2378bd] bg-[#e2f3ff] text-[#134d80] ring-1 ring-[#2378bd]'
+                          ? 'portal-choice-active'
                           : 'border-border bg-background text-foreground hover:bg-secondary',
                       )}
                     >
@@ -900,7 +900,7 @@ export function SchoolPrecheckForm({
                   className={cn(
                     'min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition',
                     pciBreakdown.fruit === opt.value
-                      ? 'border-[#2378bd] bg-[#e2f3ff] text-[#134d80] ring-1 ring-[#2378bd]'
+                      ? 'portal-choice-active'
                       : 'border-border bg-background text-foreground hover:bg-secondary',
                   )}
                 >

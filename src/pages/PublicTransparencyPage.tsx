@@ -157,7 +157,11 @@ export function PublicTransparencyPage() {
   }
 
   const hasFilters = Boolean(
-    districtFilter || statusFilter !== 'ALL' || conditionFilter !== 'ALL' || pciFilter !== 'ALL',
+    districtFilter ||
+    statusFilter !== 'ALL' ||
+    conditionFilter !== 'ALL' ||
+    pciFilter !== 'ALL' ||
+    onlySelectedKitchenCards,
   )
 
   return (
@@ -434,14 +438,16 @@ export function PublicTransparencyPage() {
                 <h2 className="text-xl font-extrabold tracking-tight">
                   Laporan warga ({board.recentPublicReports.length})
                 </h2>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  UKS meninjau setiap laporan anonim. Lihat {board.summary.clarificationsCount}{' '}
-                  klarifikasi dapur di{' '}
-                  <Link className="font-bold text-curvis-blue-deep underline" to="#komparator">
-                    Janji vs. Saji
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+                  <p>UKS meninjau setiap laporan anonim.</p>
+                  <Link
+                    className="inline-flex min-h-11 items-center gap-1.5 font-bold text-[#155f9f] hover:underline"
+                    to="#komparator"
+                  >
+                    <MessageSquareQuote size={17} />
+                    Lihat klarifikasi dapur ({board.summary.clarificationsCount})
                   </Link>
-                  .
-                </p>
+                </div>
 
                 {board.recentPublicReports.length === 0 ? (
                   <EmptyState

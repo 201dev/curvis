@@ -161,7 +161,7 @@ export function AnonymousReportModal({
 
         {/* Step 1: 3 Objective Categories */}
         <div>
-          <p className="text-xs font-bold text-primary">1. Pilih Kategori Observasi</p>
+          <p className="text-xs font-bold text-primary">1. Pilih kategori laporan</p>
           <div className="mt-2 grid gap-2">
             {PUBLIC_REPORT_CATEGORIES.map((item) => {
               const selected = item.category === category
@@ -177,7 +177,7 @@ export function AnonymousReportModal({
                   className={cn(
                     'flex min-h-12 flex-col items-start rounded-xl border p-3 text-left transition',
                     selected
-                      ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                      ? 'portal-choice-active'
                       : 'border-border bg-background hover:bg-secondary/60',
                   )}
                 >
@@ -193,7 +193,7 @@ export function AnonymousReportModal({
 
         {/* Step 2: Structured Objective Note Tag (Zero Free-Text Defamation) */}
         <div>
-          <p className="text-xs font-bold text-primary">2. Pilih Rincian Temuan Objektif</p>
+          <p className="text-xs font-bold text-primary">2. Pilih kondisi yang diamati</p>
           <div className="mt-2 space-y-1.5">
             {activeCategorySpec.notes.map((note) => {
               const selected = note.code === effectiveNoteCode

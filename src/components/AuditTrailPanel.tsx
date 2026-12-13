@@ -372,7 +372,7 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
                 className={cn(
                   'min-h-11 rounded-xl border px-3 text-xs font-bold transition',
                   categoryFilter === item.value
-                    ? 'border-[#2378bd] bg-[#e2f3ff] text-[#134d80]'
+                    ? 'portal-choice-active'
                     : 'border-border bg-card text-muted-foreground hover:bg-secondary',
                 )}
               >

@@ -151,7 +151,7 @@ export function BatchPassportForm({
           return uploaded
         })
         toast.success(
-          `Foto menu acuan siap (${Math.round(uploaded.meta.sizeBytes / 1024)} KB · EXIF dihapus).`,
+          `Foto menu acuan siap (${Math.round(uploaded.meta.sizeBytes / 1024)} KB · metadata dihapus).`,
         )
       } else {
         setSamplePhoto((prev) => {
@@ -159,7 +159,7 @@ export function BatchPassportForm({
           return uploaded
         })
         toast.success(
-          `Foto Bank Sampel siap (${Math.round(uploaded.meta.sizeBytes / 1024)} KB · EXIF dihapus).`,
+          `Foto Bank Sampel siap (${Math.round(uploaded.meta.sizeBytes / 1024)} KB · metadata dihapus).`,
         )
       }
     } catch (err) {
@@ -580,7 +580,7 @@ export function BatchPassportForm({
                     className="h-14 w-14 rounded-md object-cover"
                   />
                   <div className="min-w-0 flex-1 text-[11px] text-safe">
-                    <p className="font-bold">Tervalidasi · EXIF Dihapus</p>
+                    <p className="font-bold">Foto siap · Metadata dihapus</p>
                     <p className="tabular-data">
                       {Math.round(refPhoto.meta.sizeBytes / 1024)} KB · {refPhoto.meta.width}×
                       {refPhoto.meta.height}px
