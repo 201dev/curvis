@@ -141,58 +141,61 @@ export function LoginPage() {
   const secretLabel = isSchool ? 'PIN sekolah' : 'Kata sandi'
 
   return (
-    <main className="site-container flex min-h-svh flex-1 flex-col justify-between py-5 sm:py-7">
-      <div className="mx-auto flex w-full max-w-[66rem] items-center justify-between gap-3">
-        <Link
-          to="/"
-          aria-label="Beranda Curvis"
-          className="inline-flex min-h-11 items-center rounded-lg"
-        >
-          <img
-            src="/brand/curvis-logo-color.svg"
-            width={121}
-            height={32}
-            alt="Curvis"
-            className="block h-7 w-auto sm:h-8"
-          />
-        </Link>
-        <Link
-          to="/"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-curvis-slate transition-colors hover:bg-curvis-sky-end hover:text-curvis-ink"
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          <span>Kembali ke Beranda</span>
-        </Link>
+    <div className="relative flex min-h-svh flex-1 flex-col overflow-x-clip bg-[linear-gradient(180deg,#eef7ff_0%,#f7fbff_46%,#e7f4fd_100%)]">
+      <div className="site-container relative z-10 pt-4 sm:pt-6">
+        <div className="mx-auto flex w-full max-w-[66rem] items-center justify-between gap-3">
+          <Link
+            to="/"
+            aria-label="Beranda Curvis"
+            className="inline-flex min-h-11 items-center rounded-lg"
+          >
+            <img
+              src="/brand/curvis-logo-color.svg"
+              width={121}
+              height={32}
+              alt="Curvis"
+              className="block h-7 w-auto sm:h-8"
+            />
+          </Link>
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white/70 px-3.5 text-sm font-bold text-curvis-slate ring-1 ring-curvis-secondary-lip/70 backdrop-blur-xs transition-colors hover:bg-white hover:text-curvis-ink"
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            <span>Kembali ke Beranda</span>
+          </Link>
+        </div>
       </div>
 
-      <div className="mx-auto my-auto grid w-full max-w-[66rem] items-center gap-6 py-6 md:grid-cols-[1fr_1.1fr] md:gap-9 md:py-10 lg:gap-20">
-        <div className="flex items-center justify-between gap-2 md:flex-col md:text-center">
-          <div aria-hidden="true" className="relative order-last w-24 shrink-0 md:order-first md:mb-6 md:aspect-[1.4] md:w-full">
-            <img
-              src="/illustrations/pond.svg"
-              width={1266}
-              height={527}
-              alt=""
-              className="absolute bottom-0 hidden w-full md:block"
-            />
-            <img
-              key={role.mascot}
-              src={`/illustrations/${role.mascot}.svg`}
-              width={role.mascotWidth}
-              height={role.mascotHeight}
-              alt=""
-              className="curvis-hero-mascot-enter relative mx-auto h-24 w-auto md:h-auto md:w-[57%]"
-            />
+      <main className="site-container relative z-10 flex flex-1 items-center py-5 sm:py-7 lg:py-8">
+        <div className="mx-auto grid w-full max-w-[66rem] items-center gap-6 md:grid-cols-[1fr_1.1fr] md:gap-9 lg:gap-16">
+          <div className="flex items-center justify-between gap-2 md:flex-col md:text-center">
+            <div aria-hidden="true" className="relative order-last w-24 shrink-0 md:order-first md:mb-5 md:aspect-[1.4] md:w-full md:max-w-[24rem]">
+              <img
+                src="/illustrations/pond.svg"
+                width={1266}
+                height={527}
+                alt=""
+                className="absolute bottom-0 hidden w-full md:block"
+              />
+              <img
+                key={role.mascot}
+                src={`/illustrations/${role.mascot}.svg`}
+                width={role.mascotWidth}
+                height={role.mascotHeight}
+                alt=""
+                className="curvis-hero-mascot-enter relative mx-auto h-24 w-auto md:h-auto md:w-[57%]"
+              />
+            </div>
+            <div>
+              <h1 className="portal-title">{role.title}</h1>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground lg:text-base">
+                {role.description}
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="portal-title">{role.title}</h1>
-            <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground lg:text-base">
-              {role.description}
-            </p>
-          </div>
-        </div>
 
-        <section className="portal-panel p-5 pb-6 sm:p-8 lg:p-10">
+          <section className="portal-panel p-5 pb-6 shadow-[0_3px_0_#d6e4f1,0_18px_42px_rgba(21,41,66,0.10)] sm:p-8 lg:p-9">
           <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">Masuk ke Curvis</h2>
           {user && (
             <div className="mt-4 rounded-2xl bg-curvis-sky-mid p-3 text-sm">
@@ -304,18 +307,59 @@ export function LoginPage() {
               </form>
             </Tabs.Content>
           </Tabs.Root>
-          <div className="mt-7 border-t border-border pt-2 text-center text-sm">
-            <Link to="/transparansi" className="inline-flex min-h-11 items-center gap-2 font-bold text-curvis-blue-deep hover:underline">
-              Lihat papan publik tanpa masuk <ArrowRight size={16} />
-            </Link>
-          </div>
-        </section>
-      </div>
+            <div className="mt-7 border-t border-border pt-2 text-center text-sm">
+              <Link to="/transparansi" className="inline-flex min-h-11 items-center gap-2 font-bold text-curvis-blue-deep hover:underline">
+                Lihat papan publik tanpa masuk <ArrowRight size={16} />
+              </Link>
+            </div>
+          </section>
+        </div>
+      </main>
 
-      <p className="mx-auto w-full max-w-[66rem] text-center text-xs text-muted-foreground">
-        © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan merupakan
-        data simulasi.
-      </p>
-    </main>
+      <div className="pointer-events-none relative -mt-2 w-full select-none md:-mt-10 lg:-mt-14">
+        <div className="relative h-[10.5rem] w-full overflow-hidden sm:h-[13rem] md:h-[16rem] lg:h-[19.5rem]">
+          <img
+            src="/illustrations/cta-school-scene.webp"
+            width={1440}
+            height={467}
+            alt=""
+            aria-hidden="true"
+            className="block h-full w-full object-cover object-[24%_bottom] md:object-bottom"
+            decoding="async"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-12 bg-[linear-gradient(180deg,#e7f4fd_0%,transparent_100%)]"
+          />
+        </div>
+
+        <div className="landing-footer-surface text-curvis-footer-ink">
+          <div aria-hidden="true" className="w-full overflow-hidden">
+            <div className="curvis-anim-footer-wave">
+              <img
+                src="/illustrations/footer-wave.svg"
+                width={1513}
+                height={8}
+                alt=""
+                className="block h-2 w-[1513px] shrink-0"
+                decoding="async"
+              />
+              <img
+                src="/illustrations/footer-wave.svg"
+                width={1513}
+                height={8}
+                alt=""
+                className="block h-2 w-[1513px] shrink-0"
+                decoding="async"
+              />
+            </div>
+          </div>
+          <p className="site-container py-3 text-center text-xs font-medium text-curvis-footer-ink">
+            © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan
+            merupakan data simulasi.
+          </p>
+        </div>
+      </div>
+    </div>
   )
 }
