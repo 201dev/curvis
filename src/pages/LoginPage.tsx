@@ -182,8 +182,8 @@ export function LoginPage() {
         </div>
       </div>
 
-      <div className="site-container relative z-10 pt-4 sm:pt-6">
-        <div className="mx-auto flex w-full max-w-[58rem] items-center justify-between gap-3">
+      <div className="relative z-10 mx-auto w-full max-w-[84rem] px-5 pt-4 sm:px-8 sm:pt-6 lg:px-12">
+        <div className="flex w-full items-center justify-between gap-3">
           <Link
             to="/"
             aria-label="Beranda Curvis"
@@ -199,7 +199,7 @@ export function LoginPage() {
           </Link>
           <Link
             to="/"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white/85 px-3.5 text-sm font-bold text-curvis-slate shadow-xs ring-1 ring-curvis-secondary-lip/80 backdrop-blur-xs transition-colors hover:bg-white hover:text-curvis-ink"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-bold text-curvis-slate transition-colors hover:text-curvis-ink"
           >
             <ArrowLeft size={16} aria-hidden="true" />
             <span>Kembali ke Beranda</span>
