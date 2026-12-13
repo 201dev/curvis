@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { LogOut, Menu, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
+import { useNearViewport } from '@/components/landing/useScrollMotion'
 import { LivePulseIndicator } from '@/components/ui/SemanticBadge'
 import { cn } from '@/lib/utils'
 import '@/portal.css'
@@ -9,6 +10,29 @@ import '@/portal.css'
 const SchoolHoldOverlay = lazy(() =>
   import('@/components/SchoolHoldOverlay').then((m) => ({ default: m.SchoolHoldOverlay })),
 )
+
+function ScenicFooterScene() {
+  const { ref, near } = useNearViewport<HTMLDivElement>('320px 0px')
+
+  return (
+    <div
+      ref={ref}
+      className="h-[15rem] w-full overflow-hidden bg-[#e7f4fd] sm:h-[18rem] md:aspect-[1440/467] md:h-auto"
+    >
+      {near && (
+        <img
+          src="/illustrations/cta-school-scene.webp"
+          width={1440}
+          height={467}
+          alt="Pemandangan gedung sekolah, taman bermain, dapur SPPG, dan pantulan air di tepi perairan"
+          className="block h-full w-full object-cover object-[24%_center] md:object-center"
+          loading="lazy"
+          decoding="async"
+        />
+      )}
+    </div>
+  )
+}
 
 const NAV_ITEMS = [
   { to: '/transparansi', label: 'Publik' },
@@ -249,19 +273,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       {!isCompactFooter ? (
-        <footer
-          className={cn(
-            'curvis-footer-below-fold text-curvis-footer-ink',
-            !isLanding && 'mt-8',
-          )}
-        >
+        <footer className={cn('text-curvis-footer-ink', !isLanding && 'mt-8')}>
           {!isLanding && (
             <div
               aria-hidden="true"
-              className="h-10 w-full bg-[linear-gradient(180deg,transparent_0%,rgba(155,212,248,0.42)_55%,var(--curvis-footer-top)_100%)]"
+              className="h-14 w-full bg-[linear-gradient(180deg,transparent_0%,#e7f4fd_100%)]"
             />
           )}
-          <div className="landing-footer-surface">
+          <ScenicFooterScene />
+          <div className="curvis-footer-below-fold landing-footer-surface">
             <div aria-hidden="true" className="w-full overflow-hidden">
               <div className="curvis-anim-footer-wave">
                 <img
