@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { LogOut, Menu, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
+import { useNearViewport } from '@/components/landing/useScrollMotion'
 import { LivePulseIndicator } from '@/components/ui/SemanticBadge'
 import { cn } from '@/lib/utils'
 import '@/portal.css'
@@ -9,6 +10,29 @@ import '@/portal.css'
 const SchoolHoldOverlay = lazy(() =>
   import('@/components/SchoolHoldOverlay').then((m) => ({ default: m.SchoolHoldOverlay })),
 )
+
+function ScenicFooterScene() {
+  const { ref, near } = useNearViewport<HTMLDivElement>('320px 0px')
+
+  return (
+    <div
+      ref={ref}
+      className="h-[15rem] w-full overflow-hidden bg-[#e7f4fd] sm:h-[18rem] md:aspect-[1440/467] md:h-auto"
+    >
+      {near && (
+        <img
+          src="/illustrations/cta-school-scene.webp"
+          width={1440}
+          height={467}
+          alt="Pemandangan gedung sekolah, taman bermain, dapur SPPG, dan pantulan air di tepi perairan"
+          className="block h-full w-full object-cover object-[24%_center] md:object-center"
+          loading="lazy"
+          decoding="async"
+        />
+      )}
+    </div>
+  )
+}
 
 const NAV_ITEMS = [
   { to: '/transparansi', label: 'Publik' },
@@ -53,6 +77,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const menuButtonRef = useRef<HTMLButtonElement>(null)
 
   const isLanding = pathname === '/'
+  const isLogin = pathname === '/masuk'
+  const isCompactFooter = pathname.startsWith('/scan/')
   const mobileMenuOpen = openMenuPath === pathname
   const closeMobileMenu = () => setOpenMenuPath(null)
   const toggleMobileMenu = () =>
@@ -84,7 +110,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         Lewati ke konten utama
       </a>
 
-      <header className="sticky top-0 z-30 border-b border-curvis-hairline bg-curvis-surface/95 backdrop-blur">
+      {!isLogin && (
+        <header className="sticky top-0 z-30 border-b border-curvis-hairline bg-curvis-surface/95 backdrop-blur">
         <div className="landing-container flex h-[4.25rem] items-center justify-between gap-3 md:h-[5.25rem]">
           <Link
             to="/"
@@ -236,6 +263,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         )}
       </header>
+      )}
 
       {isConvexReady && user?.role === 'school_pic' && (
         <Suspense fallback={null}>
@@ -243,82 +271,98 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Suspense>
       )}
 
-      <div id="main-content" className="flex-1">
+      <div id="main-content" className={cn('flex-1', isLogin && 'flex flex-col')}>
         {children}
       </div>
 
-      {isLanding ? (
-        <footer className="curvis-footer-below-fold landing-footer-surface text-curvis-footer-ink">
-          <div aria-hidden="true" className="w-full overflow-hidden">
-            <div className="curvis-anim-footer-wave">
-              <img
-                src="/illustrations/footer-wave.svg"
-                width={1513}
-                height={8}
-                alt=""
-                className="block h-2 w-[1513px] shrink-0 select-none"
-                loading="lazy"
-              />
-              <img
-                src="/illustrations/footer-wave.svg"
-                width={1513}
-                height={8}
-                alt=""
-                className="block h-2 w-[1513px] shrink-0 select-none"
-                loading="lazy"
-              />
-            </div>
-          </div>
-
-          <div className="landing-container pt-10 pb-9 md:pt-12 md:pb-10">
-            <div className="mx-auto max-w-[68rem]">
-              <div className="grid gap-10 md:grid-cols-12 md:gap-8">
-                <div className="md:col-span-5">
-                  <Link
-                    to="/"
-                    className="inline-flex items-center rounded-lg"
-                    aria-label="Beranda Curvis"
-                  >
-                    <img
-                      src="/brand/curvis-logo-dark.svg"
-                      width={187}
-                      height={49}
-                      alt="Curvis"
-                      className="block h-10 w-auto sm:h-[3.0625rem]"
-                      loading="lazy"
-                    />
-                  </Link>
-                  <p className="mt-4 text-[0.9375rem] font-bold leading-snug text-curvis-footer-ink">
-                    Tahan sebelum dimakan, transparan setiap hari.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7 md:pt-2">
-                  {FOOTER_COLUMNS.map((col) => (
-                    <div key={col.title}>
-                      <h2 className="text-sm font-bold text-curvis-footer-ink">{col.title}</h2>
-                      <ul className="mt-3.5 space-y-2.5 text-sm text-curvis-footer-ink">
-                        {col.links.map((item) => (
-                          <li key={item.label}>
-                            <Link
-                              to={item.to}
-                              className="inline-block rounded-sm py-0.5 transition-opacity hover:underline hover:opacity-80"
-                            >
-                              {item.label}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
+      {isLogin ? null : !isCompactFooter ? (
+        <footer className={cn('text-curvis-footer-ink', !isLanding && 'mt-8')}>
+          {!isLanding && (
+            <div
+              aria-hidden="true"
+              className="h-14 w-full bg-[linear-gradient(180deg,transparent_0%,#e7f4fd_100%)]"
+            />
+          )}
+          <ScenicFooterScene />
+          <div className="curvis-footer-below-fold landing-footer-surface">
+            <div aria-hidden="true" className="w-full overflow-hidden">
+              <div className="curvis-anim-footer-wave">
+                <img
+                  src="/illustrations/footer-wave.svg"
+                  width={1513}
+                  height={8}
+                  alt=""
+                  className="block h-2 w-[1513px] shrink-0 select-none"
+                  loading="lazy"
+                />
+                <img
+                  src="/illustrations/footer-wave.svg"
+                  width={1513}
+                  height={8}
+                  alt=""
+                  className="block h-2 w-[1513px] shrink-0 select-none"
+                  loading="lazy"
+                />
               </div>
+            </div>
 
-              <div className="mt-11 border-t border-[var(--curvis-footer-divider)] pt-5 text-[0.8125rem] text-curvis-footer-ink">
-                <p>
-                  © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan
-                  merupakan data simulasi.
-                </p>
+            <div className="landing-container pt-10 pb-9 md:pt-12 md:pb-10">
+              <div className="mx-auto max-w-[68rem]">
+                <div className="grid gap-10 md:grid-cols-12 md:gap-8">
+                  <div className="md:col-span-5">
+                    <Link
+                      to="/"
+                      className="inline-flex items-center rounded-lg"
+                      aria-label="Beranda Curvis"
+                    >
+                      <img
+                        src="/brand/curvis-logo-dark.svg"
+                        width={187}
+                        height={49}
+                        alt="Curvis"
+                        className="block h-10 w-auto sm:h-[3.0625rem]"
+                        loading="lazy"
+                      />
+                    </Link>
+                    <p className="mt-4 text-[0.9375rem] font-bold leading-snug text-curvis-footer-ink">
+                      Tahan sebelum dimakan, transparan setiap hari.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7 md:pt-2">
+                    {FOOTER_COLUMNS.map((col) => (
+                      <div key={col.title}>
+                        <h2 className="text-sm font-bold text-curvis-footer-ink">{col.title}</h2>
+                        <ul className="mt-3.5 space-y-2.5 text-sm text-curvis-footer-ink">
+                          {col.links.map((item) => (
+                            <li key={item.label}>
+                              <Link
+                                to={item.to}
+                                className="inline-block rounded-sm py-0.5 transition-opacity hover:underline hover:opacity-80"
+                              >
+                                {item.label}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-11 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--curvis-footer-divider)] pt-5 text-[0.8125rem] text-curvis-footer-ink">
+                  <p>
+                    © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan
+                    merupakan data simulasi.
+                  </p>
+                  {!isLanding && (
+                    <LivePulseIndicator
+                      tone={isConvexReady ? 'safe' : 'caution'}
+                      label={isConvexReady ? 'Pemantauan Aktif' : 'Mode Luring'}
+                      className="rounded-full bg-white/75 px-3 py-1 text-curvis-ink ring-1 ring-white/60"
+                    />
+                  )}
+                </div>
               </div>
             </div>
           </div>
