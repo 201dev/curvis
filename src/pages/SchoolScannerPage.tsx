@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from 'convex/react'
 import { CheckCircle2, ClipboardCheck, QrCode, ShieldAlert, Utensils } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
-import { LoginPage } from '@/pages/LoginPage'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { api } from '../../convex/_generated/api'
 import { useAuth } from '@/app/authContext'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
@@ -33,7 +32,7 @@ export function SchoolScannerPage() {
   }
 
   if (isConvexReady && !isLoadingUser && !isSchoolPic) {
-    return <LoginPage portal="school" />
+    return <Navigate to="/masuk?tab=school" replace />
   }
 
   return (

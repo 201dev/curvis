@@ -11,8 +11,8 @@ import {
   CookingPot,
   X,
 } from 'lucide-react'
+import { Navigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { LoginPage } from '@/pages/LoginPage'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { getConvexErrorMessage, useAuth } from '@/app/authContext'
@@ -135,7 +135,7 @@ export function KitchenPortalPage() {
   )
 
   if (isConvexReady && !isLoadingUser && !isOperator) {
-    return <LoginPage portal="sppg" />
+    return <Navigate to="/masuk?tab=sppg" replace />
   }
 
   return (
