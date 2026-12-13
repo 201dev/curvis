@@ -17,7 +17,7 @@ function ScenicFooterScene() {
   return (
     <div
       ref={ref}
-      className="h-[15rem] w-full overflow-hidden bg-[#e7f4fd] sm:h-[18rem] md:aspect-[1440/467] md:h-auto"
+      className="relative h-[15rem] w-full overflow-hidden bg-[#e7f4fd] sm:h-[18rem] md:aspect-[1440/467] md:h-auto"
     >
       {near && (
         <img
@@ -29,6 +29,11 @@ function ScenicFooterScene() {
           loading="lazy"
           decoding="async"
         />
+      )}
+      {near && (
+        <div className="footer-swim" aria-hidden="true">
+          <img src="/illustrations/vico-swim.svg" width={150} height={104} alt="" />
+        </div>
       )}
     </div>
   )

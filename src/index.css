@@ -320,6 +320,38 @@
     transform: translate3d(0, 0, 0) scale(1);
   }
 
+  .footer-swim {
+    --swimmer-width: max(5.5rem, 10.42%);
+    --swim-cycle: 32s;
+    position: absolute;
+    inset: auto 0 4%;
+    pointer-events: none;
+    animation: swim-across var(--swim-cycle) cubic-bezier(.12, 0, .88, 1) infinite;
+  }
+
+  .footer-swim img {
+    width: var(--swimmer-width);
+    animation: swim-turn var(--swim-cycle) ease-in-out infinite;
+  }
+
+  @keyframes swim-across {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(calc(100% - var(--swimmer-width))); }
+  }
+
+  @keyframes swim-turn {
+    0%, 100% { transform: scale(.8, 1.04); }
+    1%, 49% { transform: scale(1); }
+    49.99% { transform: scale(.8, 1.04); animation-timing-function: step-end; }
+    50% { transform: scale(-.8, 1.04); }
+    51%, 99% { transform: scale(-1, 1); }
+    99.99% { transform: scale(-.8, 1.04); animation-timing-function: step-end; }
+  }
+
+  @media (width < 768px) {
+    .footer-swim { --swim-cycle: 16s; }
+  }
+
   /* Footer wave: exact 2x28px scallop period for zero-seam infinite drift */
   @keyframes curvis-footer-wave-drift {
     from {
