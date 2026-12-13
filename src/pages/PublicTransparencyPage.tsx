@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useQuery } from 'convex/react'
 import {
   CheckCircle2,
@@ -13,10 +13,15 @@ import {
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { useAuth } from '@/app/authContext'
-import { AnonymousReportModal } from '@/components/AnonymousReportModal'
 import { JanjiVsSajiCard } from '@/components/JanjiVsSajiCard'
-import { SemarangCivicMap } from '@/components/SemarangCivicMap'
 import { EmptyState, SemanticBadge, SkeletonCard, TouchButton } from '@/components/ui'
+
+const SemarangCivicMap = lazy(() =>
+  import('@/components/SemarangCivicMap').then((m) => ({ default: m.SemarangCivicMap })),
+)
+const AnonymousReportModal = lazy(() =>
+  import('@/components/AnonymousReportModal').then((m) => ({ default: m.AnonymousReportModal })),
+)
 import type { SlhsStatus } from '@/lib/slhs'
 import {
   getPublicCategoryLabel,
@@ -323,13 +328,15 @@ export function PublicTransparencyPage() {
                 }
               />
             ) : (
-              <SemarangCivicMap
-                kitchens={filteredKitchens}
-                selectedKitchenId={activeKitchenId}
-                onSelectKitchen={(id) => setSelectedKitchenId(id)}
-                onOpenReport={(kId, sId) => handleOpenReport(kId, sId)}
-                nowMs={nowMs}
-              />
+              <Suspense fallback={<SkeletonCard lines={6} />}>
+                <SemarangCivicMap
+                  kitchens={filteredKitchens}
+                  selectedKitchenId={activeKitchenId}
+                  onSelectKitchen={(id) => setSelectedKitchenId(id)}
+                  onOpenReport={(kId, sId) => handleOpenReport(kId, sId)}
+                  nowMs={nowMs}
+                />
+              </Suspense>
             )}
 
             {/* Janji vs. Saji Visual Comparator Section */}
@@ -501,16 +508,20 @@ export function PublicTransparencyPage() {
               )}
             </section>
 
-            <AnonymousReportModal
-              key={`${reportModalOpen}:${reportTarget.kitchenId ?? ''}:${reportTarget.schoolId ?? ''}`}
-              open={reportModalOpen}
-              onOpenChange={setReportModalOpen}
-              kitchens={board.kitchens}
-              initialKitchenId={reportTarget.kitchenId}
-              initialSchoolId={reportTarget.schoolId}
-              initialDeliveryId={reportTarget.deliveryId}
-              isSandbox={isSandbox}
-            />
+            {reportModalOpen && (
+              <Suspense fallback={null}>
+                <AnonymousReportModal
+                  key={`${reportModalOpen}:${reportTarget.kitchenId ?? ''}:${reportTarget.schoolId ?? ''}`}
+                  open={reportModalOpen}
+                  onOpenChange={setReportModalOpen}
+                  kitchens={board.kitchens}
+                  initialKitchenId={reportTarget.kitchenId}
+                  initialSchoolId={reportTarget.schoolId}
+                  initialDeliveryId={reportTarget.deliveryId}
+                  isSandbox={isSandbox}
+                />
+              </Suspense>
+            )}
           </>
         )}
       </div>

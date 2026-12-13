@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useMutation } from 'convex/react'
 import {
   AlertTriangle,
@@ -15,8 +15,13 @@ import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { getConvexErrorMessage } from '@/app/authContext'
-import { PrivacyPhotoBlurEditor } from '@/components/PrivacyPhotoBlurEditor'
 import { stripExifAndCompressPhoto, type SanitizedPhotoResult } from '@/lib/imagePrivacy'
+
+const PrivacyPhotoBlurEditor = lazy(() =>
+  import('@/components/PrivacyPhotoBlurEditor').then((m) => ({
+    default: m.PrivacyPhotoBlurEditor,
+  })),
+)
 import {
   enqueueOfflinePrecheck,
   loadOfflinePrecheckQueue,
@@ -1018,12 +1023,16 @@ export function SchoolPrecheckForm({
           </div>
         )}
 
-        <PrivacyPhotoBlurEditor
-          file={rawPhotoFile}
-          open={blurEditorOpen}
-          onOpenChange={setBlurEditorOpen}
-          onConfirmSanitized={handleBlurConfirm}
-        />
+        {blurEditorOpen && rawPhotoFile && (
+          <Suspense fallback={null}>
+            <PrivacyPhotoBlurEditor
+              file={rawPhotoFile}
+              open={blurEditorOpen}
+              onOpenChange={setBlurEditorOpen}
+              onConfirmSanitized={handleBlurConfirm}
+            />
+          </Suspense>
+        )}
       </section>
 
       {/* Legal Attestation & Submit */}

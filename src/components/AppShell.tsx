@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { LogOut, Menu, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
-import { SchoolHoldOverlay } from '@/components/SchoolHoldOverlay'
 import { LivePulseIndicator } from '@/components/ui/SemanticBadge'
 import { cn } from '@/lib/utils'
+
+const SchoolHoldOverlay = lazy(() =>
+  import('@/components/SchoolHoldOverlay').then((m) => ({ default: m.SchoolHoldOverlay })),
+)
 
 const NAV_ITEMS = [
   { to: '/transparansi', label: 'Publik' },
@@ -230,7 +233,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <SchoolHoldOverlay />
+      {isConvexReady && user?.role === 'school_pic' && (
+        <Suspense fallback={null}>
+          <SchoolHoldOverlay />
+        </Suspense>
+      )}
 
       <div id="main-content" className="flex-1">
         {children}

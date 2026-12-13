@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery } from 'convex/react'
 import {
   Building2,
@@ -17,10 +17,15 @@ import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatRoleLabel, getConvexErrorMessage, useAuth, type SafeUser } from '@/app/authContext'
-import { AuditTrailPanel } from '@/components/AuditTrailPanel'
-import { BlastRadiusGraph } from '@/components/BlastRadiusGraph'
 import { IklChecklistGrid, SlhsStatusBadge } from '@/components/StatusBadge'
 import { EmptyState, SkeletonCard } from '@/components/ui'
+
+const AuditTrailPanel = lazy(() =>
+  import('@/components/AuditTrailPanel').then((m) => ({ default: m.AuditTrailPanel })),
+)
+const BlastRadiusGraph = lazy(() =>
+  import('@/components/BlastRadiusGraph').then((m) => ({ default: m.BlastRadiusGraph })),
+)
 import { getEffectiveSlhsStatus, type IklChecklist, type SlhsStatus } from '@/lib/slhs'
 import { cn, formatWib } from '@/lib/utils'
 
@@ -485,13 +490,17 @@ export function CommandCenterPage() {
             </div>
 
             {activeView === 'blast' ? (
-              <BlastRadiusGraph
-                isSandbox={isSandbox}
-                isRegulator={isRegulator}
-                sessionToken={sessionToken}
-              />
+              <Suspense fallback={<SkeletonCard lines={5} />}>
+                <BlastRadiusGraph
+                  isSandbox={isSandbox}
+                  isRegulator={isRegulator}
+                  sessionToken={sessionToken}
+                />
+              </Suspense>
             ) : activeView === 'audit' ? (
-              <AuditTrailPanel isSandbox={isSandbox} />
+              <Suspense fallback={<SkeletonCard lines={5} />}>
+                <AuditTrailPanel isSandbox={isSandbox} />
+              </Suspense>
             ) : (
               <>
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5">

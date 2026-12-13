@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Html5Qrcode } from 'html5-qrcode'
+import type { Html5Qrcode } from 'html5-qrcode'
 import { Camera, CameraOff, QrCode, Search } from 'lucide-react'
 import { extractQrToken } from '@/lib/qrToken'
 
@@ -51,6 +51,7 @@ export function QrCameraScanner({
         )
       }
 
+      const { Html5Qrcode } = await import('html5-qrcode')
       const scanner = new Html5Qrcode(regionId)
       scannerRef.current = scanner
 

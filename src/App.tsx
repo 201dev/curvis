@@ -2,7 +2,8 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from '@/app/authContext'
 import { AppShell } from '@/components/AppShell'
-import { EditorialCard, SkeletonCard, TouchButton } from '@/components/ui'
+import { EditorialCard } from '@/components/ui/EditorialCard'
+import { SkeletonCard } from '@/components/ui/EmptyState'
 import { LandingPage } from '@/pages/LandingPage'
 
 const BatchScanPage = lazy(() =>
@@ -49,9 +50,9 @@ function NotFoundPage() {
           Periksa kembali alamat halaman atau kembali ke beranda layanan Curvis.
         </p>
         <div className="mt-6 flex justify-center">
-          <TouchButton asChild variant="tactilePrimary">
-            <Link to="/">Kembali ke Beranda</Link>
-          </TouchButton>
+          <Link to="/" className="btn-tactile-primary min-h-12 px-5 text-sm">
+            Kembali ke Beranda
+          </Link>
         </div>
       </EditorialCard>
     </main>
@@ -70,9 +71,9 @@ function RequireConvexRoute({ children }: { children: ReactNode }) {
             pemeriksaan sekolah, dan riwayat audit secara langsung.
           </p>
           <div className="mt-6 flex justify-center">
-            <TouchButton asChild variant="tactilePrimary">
-              <Link to="/">Kembali ke Beranda</Link>
-            </TouchButton>
+            <Link to="/" className="btn-tactile-primary min-h-12 px-5 text-sm">
+              Kembali ke Beranda
+            </Link>
           </div>
         </EditorialCard>
       </main>
