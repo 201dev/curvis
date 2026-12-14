@@ -195,10 +195,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               }}
               className="flex min-h-11 shrink-0 items-center rounded-xl max-md:-translate-y-px md:ml-[26px] md:mr-px"
             >
-              <span className="btn-tactile-primary h-9 w-[86px] rounded-[10px] text-[0.8125rem] [-webkit-text-stroke:2px_var(--curvis-blue-deep)] [paint-order:stroke_fill] md:hidden">
+              <span className="btn-tactile-primary h-9 w-[86px] rounded-[10px] text-[0.8125rem] md:hidden">
                 Masuk
               </span>
-              <span className="btn-tactile-primary hidden h-10 w-[110px] rounded-xl text-sm [-webkit-text-stroke:2px_var(--curvis-blue-deep)] [paint-order:stroke_fill] md:inline-flex">
+              <span className="btn-tactile-primary hidden h-10 w-[110px] rounded-xl text-sm md:inline-flex">
                 Masuk
               </span>
             </Link>

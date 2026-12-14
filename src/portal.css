@@ -37,10 +37,6 @@
   cursor: pointer;
 }
 
-.portal :where(#main-content) .btn-tactile-primary, .portal-dialog .btn-tactile-primary {
-  color: #082541;
-}
-
 .portal :where(input:not([type=checkbox],[type=radio],[type=file],[type=range]), select, textarea),
 .portal-dialog :where(input:not([type=checkbox],[type=radio],[type=file],[type=range]), select, textarea) {
   min-height: 48px;
