@@ -64,13 +64,14 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>('')
+  const [schoolNpsn, setSchoolNpsn] = useState('')
   const [schoolPin, setSchoolPin] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const schools = useQuery(
     api.auth.listLoginSchools,
-    isConvexReady ? { isSandbox } : 'skip',
+    isConvexReady ? { isSandbox, npsn: schoolNpsn.trim() || undefined } : 'skip',
   )
 
   const effectiveSchoolId = useMemo(() => {
@@ -250,6 +251,8 @@ export function LoginPage() {
               >
                 {isSchool ? (
                   <div>
+                    <label htmlFor="school-npsn">Cari dengan NPSN</label>
+                    <input id="school-npsn" value={schoolNpsn} onChange={(e) => setSchoolNpsn(e.target.value)} inputMode="numeric" placeholder="Masukkan NPSN sekolah" className="mt-2 mb-4 w-full px-3 font-medium" />
                     <label htmlFor="school-select">Sekolah penerima</label>
                     <select
                       id="school-select"

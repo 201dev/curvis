@@ -38,6 +38,25 @@ async function expectConvexErrorCode(
 }
 
 describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG (Issues #27-#28)', () => {
+  it('keeps each kitchen average when another kitchen has over 250 newer checks', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(internal.seed.seedProduction, {})
+    const before = await t.query(api.transparency.getPublicBoard, { isSandbox: false })
+    const kitchen = before.kitchens.find((k) => k.avgPciScore !== null)!
+    const other = before.kitchens.find((k) => k._id !== kitchen._id)!
+    await t.run(async (ctx) => {
+      const example = (await ctx.db.query('schoolPrechecks').first())!
+      const { _id, _creationTime, ...data } = example
+      void _id
+      void _creationTime
+      for (let i = 0; i < 251; i++) {
+        await ctx.db.insert('schoolPrechecks', { ...data, kitchenId: other._id })
+      }
+    })
+    const after = await t.query(api.transparency.getPublicBoard, { isSandbox: false })
+    expect(after.kitchens.find((k) => k._id === kitchen._id)?.avgPciScore).toBe(kitchen.avgPciScore)
+  })
+
   it('serves Zero-Login Zero-PII board, hides internal LOCAL_HOLD from public, and filters by district/SLHS', async () => {
     const t = convexTest(schema, modules)
     await t.mutation(internal.seed.seedProduction, {})

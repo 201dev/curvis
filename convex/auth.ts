@@ -267,6 +267,7 @@ export const currentUser = query({
 export const listLoginSchools = query({
   args: {
     isSandbox: v.boolean(),
+    npsn: v.optional(v.string()),
   },
   returns: v.array(
     v.object({
@@ -278,7 +279,11 @@ export const listLoginSchools = query({
     }),
   ),
   handler: async (ctx, args) => {
-    const schools = await ctx.db
+    const npsn = args.npsn?.trim()
+    const schools = npsn ? (await ctx.db
+      .query('schools')
+      .withIndex('by_npsn', (q) => q.eq('npsn', npsn))
+      .take(10)).filter((school) => school.isSandbox === args.isSandbox) : await ctx.db
       .query('schools')
       .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
       .take(50)

@@ -232,6 +232,7 @@ export default defineSchema({
     .index('by_delivery', ['deliveryId'])
     .index('by_batch', ['batchId'])
     .index('by_school', ['schoolId'])
+    .index('by_kitchen', ['kitchenId'])
     .index('by_sandbox', ['isSandbox']),
 
   recallEvents: defineTable({
