@@ -3,7 +3,6 @@ import { LogOut, Menu, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
 import { useNearViewport } from '@/components/landing/useScrollMotion'
-import { LivePulseIndicator } from '@/components/ui/SemanticBadge'
 import { cn } from '@/lib/utils'
 import '@/portal.css'
 
@@ -84,7 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isLanding = pathname === '/'
   const isLogin = pathname === '/masuk'
   const activePath = pathname.startsWith('/scan/') ? '/sekolah' : pathname
-  const isCompactFooter = pathname.startsWith('/scan/')
+  const isCompactFooter = pathname.startsWith('/scan/') || (isLogin && !isConvexReady)
   const mobileMenuOpen = openMenuPath === pathname
   const closeMobileMenu = () => setOpenMenuPath(null)
   const toggleMobileMenu = () =>
@@ -278,7 +277,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      {isLogin ? null : !isCompactFooter ? (
+      {isLogin && isConvexReady ? null : !isCompactFooter ? (
         <footer className={cn('text-curvis-footer-ink', !isLanding && 'mt-8')}>
           {!isLanding && (
             <div
@@ -353,18 +352,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </div>
                 </div>
 
-                <div className="mt-11 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--curvis-footer-divider)] pt-5 text-[0.8125rem] text-curvis-footer-ink">
-                  <p>
-                    © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan
-                    merupakan data simulasi.
-                  </p>
-                  {!isLanding && (
-                    <LivePulseIndicator
-                      tone={isConvexReady ? 'safe' : 'caution'}
-                      label={isConvexReady ? 'Pemantauan Aktif' : 'Mode Luring'}
-                      className="rounded-full bg-white/75 px-3 py-1 text-curvis-ink ring-1 ring-white/60"
-                    />
-                  )}
+                <div className="mt-11 border-t border-[var(--curvis-footer-divider)] pt-5 text-[0.8125rem] text-curvis-footer-ink">
+                  <p>© 2026 Curvis</p>
                 </div>
               </div>
             </div>
@@ -372,24 +361,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </footer>
       ) : (
         <footer className="mt-auto border-t border-border bg-white">
-          <div className="site-container flex flex-wrap items-center justify-between gap-3 py-4 text-xs text-muted-foreground">
-            <div className="flex flex-wrap items-center gap-3">
-              <img
-                src="/brand/curvis-logo-color.svg"
-                width={121}
-                height={32}
-                alt="Curvis"
-                className="h-5 w-auto"
-                loading="lazy"
-              />
-              <p>
-                © 2026 Curvis · Semarang. Data entitas yang ditampilkan merupakan data simulasi.
-              </p>
-            </div>
-            <LivePulseIndicator
-              tone={isConvexReady ? 'safe' : 'caution'}
-              label={isConvexReady ? 'Pemantauan Aktif' : 'Mode Luring'}
-            />
+          <div className="site-container py-4 text-xs text-muted-foreground">
+            <p>© 2026 Curvis</p>
           </div>
         </footer>
       )}

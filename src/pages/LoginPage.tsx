@@ -337,8 +337,7 @@ export function LoginPage() {
       </main>
 
       <p className="site-container relative z-10 py-3 text-center text-xs font-medium text-curvis-footer-ink">
-        © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan merupakan
-        data simulasi.
+        © 2026 Curvis
       </p>
     </div>
   )
