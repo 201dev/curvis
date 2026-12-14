@@ -207,7 +207,8 @@
     background-color: var(--curvis-blue-hover);
   }
 
-  .btn-tactile-primary:active {
+  .btn-tactile-primary:active,
+  a:active > .btn-tactile-primary {
     transform: translateY(2px);
     box-shadow: var(--curvis-shadow-primary-active);
   }
