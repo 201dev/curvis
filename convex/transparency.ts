@@ -727,7 +727,7 @@ export const submitSppgClarification = mutation({
     }
 
     if (args.supportingPhotoId !== undefined) {
-      await validateStoredPhoto(ctx, args.supportingPhotoId)
+      await validateStoredPhoto(ctx, args.supportingPhotoId, user._id)
     }
 
     const now = Date.now()

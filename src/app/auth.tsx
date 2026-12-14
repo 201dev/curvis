@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useMutation, useQuery } from 'convex/react'
+import { useAction, useMutation, useQuery } from 'convex/react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { AuthContext, type AuthContextValue, type UserRole } from '@/app/authContext'
@@ -44,7 +44,7 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
   )
 
   const loginMutation = useMutation(api.auth.login)
-  const loginSchoolPicMutation = useMutation(api.auth.loginSchoolPic)
+  const loginSchoolPicMutation = useAction(api.auth.loginSchoolPic)
   const switchSandboxMutation = useMutation(api.auth.switchSandboxRole)
   const logoutMutation = useMutation(api.auth.logout)
 

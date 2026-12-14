@@ -1,0 +1,38 @@
+/// <reference types="vite/client" />
+import { convexTest } from 'convex-test'
+import { describe, expect, it } from 'vitest'
+import { sha256 } from '@noble/hashes/sha2.js'
+import { bytesToHex } from '@noble/hashes/utils.js'
+import { api, internal } from './_generated/api'
+import schema from './schema'
+import { testPhoto, testPhotoHash } from './testPhotos.test'
+import { validateStoredPhoto } from './media'
+
+const modules = import.meta.glob(['./**/*.ts', '!./**/*.test.ts'])
+
+describe('photo verification', () => {
+  it('rejects forged hashes, metadata and unverified files', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(internal.seed.seedProduction, {})
+    const user = await t.mutation(api.auth.login, { email: 'sppg01@curvis.sim', password: 'curvis-sppg01-demo' })
+    const store = async (bytes: Uint8Array<ArrayBuffer>) => t.run(async (ctx) => ctx.storage.store(new Blob([bytes], { type: 'image/webp' })))
+    const photoId = await store(testPhoto)
+    await expect(t.run((ctx) => validateStoredPhoto(ctx, photoId, user.user.userId))).rejects.toThrow()
+    const args = { sessionToken: user.sessionToken, storageId: photoId, clientSha256: '0'.repeat(64), exifStripped: true, width: 1, height: 1 }
+    await expect(t.action(api.media.verifyUploadedPhoto, args)).rejects.toThrow()
+
+    const withExif = new Uint8Array(testPhoto.length + 10)
+    withExif.set(testPhoto)
+    const view = new DataView(withExif.buffer)
+    view.setUint32(4, withExif.length - 8, true)
+    withExif.set(new TextEncoder().encode('EXIF'), testPhoto.length)
+    view.setUint32(testPhoto.length + 4, 2, true)
+    const exifId = await store(withExif)
+    await expect(t.action(api.media.verifyUploadedPhoto, { ...args, storageId: exifId, clientSha256: bytesToHex(sha256(withExif)) })).rejects.toThrow()
+
+    await t.action(api.media.verifyUploadedPhoto, { ...args, clientSha256: testPhotoHash })
+    await expect(t.run((ctx) => validateStoredPhoto(ctx, photoId, user.user.userId, testPhotoHash))).resolves.toBeDefined()
+    const other = await t.mutation(api.auth.login, { email: 'sppg02@curvis.sim', password: 'curvis-sppg02-demo' })
+    await expect(t.run((ctx) => validateStoredPhoto(ctx, photoId, other.user.userId, testPhotoHash))).rejects.toThrow()
+  })
+})

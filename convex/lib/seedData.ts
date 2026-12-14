@@ -496,6 +496,7 @@ export async function wipePartition(ctx: MutationCtx, isSandbox: boolean): Promi
   }
 
   const bySandboxTables = [
+    'verifiedPhotos',
     'reporterIdentities',
     'batchNonces',
     'schoolPrechecks',

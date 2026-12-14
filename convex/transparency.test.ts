@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
+import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { ConvexError, type Value } from 'convex/values'
 import { describe, expect, it } from 'vitest'
 import { api, internal } from './_generated/api'
@@ -40,6 +41,7 @@ async function expectConvexErrorCode(
 describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG (Issues #27-#28)', () => {
   it('keeps each kitchen average when another kitchen has over 250 newer checks', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedProduction, {})
     const before = await t.query(api.transparency.getPublicBoard, { isSandbox: false })
     const kitchen = before.kitchens.find((k) => k.avgPciScore !== null)!
@@ -59,6 +61,7 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
 
   it('serves Zero-Login Zero-PII board, hides internal LOCAL_HOLD from public, and filters by district/SLHS', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedProduction, {})
 
     // Trigger a single-school LOCAL_HOLD on B-SMG-01-ACTIVE
@@ -78,7 +81,7 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     })
     expect(firstDelivery).not.toBeNull()
 
-    const pic1 = await t.mutation(api.auth.loginSchoolPic, {
+    const pic1 = await t.action(api.auth.loginSchoolPic, {
       schoolId: firstDelivery!.schoolId,
       pin: '202601',
     })
@@ -132,6 +135,7 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
 
   it('accepts Zero-PII citizen reports without altering batch status, enforces Hak Jawab ownership, and keeps SHA-256 chain unbroken', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedProduction, {})
 
     const boardBefore = await t.query(api.transparency.getPublicBoard, { isSandbox: false })

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { useMutation } from 'convex/react'
+import { useAction, useMutation } from 'convex/react'
 import {
   Camera,
   CheckCircle2,
@@ -57,7 +57,7 @@ export function BatchPassportForm({
   onCreated: () => void
 }) {
   const generateUploadUrl = useMutation(api.media.generateUploadUrl)
-  const verifyUploadedPhoto = useMutation(api.media.verifyUploadedPhoto)
+  const verifyUploadedPhoto = useAction(api.media.verifyUploadedPhoto)
   const issueNonce = useMutation(api.batches.issueBatchNonce)
   const createBatch = useMutation(api.batches.createBatch)
 

@@ -1,6 +1,8 @@
 import { ConvexError, v } from 'convex/values'
+import { HOUR, RateLimiter } from '@convex-dev/rate-limiter'
 import type { Doc } from './_generated/dataModel'
-import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
+import { action, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
+import { components, internal } from './_generated/api'
 import { resolveAuth } from './lib/guards'
 import {
   SESSION_TTL_MS,
@@ -134,12 +136,34 @@ export const login = mutation({
 /**
  * Lightweight school_pic login bound to a school (NPSN) + hashed PIN (Issue #11 & #13).
  */
-export const loginSchoolPic = mutation({
+const schoolLoginLimiter = new RateLimiter(components.rateLimiter, {
+  schoolPin: { kind: 'token bucket', rate: 5, period: HOUR, capacity: 5 },
+})
+
+export const consumeSchoolLoginAttempt = internalMutation({
+  args: { schoolId: v.id('schools') },
+  returns: v.boolean(),
+  handler: async (ctx, args) => (await schoolLoginLimiter.limit(ctx, 'schoolPin', { key: args.schoolId })).ok,
+})
+
+export const loginSchoolPic = action({
+  args: { schoolId: v.id('schools'), pin: v.string() },
+  returns: authSessionValidator,
+  handler: async (ctx, args): Promise<{ sessionToken: string; expiresAt: number; user: Awaited<ReturnType<typeof buildSafeUser>> }> => {
+    const allowed: boolean = await ctx.runMutation(internal.auth.consumeSchoolLoginAttempt, { schoolId: args.schoolId })
+    if (!allowed) throw new ConvexError({ code: 'RATE_LIMITED', status: 429, message: 'Terlalu banyak percobaan. Silakan coba lagi nanti.' })
+    const session: { sessionToken: string; expiresAt: number; user: Awaited<ReturnType<typeof buildSafeUser>> } | null = await ctx.runMutation(internal.auth.loginSchoolPicInternal, args)
+    if (!session) throw new ConvexError({ code: 'INVALID_CREDENTIALS', status: 401, message: 'PIN PIC Sekolah tidak cocok untuk sekolah yang dipilih.' })
+    return session
+  },
+})
+
+export const loginSchoolPicInternal = internalMutation({
   args: {
     schoolId: v.id('schools'),
     pin: v.string(),
   },
-  returns: authSessionValidator,
+  returns: v.union(authSessionValidator, v.null()),
   handler: async (ctx, args) => {
     const cleanedPin = args.pin.trim()
     const identities = await ctx.db
@@ -159,21 +183,7 @@ export const loginSchoolPic = mutation({
       }
     }
 
-    if (!matchedUser) {
-      throw new ConvexError({
-        code: 'INVALID_CREDENTIALS',
-        status: 401,
-        message: 'PIN PIC Sekolah tidak cocok untuk sekolah yang dipilih.',
-      })
-    }
-
-    if (matchedUser.status === 'suspended') {
-      throw new ConvexError({
-        code: 'ACCOUNT_SUSPENDED',
-        status: 403,
-        message: 'Akun PIC sekolah ini sedang ditangguhkan.',
-      })
-    }
+    if (!matchedUser || matchedUser.status === 'suspended') return null
 
     if (!isModernPasswordHash(matchedUser.passwordHash)) {
       await ctx.db.patch(matchedUser._id, {

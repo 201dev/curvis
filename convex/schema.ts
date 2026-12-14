@@ -58,12 +58,19 @@ export default defineSchema({
     .index('by_token_hash', ['tokenHash'])
     .index('by_user', ['userId']),
 
+  verifiedPhotos: defineTable({
+    storageId: v.id('_storage'),
+    userId: v.id('users'),
+    sha256: v.string(),
+    isSandbox: v.boolean(),
+  }).index('by_storage', ['storageId']).index('by_sandbox', ['isSandbox']),
+
   // INTERNAL ONLY (UU PDP): never joined or returned in public or SPPG queries
   reporterIdentities: defineTable({
     userId: v.id('users'),
     schoolId: v.id('schools'),
     npsn: v.string(),
-    roleLabel: v.union(v.literal('PIC_MBG'), v.literal('GURU_UKS'), v.literal('KEPALA_SEKOLAH')),
+    roleLabel: v.union(v.literal('PIC_MBG'), v.literal('GURU_UKS'), v.literal('KEPALA_SEKOLAH'), v.literal('PUSKESMAS')),
     reliabilityScore: v.number(),
     requiresCosign: v.boolean(),
     isSandbox: v.boolean(),
