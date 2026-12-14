@@ -37,7 +37,7 @@
   cursor: pointer;
 }
 
-.portal .btn-tactile-primary, .portal-dialog .btn-tactile-primary {
+.portal :where(#main-content) .btn-tactile-primary, .portal-dialog .btn-tactile-primary {
   color: #082541;
 }
 
