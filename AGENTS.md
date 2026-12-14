@@ -41,22 +41,23 @@ Read the file you are about to change, then take the smallest complete path that
 2. Does something in this repo already do it? Check `src/lib/`, `src/components/ui/`, `convex/lib/` first.
 3. Does the standard library or platform do it? `Intl.NumberFormat('id-ID')` for IDR, `<canvas>.toBlob` for EXIF strip, `crypto.subtle` / `@noble/hashes` for SHA-256, Convex indexes over in-memory `.filter()`.
 4. Does an installed dependency solve it? Never add a dependency for a few lines of code.
-5. Every non-trivial pure rule or mutation leaves one runnable test (`bun test` or `bun run test:convex`).
+5. Every non-trivial pure rule or mutation leaves one runnable test (`bun run test` or `bun run test:convex`).
 
 **Where laziness NEVER applies:**
 - Append-only `auditLogs` hash-chain write in the same mutation transaction
 - Server-side authorization guards (`requireAuth`, `requireRole`, `requireValidSlhs`, `requireBatchRecipient`)
 - Input validation at trust boundaries & UU PDP privacy (Zero-Child-PII, 100% client-side EXIF strip, `reporterIdentities` isolation)
-- Accessibility basics (44×44px touch targets, WCAG AA contrast, keyboard focus, reduced motion)
+- Accessibility basics (44×44px touch targets, WCAG AA contrast, keyboard focus, reduced motion). The current Figma blue primary buttons with white text have a known contrast shortfall. Preserve the requested appearance and report this limitation when relevant.
 
 ---
 
 ## Source of Truth (In Order)
 
-1. Current source code (`convex/schema.ts`, `src/lib/*`, `convex/*`)
-2. Project configuration (`package.json`, `vite.config.ts`, `vercel.json`)
-3. [`PRD.md`](PRD.md) (v1.2 - locked requirements F1-F6 & natural production UI rules)
-4. [`docs/`](docs/README.md) (execution & design specs)
+1. The user's latest explicit instructions and accepted revisions
+2. Current source code (`convex/schema.ts`, `src/lib/*`, `convex/*`)
+3. Project configuration (`package.json`, `vite.config.ts`, `vercel.json`)
+4. [`PRD.md`](PRD.md) (v1.2 - locked requirements F1-F6 & natural production UI rules)
+5. [`docs/`](docs/README.md) (execution & design specs)
 
 ---
 
@@ -94,7 +95,7 @@ Never call `ctx.db.patch`, `delete`, or `replace` on `auditLogs`. Only `sandbox:
 | PCI Score | Integer **0-100** | `88/100` (`tabular-nums`) |
 
 ### 5. Pure business logic stays framework-agnostic in `src/lib/`
-Core algorithms live in `src/lib/{haccp,quorum,pci,hashChain}.ts` with **zero Convex imports**. Convex handlers fetch records, call these pure functions, and persist results. This keeps every critical rule unit-testable with `bun test` and directly explainable to Polines judges during live code verification.
+Core algorithms live in `src/lib/{haccp,quorum,pci,hashChain}.ts` with **zero Convex imports**. Convex handlers fetch records, call these pure functions, and persist results. This keeps every critical rule unit-testable with `bun run test` and directly explainable to Polines judges during live code verification.
 
 ### 6. Privacy & Legal Safety-by-Design
 - **Zero-Child-PII:** Never store student names, NISN, NIK, DOB, or faces. Store only aggregate `affectedCount`.
@@ -105,7 +106,8 @@ Core algorithms live in `src/lib/{haccp,quorum,pci,hashChain}.ts` with **zero Co
 - **Look & feel like a finished national public-service website:** NEVER render visible "mode uji", "mode simulasi", "mode sandbox", `/evaluasi`, `JudgeSandboxDrawer`, quick-demo credential boxes, or debug/test buttons (`Uji Tolak Server`, `Reset Sandbox`) anywhere in the UI.
 - **Zero dev/competition/AI leakage in UI copy:** NEVER display internal feature IDs (`F1`–`F6`, `S1-E1`..`E6`, `Sprint 1/2`), competition branding (`TECHCOMFEST`), tech-stack banners (`Convex terhubung`, `PBKDF2`, `HTTP 403`, `isSandbox=true`), or AI wording/badges anywhere on screen.
 - **Clean human-readable error messages:** Show only plain Indonesian messages in UI alerts/toasts (e.g., `"Email atau kata sandi tidak valid."`) — NEVER prefix user-facing messages with raw error codes like `[INVALID_CREDENTIALS]` or `[FORBIDDEN]`.
-- **Natural entity names + subtle footer disclaimer only:** Render clean entity names (`SPPG Tembalang 01`, `SDN Bulusan 01 Tembalang`) without `(Data Simulasi)` or `(Sandbox)` appended to cards/titles. Keep legal compliance via ONE subtle 1-line simulation notice in the global footer (`SiteFooter`).
+- **Natural entity names and footer copyright:** Render clean entity names (`SPPG Tembalang 01`, `SDN Bulusan 01 Tembalang`) without `(Data Simulasi)` or `(Sandbox)` appended to cards/titles. The copyright row displays only `© 2026 Curvis` across all pages, with no location, simulation notice, or connection-status badge. The footer's illustration and navigation links remain in place where currently displayed.
+- **Shared visual design:** Keep the navbar consistent across pages and responsive to the Figma design. Blue primary buttons use white text without a stroke and retain their tactile press animation. Preserve the accepted Vico illustrations and animations, including the footer's existing swimming animation, unless the user requests further changes.
 - **Natural live demo on seeded data:** Demos run naturally directly on the real seeded Semarang dataset (`convex/seed.ts`, `isSandbox: false`) via normal `/masuk` login — do NOT build a Judge Sandbox UI; `convex/sandbox.ts` remains strictly an optional backend/CLI utility.
 
 ---
@@ -121,7 +123,8 @@ Core algorithms live in `src/lib/{haccp,quorum,pci,hashChain}.ts` with **zero Co
 | Rem Darurat Preventif (*Cross-School Preventive Hold*) | *Kill-Switch* on public-facing UI *(fine in internal architecture docs)* |
 | Pelaporan Warga Anonim (*Zero-PII*) | Whistleblower Identitas Tersembunyi |
 | Audit Trail Berantai SHA-256 (*Off-Chain*) | Blockchain Anti-Korupsi |
-| Subtle 1-line simulation notice in global footer | `(Data Simulasi)` / `Mode Uji` / `Sandbox` / `AI` banners or raw `[ERROR_CODE]` prefixes in UI |
+| `© 2026 Curvis` in the footer copyright row | Simulation notices, location details, `Mode Luring`, or `Pemantauan Aktif` in the copyright row |
+| Clean public-facing copy | `(Data Simulasi)` / `Mode Uji` / `Sandbox` / `AI` banners or raw `[ERROR_CODE]` prefixes in UI |
 
 ---
 
@@ -143,7 +146,7 @@ bunx convex dev          # backend dev & codegen (terminal 1)
 bun run dev              # Vite frontend (terminal 2)
 bun run build            # tsc -b && vite build
 bun run lint             # oxlint
-bun test                 # pure unit tests (src/lib/*)
+bun run test             # unit and UI audit tests (tests/)
 bun run test:convex      # Convex handler integration tests (convex-test + vitest)
 ```
 
@@ -165,9 +168,9 @@ Without `VITE_CONVEX_URL`, the app boots cleanly in setup/offline shell mode wit
 - [ ] Convex schema & indexes updated if needed
 - [ ] Server-side guards (`requireAuth`/`requireRole`/`requireValidSlhs`/`requireBatchRecipient`) run first
 - [ ] Append-only SHA-256 `auditLogs` entry written in the same mutation transaction
-- [ ] Pure business logic lives in `src/lib/` with a `bun test` covering edge cases
+- [ ] Pure business logic lives in `src/lib/` with a `bun run test` covering edge cases
 - [ ] Mobile layout verified at `375px` and desktop at `1440px`
-- [ ] Zero `any`, zero unexplained `@ts-ignore`, `bun run lint` and `bun run build` pass cleanly
+- [ ] Zero `any`, zero unexplained `@ts-ignore`, `bun run lint`, `bun run test`, `bun run test:convex`, and `bun run build` pass cleanly
 - [ ] Legally safe neutral wording + production-ready UI (zero mode-uji/sandbox/dev/AI copy, zero `[ERROR_CODE]` prefixes)
 
 <!-- convex-ai-start -->
