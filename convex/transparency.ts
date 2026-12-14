@@ -261,16 +261,11 @@ export const getPublicBoard = query({
 
     const kitchenMap = new Map(filteredKitchens.map((k) => [k._id, k]))
 
-    const [allSchools, allPrechecks, allPublicReports, allClarifications] = await Promise.all([
+    const [allSchools, allPublicReports, allClarifications] = await Promise.all([
       ctx.db
         .query('schools')
         .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
         .take(200),
-      ctx.db
-        .query('schoolPrechecks')
-        .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
-        .order('desc')
-        .take(250),
       ctx.db
         .query('publicReports')
         .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
@@ -290,13 +285,6 @@ export const getPublicBoard = query({
       const list = schoolsByKitchen.get(s.assignedKitchenId) ?? []
       list.push(s)
       schoolsByKitchen.set(s.assignedKitchenId, list)
-    }
-
-    const prechecksByKitchen = new Map<string, Doc<'schoolPrechecks'>[]>()
-    for (const p of allPrechecks) {
-      const list = prechecksByKitchen.get(p.kitchenId) ?? []
-      list.push(p)
-      prechecksByKitchen.set(p.kitchenId, list)
     }
 
     const reportsByKitchen = new Map<string, Doc<'publicReports'>[]>()
@@ -327,7 +315,7 @@ export const getPublicBoard = query({
     let totalSchoolsCount = 0
 
     for (const kitchen of filteredKitchens) {
-      const [kitchenBatches, latestSlhsAudit] = await Promise.all([
+      const [kitchenBatches, latestSlhsAudit, kPrechecks] = await Promise.all([
         ctx.db
           .query('foodBatches')
           .withIndex('by_kitchen', (q) => q.eq('kitchenId', kitchen._id))
@@ -340,12 +328,15 @@ export const getPublicBoard = query({
           )
           .order('desc')
           .first(),
+        ctx.db.query('schoolPrechecks')
+          .withIndex('by_kitchen', (q) => q.eq('kitchenId', kitchen._id))
+          .order('desc')
+          .take(250),
       ])
 
       const partitionBatches = kitchenBatches.filter((b) => b.isSandbox === args.isSandbox)
       candidateBatches.push(...partitionBatches)
 
-      const kPrechecks = prechecksByKitchen.get(kitchen._id) ?? []
       const avgPciScore =
         kPrechecks.length > 0
           ? Math.round(kPrechecks.reduce((acc, row) => acc + row.pciScore, 0) / kPrechecks.length)

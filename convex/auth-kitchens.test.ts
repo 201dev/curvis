@@ -30,6 +30,24 @@ async function expectConvexErrorCode(
 }
 
 describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11-#12)', () => {
+  it('finds a school beyond the initial list by NPSN without crossing partitions', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(internal.seed.seedProduction, {})
+    await t.run(async (ctx) => {
+      const school = (await ctx.db.query('schools').first())!
+      for (let i = 0; i < 51; i++) {
+        const { _id, _creationTime, ...data } = school
+        void _id
+        void _creationTime
+        await ctx.db.insert('schools', { ...data, npsn: `extra-${i}` })
+      }
+    })
+    const results = await t.query(api.auth.listLoginSchools, { isSandbox: false, npsn: 'extra-50' })
+    expect(results).toHaveLength(1)
+    expect(results[0].npsn).toBe('extra-50')
+    expect(await t.query(api.auth.listLoginSchools, { isSandbox: true, npsn: 'extra-50' })).toHaveLength(0)
+  })
+
   it('authenticates all 3 operational roles with PBKDF2 hashes, keeps public queries unauthenticated, and isolates sandbox role switch', async () => {
     const t = convexTest(schema, modules)
     await t.mutation(internal.seed.seedAll, {})

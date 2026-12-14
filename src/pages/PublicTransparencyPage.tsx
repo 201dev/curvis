@@ -219,6 +219,8 @@ export function PublicTransparencyPage() {
           <div className="portal-panel h-36 animate-pulse lg:h-26" />
         )}
 
+        <p className="text-sm text-muted-foreground">Rata-rata PCI dan ketepatan waktu dihitung dari hingga 250 pemeriksaan terbaru per dapur.</p>
+
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <nav aria-label="Papan publik" className="portal-tabs flex-1 md:max-w-[34rem]">
             <Link to="#peta" aria-current={view === '#peta' ? 'location' : undefined}>
