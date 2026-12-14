@@ -123,20 +123,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="mr-auto inline-flex min-h-11 shrink-0 items-center gap-3 rounded-lg max-md:-translate-y-px"
             aria-label="Beranda Curvis"
           >
-            <img
-              src="/brand/curvis-logo-color.svg"
-              width={121}
-              height={32}
-              alt="Curvis"
-              className="hidden md:block"
-            />
-            <img
-              src="/brand/curvis-nav-icon.svg"
-              width={22}
-              height={24}
-              alt=""
-              className="md:hidden"
-            />
+            <picture>
+              <source media="(min-width: 768px)" srcSet="/brand/curvis-logo-color.svg" />
+              <img
+                src="/brand/curvis-nav-icon.svg"
+                width={22}
+                height={24}
+                alt=""
+                className="block md:h-8 md:w-[121px]"
+              />
+            </picture>
             <span className="text-[1.1875rem] leading-6 font-bold text-curvis-ink md:hidden">
               Curvis
             </span>
