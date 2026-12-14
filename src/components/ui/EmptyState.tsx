@@ -35,7 +35,7 @@ export function EmptyState({
   )
 }
 
-export function SkeletonBlock({ className }: { className?: string }) {
+function SkeletonBlock({ className }: { className?: string }) {
   return (
     <div
       aria-hidden="true"

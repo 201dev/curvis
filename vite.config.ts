@@ -56,9 +56,7 @@ export default defineConfig({
           if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/')) {
             return 'vendor-react'
           }
-          if (id.includes('@radix-ui') || id.includes('lucide-react') || id.includes('sonner')) {
-            return 'vendor-ui'
-          }
+          if (id.includes('@radix-ui')) return 'vendor-radix'
           return undefined
         },
       },
