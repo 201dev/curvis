@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { useQuery } from 'convex/react'
-import { ArrowLeft, ArrowRight, Eye, EyeOff, KeyRound, Mail, School, ShieldUser, Utensils } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, KeyRound, Mail, School, ShieldUser, Utensils } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
@@ -141,7 +141,7 @@ export function LoginPage() {
   const secretLabel = isSchool ? 'PIN sekolah' : 'Kata sandi'
 
   return (
-    <div className="relative flex min-h-svh flex-1 flex-col justify-between overflow-x-clip bg-[linear-gradient(180deg,#f3faff_0%,#e7f4fd_52%,#e7f4fd_100%)]">
+    <div className="relative flex flex-1 flex-col justify-between overflow-x-clip bg-[linear-gradient(180deg,#f3faff_0%,#e7f4fd_52%,#e7f4fd_100%)]">
       {/* Uncropped full-bleed scenic school & SPPG backdrop anchored cleanly to the horizon */}
       <div
         aria-hidden="true"
@@ -179,31 +179,6 @@ export function LoginPage() {
             </div>
           </div>
           <div className="h-11 sm:h-10" />
-        </div>
-      </div>
-
-      <div className="relative z-10 mx-auto w-full max-w-[88rem] px-5 pt-5 sm:px-8 sm:pt-7 lg:px-12">
-        <div className="flex w-full items-center justify-between gap-3">
-          <Link
-            to="/"
-            aria-label="Beranda Curvis"
-            className="inline-flex min-h-11 items-center rounded-lg"
-          >
-            <img
-              src="/brand/curvis-logo-color.svg"
-              width={121}
-              height={32}
-              alt="Curvis"
-              className="block h-8 w-auto sm:h-9 lg:h-10"
-            />
-          </Link>
-          <Link
-            to="/"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-bold text-curvis-slate transition-colors hover:text-curvis-ink lg:text-[0.95rem]"
-          >
-            <ArrowLeft size={18} aria-hidden="true" />
-            <span>Kembali ke Beranda</span>
-          </Link>
         </div>
       </div>
 
@@ -362,8 +337,7 @@ export function LoginPage() {
       </main>
 
       <p className="site-container relative z-10 py-3 text-center text-xs font-medium text-curvis-footer-ink">
-        © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan merupakan
-        data simulasi.
+        © 2026 Curvis
       </p>
     </div>
   )

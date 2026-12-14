@@ -3,7 +3,6 @@ import { LogOut, Menu, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
 import { useNearViewport } from '@/components/landing/useScrollMotion'
-import { LivePulseIndicator } from '@/components/ui/SemanticBadge'
 import { cn } from '@/lib/utils'
 import '@/portal.css'
 
@@ -83,7 +82,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const isLanding = pathname === '/'
   const isLogin = pathname === '/masuk'
-  const isCompactFooter = pathname.startsWith('/scan/')
+  const activePath = pathname.startsWith('/scan/') ? '/sekolah' : pathname
+  const isCompactFooter = pathname.startsWith('/scan/') || (isLogin && !isConvexReady)
   const mobileMenuOpen = openMenuPath === pathname
   const closeMobileMenu = () => setOpenMenuPath(null)
   const toggleMobileMenu = () =>
@@ -115,13 +115,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         Lewati ke konten utama
       </a>
 
-      {!isLogin && (
-        <header className="sticky top-0 z-30 border-b border-curvis-hairline bg-curvis-surface/95 backdrop-blur">
-        <div className="landing-container flex h-[4.25rem] items-center justify-between gap-3 md:h-[5.25rem]">
+      <header className="sticky top-0 z-30 bg-curvis-surface shadow-[0_1px_0_var(--curvis-hairline)]">
+        <div className="landing-container flex h-[4.25rem] items-center gap-3 pr-[15px] pl-[26px] md:h-[5.25rem] md:px-7">
           <Link
             to="/"
             onClick={closeMobileMenu}
-            className="inline-flex min-h-11 items-center rounded-lg"
+            className="mr-auto inline-flex min-h-11 shrink-0 items-center gap-3 rounded-lg max-md:-translate-y-px"
             aria-label="Beranda Curvis"
           >
             <img
@@ -129,100 +128,101 @@ export function AppShell({ children }: { children: ReactNode }) {
               width={121}
               height={32}
               alt="Curvis"
-              className="block h-7 w-auto md:h-8"
+              className="hidden md:block"
             />
+            <img
+              src="/brand/curvis-nav-icon.svg"
+              width={22}
+              height={24}
+              alt=""
+              className="md:hidden"
+            />
+            <span className="text-[1.1875rem] leading-6 font-bold text-curvis-ink md:hidden">
+              Curvis
+            </span>
           </Link>
 
           <nav
             aria-label="Navigasi utama"
-            className={cn('hidden items-center gap-7 lg:gap-10', user && !isLanding ? 'lg:flex' : 'md:flex')}
-          >
-            {NAV_ITEMS.map((item) => {
-              const active =
-                pathname === item.to ||
-                (item.to === '/sekolah' && pathname.startsWith('/scan/'))
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'inline-flex min-h-11 items-center rounded-md text-[0.9375rem] font-bold transition-colors',
-                    active
-                      ? 'text-curvis-blue-deep'
-                      : 'text-curvis-slate hover:text-curvis-ink',
-                  )}
-                >
-                  {item.label}
-                </Link>
-              )
-            })}
-
-            {user ? (
-              <div className="flex items-center gap-2 rounded-xl border border-curvis-secondary-lip bg-curvis-sky-mid px-3 py-1.5">
-                <span className="tabular-data text-xs font-bold text-curvis-ink">
-                  {user.entityCode}
-                </span>
-                <span className="hidden text-[0.6875rem] font-medium text-curvis-muted lg:inline">
-                  ({formatRoleLabel(user.role)})
-                </span>
-                <button
-                  type="button"
-                  aria-label="Keluar dari sesi"
-                  onClick={() => void logout()}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-curvis-surface px-2.5 text-xs font-bold text-curvis-ink shadow-xs ring-1 ring-curvis-secondary-lip transition-colors hover:bg-curvis-sky-end"
-                >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Keluar</span>
-                </button>
-              </div>
-            ) : (
-              <Link
-                to="/masuk"
-                className="btn-tactile-primary h-10 min-w-[6.875rem] rounded-[var(--curvis-radius-btn-sm)] px-5 text-sm"
-              >
-                Masuk
-              </Link>
+            className={cn(
+              'hidden w-[24.75rem] shrink-0 items-center justify-between',
+              user ? 'lg:flex' : 'md:flex',
             )}
+          >
+            {NAV_ITEMS.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={activePath === item.to ? 'page' : undefined}
+                className="inline-flex min-h-11 items-center rounded-md pb-px text-[0.9375rem] leading-[19px] font-bold text-curvis-slate transition-colors hover:text-curvis-ink"
+              >
+                {item.label}
+              </Link>
+            ))}
           </nav>
 
-          <div className={cn('flex items-center gap-2', user && !isLanding ? 'lg:hidden' : 'md:hidden')}>
-            {user ? (
+          {user ? (
+            <div className="flex min-w-0 items-center gap-3 lg:ml-6">
+              <div className="hidden min-w-0 text-right lg:block">
+                <span className="tabular-data block truncate text-xs font-bold text-curvis-ink">
+                  {user.entityCode}
+                </span>
+                <span className="block text-[0.6875rem] font-medium text-curvis-muted">
+                  {formatRoleLabel(user.role)}
+                </span>
+              </div>
               <button
                 type="button"
                 aria-label="Keluar dari sesi"
-                onClick={() => void logout()}
-                className="btn-tactile-secondary h-10 rounded-[var(--curvis-radius-btn-sm)] px-3 text-[0.8125rem]"
+                onClick={() => {
+                  closeMobileMenu()
+                  void logout()
+                }}
+                className="btn-tactile-secondary min-h-11 shrink-0 rounded-xl px-3 text-[0.8125rem]"
               >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Keluar</span>
+                <LogOut className="size-4" aria-hidden="true" />
+                Keluar
               </button>
-            ) : (
-              <Link
-                to="/masuk"
-                onClick={closeMobileMenu}
-                className="btn-tactile-primary h-10 min-w-[5.25rem] rounded-[var(--curvis-radius-btn-sm)] px-4 text-sm"
-              >
-                Masuk
-              </Link>
-            )}
-
-            <button
-              ref={menuButtonRef}
-              type="button"
-              aria-expanded={mobileMenuOpen}
-              aria-controls="mobile-nav-panel"
-              aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-              onClick={toggleMobileMenu}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--curvis-radius-btn-sm)] bg-curvis-sky-mid text-curvis-ink transition-colors hover:bg-curvis-sky-end"
+            </div>
+          ) : (
+            <Link
+              to="/masuk"
+              aria-current={isLogin ? 'page' : undefined}
+              onClick={(event) => {
+                closeMobileMenu()
+                if (isLogin) event.preventDefault()
+              }}
+              className="flex min-h-11 shrink-0 items-center rounded-xl max-md:-translate-y-px md:ml-[26px] md:mr-px"
             >
+              <span className="btn-tactile-primary h-9 w-[86px] rounded-[10px] text-[0.8125rem] md:hidden">
+                Masuk
+              </span>
+              <span className="btn-tactile-primary hidden h-10 w-[110px] rounded-xl text-sm md:inline-flex">
+                Masuk
+              </span>
+            </Link>
+          )}
+
+          <button
+            ref={menuButtonRef}
+            type="button"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav-panel"
+            aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+            onClick={toggleMobileMenu}
+            className={cn(
+              '-ml-[5px] grid size-11 shrink-0 -translate-y-px place-items-center rounded-xl text-curvis-ink',
+              user ? 'lg:hidden' : 'md:hidden',
+            )}
+          >
+            <span className="grid size-[34px] place-items-center rounded-[10px] bg-curvis-sky-mid transition-colors hover:bg-curvis-sky-end">
               {mobileMenuOpen ? (
-                <X className="h-5 w-5" aria-hidden="true" />
+                <X className="size-5" aria-hidden="true" />
               ) : (
-                <Menu className="h-5 w-5" aria-hidden="true" />
+                <Menu className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
               )}
-            </button>
-          </div>
+            </span>
+          </button>
         </div>
 
         {mobileMenuOpen && (
@@ -230,8 +230,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             id="mobile-nav-panel"
             aria-label="Navigasi seluler"
             className={cn(
-              'border-t border-curvis-hairline bg-curvis-surface px-4 py-3 shadow-sm',
-              user && !isLanding ? 'lg:hidden' : 'md:hidden',
+              'absolute inset-x-0 top-full max-h-[calc(100dvh-5.25rem)] overflow-y-auto border-t border-curvis-hairline bg-curvis-surface px-4 py-3 shadow-sm',
+              user ? 'lg:hidden' : 'md:hidden',
             )}
           >
             {user && (
@@ -244,9 +244,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
             <div className="grid gap-1">
               {NAV_ITEMS.map((item) => {
-                const active =
-                  pathname === item.to ||
-                  (item.to === '/sekolah' && pathname.startsWith('/scan/'))
+                const active = activePath === item.to
                 return (
                   <Link
                     key={item.to}
@@ -268,7 +266,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         )}
       </header>
-      )}
 
       {isConvexReady && user?.role === 'school_pic' && (
         <Suspense fallback={null}>
@@ -280,7 +277,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      {isLogin ? null : !isCompactFooter ? (
+      {isLogin && isConvexReady ? null : !isCompactFooter ? (
         <footer className={cn('text-curvis-footer-ink', !isLanding && 'mt-8')}>
           {!isLanding && (
             <div
@@ -355,18 +352,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </div>
                 </div>
 
-                <div className="mt-11 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--curvis-footer-divider)] pt-5 text-[0.8125rem] text-curvis-footer-ink">
-                  <p>
-                    © 2026 Curvis · Wilayah Kota &amp; Kab. Semarang · Data entitas yang ditampilkan
-                    merupakan data simulasi.
-                  </p>
-                  {!isLanding && (
-                    <LivePulseIndicator
-                      tone={isConvexReady ? 'safe' : 'caution'}
-                      label={isConvexReady ? 'Pemantauan Aktif' : 'Mode Luring'}
-                      className="rounded-full bg-white/75 px-3 py-1 text-curvis-ink ring-1 ring-white/60"
-                    />
-                  )}
+                <div className="mt-11 border-t border-[var(--curvis-footer-divider)] pt-5 text-[0.8125rem] text-curvis-footer-ink">
+                  <p>© 2026 Curvis</p>
                 </div>
               </div>
             </div>
@@ -374,24 +361,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </footer>
       ) : (
         <footer className="mt-auto border-t border-border bg-white">
-          <div className="site-container flex flex-wrap items-center justify-between gap-3 py-4 text-xs text-muted-foreground">
-            <div className="flex flex-wrap items-center gap-3">
-              <img
-                src="/brand/curvis-logo-color.svg"
-                width={121}
-                height={32}
-                alt="Curvis"
-                className="h-5 w-auto"
-                loading="lazy"
-              />
-              <p>
-                © 2026 Curvis · Semarang. Data entitas yang ditampilkan merupakan data simulasi.
-              </p>
-            </div>
-            <LivePulseIndicator
-              tone={isConvexReady ? 'safe' : 'caution'}
-              label={isConvexReady ? 'Pemantauan Aktif' : 'Mode Luring'}
-            />
+          <div className="site-container py-4 text-xs text-muted-foreground">
+            <p>© 2026 Curvis</p>
           </div>
         </footer>
       )}
