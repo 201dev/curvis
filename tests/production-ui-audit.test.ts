@@ -56,10 +56,14 @@ describe('Production-Ready Civic UI Audit (Issue #37)', () => {
     )
   })
 
-  test('keeps subtle 1-line simulation notice in global footer and valid robots.txt (#37, #43)', () => {
+  test('keeps footer copyright concise and valid robots.txt (#37, #43)', () => {
     const root = join(import.meta.dir, '..')
     const appShell = readFileSync(join(root, 'src/components/AppShell.tsx'), 'utf8')
-    expect(appShell).toContain('Data entitas yang ditampilkan merupakan data simulasi.')
+    const loginPage = readFileSync(join(root, 'src/pages/LoginPage.tsx'), 'utf8')
+    for (const content of [appShell, loginPage]) {
+      expect(content).toContain('© 2026 Curvis')
+      expect(content).not.toMatch(/Data entitas yang ditampilkan|Mode Luring|Pemantauan Aktif/)
+    }
 
     const robotsTxt = readFileSync(join(root, 'public/robots.txt'), 'utf8')
     expect(robotsTxt).toContain('User-agent: *')
