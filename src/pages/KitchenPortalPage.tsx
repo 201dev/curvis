@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { useMutation, useQuery } from 'convex/react'
+import { useAction, useMutation, useQuery } from 'convex/react'
 import {
   Building2,
   Camera,
@@ -31,7 +31,7 @@ export function KitchenPortalPage() {
   const [nowMs, setNowMs] = useState(() => Date.now())
   const submitClarification = useMutation(api.transparency.submitSppgClarification)
   const generateUploadUrl = useMutation(api.media.generateUploadUrl)
-  const verifyUploadedPhoto = useMutation(api.media.verifyUploadedPhoto)
+  const verifyUploadedPhoto = useAction(api.media.verifyUploadedPhoto)
   const [clarifyTarget, setClarifyTarget] = useState<{
     batchId: Id<'foodBatches'>
     batchCode: string

@@ -1,5 +1,7 @@
+import { testPhoto, testPhotoHash, verifyTestPhoto } from './testPhotos.test'
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
+import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { ConvexError, type Value } from 'convex/values'
 import { describe, expect, it } from 'vitest'
 import { api, internal } from './_generated/api'
@@ -9,7 +11,7 @@ import { verifyAuditChain } from '../src/lib/hashChain'
 import { DEFAULT_PCI_INPUT } from '../src/lib/pci'
 
 const modules = import.meta.glob(['./**/*.ts', '!./**/*.test.ts'])
-const VALID_SHA256 = 'c'.repeat(64)
+const VALID_SHA256 = testPhotoHash
 
 const ALL_PASS_SAFETY = {
   withinTimeWindow: true,
@@ -53,7 +55,7 @@ async function storeTestBlob(
   bytes: number,
 ): Promise<Id<'_storage'>> {
   return await t.run(async (ctx) => {
-    const blob = new Blob([new Uint8Array(bytes)], { type: 'image/webp' })
+    const blob = new Blob([(bytes > 1_048_576 ? new Uint8Array(bytes) : testPhoto)], { type: 'image/webp' })
     return await ctx.storage.store(blob)
   })
 }
@@ -61,6 +63,7 @@ async function storeTestBlob(
 describe('S1-E6 F4 Cross-School Preventive Hold Engine & Blast-Radius Graph (Issues #22-#25)', () => {
   it('broadcasts alerts, records OMPRENG_SECURED_ACK, updates Blast-Radius feed, and enforces Stage-3 regulator recall/clearance with unbroken SHA-256 audit chain', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedProduction, {})
 
     const sppg01 = await t.mutation(api.auth.login, {
@@ -79,6 +82,8 @@ describe('S1-E6 F4 Cross-School Preventive Hold Engine & Blast-Radius Graph (Iss
 
     const refId = await storeTestBlob(t, 2048)
     const sampleId = await storeTestBlob(t, 2048)
+    await verifyTestPhoto(t, sppg01.sessionToken, refId)
+    await verifyTestPhoto(t, sppg01.sessionToken, sampleId)
     const nonceRes = await t.mutation(api.batches.issueBatchNonce, {
       sessionToken: sppg01.sessionToken,
       kitchenId: gate01.kitchen._id,
@@ -110,9 +115,9 @@ describe('S1-E6 F4 Cross-School Preventive Hold Engine & Blast-Radius Graph (Iss
     })
 
     const [d0, d1, d2] = batch.deliveries
-    const pic0 = await t.mutation(api.auth.loginSchoolPic, { schoolId: d0!.schoolId, pin: '202601' })
-    const pic1 = await t.mutation(api.auth.loginSchoolPic, { schoolId: d1!.schoolId, pin: '202602' })
-    const pic2 = await t.mutation(api.auth.loginSchoolPic, { schoolId: d2!.schoolId, pin: '202603' })
+    const pic0 = await t.action(api.auth.loginSchoolPic, { schoolId: d0!.schoolId, pin: '202601' })
+    const pic1 = await t.action(api.auth.loginSchoolPic, { schoolId: d1!.schoolId, pin: '202602' })
+    const pic2 = await t.action(api.auth.loginSchoolPic, { schoolId: d2!.schoolId, pin: '202603' })
 
     // 1. First school anomaly -> LOCAL_HOLD; sibling school 3 sees silent LOCAL_HOLD alert
     await t.mutation(api.prechecks.submitPrecheck, {

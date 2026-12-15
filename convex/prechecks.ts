@@ -7,6 +7,7 @@ import { evaluateHoldEscalation } from '../src/lib/quorum'
 import { recordAuditEvent } from './lib/audit'
 import {
   requireBatchRecipient,
+  requireAuth,
   requirePartitionMatch,
   requireRole,
   requireSchoolOwnership,
@@ -180,6 +181,7 @@ export const submitPrecheck = mutation({
     photoSha256: v.optional(v.string()),
     sampleSecured: v.boolean(),
     cosignedByRole: v.optional(cosignerValidator),
+    cosignerSessionToken: v.optional(v.string()),
     legalAttested: v.boolean(),
   },
   returns: v.object({
@@ -209,6 +211,20 @@ export const submitPrecheck = mutation({
     }
     const schoolId = user.schoolId
     requireSchoolOwnership(user, schoolId)
+
+    let verifiedCosignerId: Id<'users'> | undefined
+    if (args.cosignedByRole || args.cosignerSessionToken) {
+      const cosigner = await requireAuth(ctx, args.cosignerSessionToken)
+      const identity = await ctx.db.query('reporterIdentities')
+        .withIndex('by_user', (q) => q.eq('userId', cosigner._id)).unique()
+      if (cosigner._id === user._id || cosigner.schoolId !== schoolId ||
+          cosigner.isSandbox !== user.isSandbox || identity?.schoolId !== schoolId ||
+          identity.roleLabel !== args.cosignedByRole ||
+          (identity.roleLabel !== 'KEPALA_SEKOLAH' && identity.roleLabel !== 'PUSKESMAS')) {
+        fail('FORBIDDEN', 'Persetujuan harus diberikan oleh akun pendamping yang berbeda dan berwenang.', 403)
+      }
+      verifiedCosignerId = cosigner._id
+    }
 
     const school = await ctx.db.get(schoolId)
     if (!school) {
@@ -244,11 +260,11 @@ export const submitPrecheck = mutation({
 
     let normalizedPhotoSha256: string | undefined
     if (args.actualPhotoId !== undefined) {
-      await validateStoredPhoto(ctx, args.actualPhotoId)
       if (!args.photoSha256) {
         fail('INVALID_PHOTO_HASH', 'Checksum SHA-256 foto porsi sekolah wajib disertakan.', 400)
       }
       normalizedPhotoSha256 = assertValidSha256Hex(args.photoSha256, 'Foto porsi sekolah')
+      await validateStoredPhoto(ctx, args.actualPhotoId, user._id, normalizedPhotoSha256)
     } else if (args.photoSha256 !== undefined) {
       normalizedPhotoSha256 = assertValidSha256Hex(args.photoSha256, 'Foto porsi sekolah')
     }
@@ -434,6 +450,7 @@ export const submitPrecheck = mutation({
         pciBand: pci.band,
         sampleSecured: args.sampleSecured,
         affectedCount: args.affectedCount ?? 0,
+        cosignerUserId: verifiedCosignerId ?? null,
       },
       isSandbox: batch.isSandbox,
       createdAt: now,

@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
+import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { ConvexError, type Value } from 'convex/values'
 import { describe, expect, it } from 'vitest'
 import { api, internal } from './_generated/api'
@@ -30,8 +31,21 @@ async function expectConvexErrorCode(
 }
 
 describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11-#12)', () => {
+  it('limits repeated school PIN guesses even when login fails', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+    const schools = await t.query(api.auth.listLoginSchools, { isSandbox: false })
+    const school = schools.find((s) => s.npsn === '90330101')!
+    for (let i = 0; i < 5; i++) {
+      await expectConvexErrorCode(t.action(api.auth.loginSchoolPic, { schoolId: school._id, pin: '000000' }), 'INVALID_CREDENTIALS', 401)
+    }
+    await expectConvexErrorCode(t.action(api.auth.loginSchoolPic, { schoolId: school._id, pin: '202601' }), 'RATE_LIMITED', 429)
+  })
+
   it('finds a school beyond the initial list by NPSN without crossing partitions', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedProduction, {})
     await t.run(async (ctx) => {
       const school = (await ctx.db.query('schools').first())!
@@ -50,6 +64,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
 
   it('authenticates all 3 operational roles with PBKDF2 hashes, keeps public queries unauthenticated, and isolates sandbox role switch', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedAll, {})
 
     // Public endpoints work without any auth token
@@ -92,7 +107,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
 
     // 2. school_pic login with school selector + hashed PIN
     const firstSchool = publicSchools.find((s) => s.npsn === '90330101')!
-    const picSession = await t.mutation(api.auth.loginSchoolPic, {
+    const picSession = await t.action(api.auth.loginSchoolPic, {
       schoolId: firstSchool._id,
       pin: '202601',
     })
@@ -100,7 +115,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
     expect(picSession.user.schoolId).toBe(firstSchool._id)
 
     await expectConvexErrorCode(
-      t.mutation(api.auth.loginSchoolPic, {
+      t.action(api.auth.loginSchoolPic, {
         schoolId: firstSchool._id,
         pin: '999999',
       }),
@@ -141,6 +156,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
 
   it('enforces server-side RBAC, kitchen ownership, partition isolation, and HTTP 403 SLHS hard-lock with SHA-256 audit logging', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedAll, {})
 
     const kitchens = await t.query(api.kitchens.listKitchens, { isSandbox: false })

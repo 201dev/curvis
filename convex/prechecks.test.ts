@@ -1,16 +1,19 @@
+import { testPhoto, testPhotoHash, verifyTestPhoto } from './testPhotos.test'
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
+import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { ConvexError, type Value } from 'convex/values'
 import { describe, expect, it } from 'vitest'
 import { api, internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import schema from './schema'
 import { verifyAuditChain } from '../src/lib/hashChain'
+import { hashPassword } from './lib/tokens'
 import { DEFAULT_PCI_INPUT } from '../src/lib/pci'
 
 const modules = import.meta.glob(['./**/*.ts', '!./**/*.test.ts'])
 
-const VALID_SHA256 = 'b'.repeat(64)
+const VALID_SHA256 = testPhotoHash
 
 const ALL_PASS_SAFETY = {
   withinTimeWindow: true,
@@ -54,7 +57,7 @@ async function storeTestBlob(
   bytes: number,
 ): Promise<Id<'_storage'>> {
   return await t.run(async (ctx) => {
-    const blob = new Blob([new Uint8Array(bytes)], { type: 'image/webp' })
+    const blob = new Blob([(bytes > 1_048_576 ? new Uint8Array(bytes) : testPhoto)], { type: 'image/webp' })
     return await ctx.storage.store(blob)
   })
 }
@@ -70,6 +73,8 @@ async function createFreshBatchForSppg01(t: ReturnType<typeof convexTest>) {
   })
   const refId = await storeTestBlob(t, 2048)
   const sampleId = await storeTestBlob(t, 2048)
+  await verifyTestPhoto(t, sppg01.sessionToken, refId)
+  await verifyTestPhoto(t, sppg01.sessionToken, sampleId)
   const nonceRes = await t.mutation(api.batches.issueBatchNonce, {
     sessionToken: sppg01.sessionToken,
     kitchenId: gate01.kitchen._id,
@@ -106,6 +111,7 @@ async function createFreshBatchForSppg01(t: ReturnType<typeof convexTest>) {
 describe('S1-E5 F3 QR Delivery Lookup & School Pre-Check Submission (Issue #19)', () => {
   it('looks up batch by QR token, enforces SPS-3 recipient lock, prevents duplicates, and handles PASS + UNILATERAL mode', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedProduction, {})
 
     const { sppg01, gate01, batch } = await createFreshBatchForSppg01(t)
@@ -128,20 +134,20 @@ describe('S1-E5 F3 QR Delivery Lookup & School Pre-Check Submission (Issue #19)'
 
     // Login as school_pic for school 0, school 1, school 2, and an unrelated school from SPPG-02
     const allSchools = await t.query(api.auth.listLoginSchools, { isSandbox: false })
-    const pic0 = await t.mutation(api.auth.loginSchoolPic, {
+    const pic0 = await t.action(api.auth.loginSchoolPic, {
       schoolId: delivery0.schoolId,
       pin: '202601',
     })
-    const pic1 = await t.mutation(api.auth.loginSchoolPic, {
+    const pic1 = await t.action(api.auth.loginSchoolPic, {
       schoolId: delivery1.schoolId,
       pin: '202602',
     })
-    const pic2 = await t.mutation(api.auth.loginSchoolPic, {
+    const pic2 = await t.action(api.auth.loginSchoolPic, {
       schoolId: delivery2.schoolId,
       pin: '202603',
     })
     const outsiderSchool = allSchools.find((s) => s.npsn === '90330201')!
-    const outsiderPic = await t.mutation(api.auth.loginSchoolPic, {
+    const outsiderPic = await t.action(api.auth.loginSchoolPic, {
       schoolId: outsiderSchool._id,
       pin: '202604',
     })
@@ -244,6 +250,7 @@ describe('S1-E5 F3 QR Delivery Lookup & School Pre-Check Submission (Issue #19)'
 
     // School 0 submits PASS with actual photo
     const photoId = await storeTestBlob(t, 2048)
+    await verifyTestPhoto(t, pic0.sessionToken, photoId)
     const pass0 = await t.mutation(api.prechecks.submitPrecheck, {
       sessionToken: pic0.sessionToken,
       mode: 'PASSPORT',
@@ -332,14 +339,15 @@ describe('S1-E5 F3 QR Delivery Lookup & School Pre-Check Submission (Issue #19)'
 
   it('escalates 1 school anomaly -> LOCAL_HOLD, 2nd school quorum -> PRECAUTIONARY_HOLD (locks 3rd school), and enforces BATCH_HOLD_LOCKED + unbroken SHA-256 chain', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedProduction, {})
 
     const { batch } = await createFreshBatchForSppg01(t)
     const [d0, d1, d2] = batch.deliveries
 
-    const pic0 = await t.mutation(api.auth.loginSchoolPic, { schoolId: d0!.schoolId, pin: '202601' })
-    const pic1 = await t.mutation(api.auth.loginSchoolPic, { schoolId: d1!.schoolId, pin: '202602' })
-    const pic2 = await t.mutation(api.auth.loginSchoolPic, { schoolId: d2!.schoolId, pin: '202603' })
+    const pic0 = await t.action(api.auth.loginSchoolPic, { schoolId: d0!.schoolId, pin: '202601' })
+    const pic1 = await t.action(api.auth.loginSchoolPic, { schoolId: d1!.schoolId, pin: '202602' })
+    const pic2 = await t.action(api.auth.loginSchoolPic, { schoolId: d2!.schoolId, pin: '202603' })
 
     // 1st school anomaly -> LOCAL_HOLD only (zero mass panic)
     const anomaly1 = await t.mutation(api.prechecks.submitPrecheck, {
@@ -399,6 +407,35 @@ describe('S1-E5 F3 QR Delivery Lookup & School Pre-Check Submission (Issue #19)'
 
     // Clinical Override on a fresh batch jumps straight to PRECAUTIONARY_HOLD from 1 school
     const { batch: batch2 } = await createFreshBatchForSppg01(t)
+    const principalSchoolId = batch2.deliveries[0]!.schoolId
+    await t.run(async (ctx) => {
+      const school = (await ctx.db.get(principalSchoolId))!
+      const principal = await ctx.db.insert('users', {
+        email: 'principal@example.test', passwordHash: await hashPassword('654321'),
+        role: 'school_pic', entityCode: school.npsn, schoolId: school._id,
+        status: 'active', isSandbox: school.isSandbox, createdAt: Date.now(),
+      })
+      await ctx.db.insert('reporterIdentities', {
+        userId: principal, schoolId: school._id, npsn: school.npsn,
+        roleLabel: 'KEPALA_SEKOLAH', reliabilityScore: 1, requiresCosign: false,
+        isSandbox: school.isSandbox,
+      })
+    })
+    const principal = await t.action(api.auth.loginSchoolPic, { schoolId: principalSchoolId, pin: '654321' })
+    await expectConvexErrorCode(t.mutation(api.prechecks.submitPrecheck, {
+      sessionToken: pic0.sessionToken, mode: 'PASSPORT', deliveryId: batch2.deliveries[0]!.deliveryId,
+      safetyChecks: { ...ALL_PASS_SAFETY, tasteCheckPassed: false }, pciBreakdown: DEFAULT_PCI_INPUT,
+      decision: 'ANOMALY', reportType: 'SYMPTOMATIC', affectedCount: 3,
+      cosignedByRole: 'KEPALA_SEKOLAH', cosignerSessionToken: pic0.sessionToken,
+      sampleSecured: true, legalAttested: true,
+    }), 'FORBIDDEN', 403)
+    await expectConvexErrorCode(t.mutation(api.prechecks.submitPrecheck, {
+      sessionToken: pic0.sessionToken, mode: 'PASSPORT', deliveryId: batch2.deliveries[0]!.deliveryId,
+      safetyChecks: { ...ALL_PASS_SAFETY, tasteCheckPassed: false }, pciBreakdown: DEFAULT_PCI_INPUT,
+      decision: 'ANOMALY', reportType: 'SYMPTOMATIC', affectedCount: 3,
+      cosignedByRole: 'PUSKESMAS', cosignerSessionToken: principal.sessionToken,
+      sampleSecured: true, legalAttested: true,
+    }), 'FORBIDDEN', 403)
     const clinicalRes = await t.mutation(api.prechecks.submitPrecheck, {
       sessionToken: pic0.sessionToken,
       mode: 'PASSPORT',
@@ -409,6 +446,7 @@ describe('S1-E5 F3 QR Delivery Lookup & School Pre-Check Submission (Issue #19)'
       reportType: 'SYMPTOMATIC',
       affectedCount: 3,
       cosignedByRole: 'KEPALA_SEKOLAH',
+      cosignerSessionToken: principal.sessionToken,
       sampleSecured: true,
       legalAttested: true,
     })

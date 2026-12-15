@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { useMutation } from 'convex/react'
+import { useAction, useMutation } from 'convex/react'
 import {
   AlertTriangle,
   Camera,
@@ -15,7 +15,7 @@ import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { TouchButton } from '@/components/ui'
-import { getConvexErrorMessage } from '@/app/authContext'
+import { getConvexErrorMessage, useAuth } from '@/app/authContext'
 import { stripExifAndCompressPhoto, type SanitizedPhotoResult } from '@/lib/imagePrivacy'
 
 const PrivacyPhotoBlurEditor = lazy(() =>
@@ -152,8 +152,11 @@ export function SchoolPrecheckForm({
   }) => void
 }) {
   const generateUploadUrl = useMutation(api.media.generateUploadUrl)
-  const verifyUploadedPhoto = useMutation(api.media.verifyUploadedPhoto)
+  const verifyUploadedPhoto = useAction(api.media.verifyUploadedPhoto)
   const submitPrecheck = useMutation(api.prechecks.submitPrecheck)
+  const loginCosigner = useAction(api.auth.loginSchoolPic)
+  const logoutCosigner = useMutation(api.auth.logout)
+  const { user } = useAuth()
 
   const draftKey = `curvis_precheck_draft_v1:${mode}:${deliveryId ?? kitchenId ?? 'unilateral'}`
   const [initialDraft] = useState<DraftPayload | null>(() => loadDraft(draftKey))
@@ -192,8 +195,9 @@ export function SchoolPrecheckForm({
     () => initialDraft?.affectedCount ?? '',
   )
   const [cosignedByRole, setCosignedByRole] = useState<'' | CosignerRole>(
-    () => initialDraft?.cosignedByRole ?? '',
+    '',
   )
+  const [cosignerPin, setCosignerPin] = useState('')
   const [sampleSecured, setSampleSecured] = useState<boolean>(
     () => initialDraft?.sampleSecured ?? false,
   )
@@ -248,7 +252,7 @@ export function SchoolPrecheckForm({
             actualPhotoId: item.actualPhotoId as Id<'_storage'> | undefined,
             photoSha256: item.photoSha256,
             sampleSecured: item.sampleSecured,
-            cosignedByRole: item.cosignedByRole,
+            cosignedByRole: undefined,
             legalAttested: item.legalAttested,
           })
           const nextQueue = removeOfflinePrecheck(item.id)
@@ -493,6 +497,10 @@ export function SchoolPrecheckForm({
     }
 
     if (!isOnline) {
+      if (cosignedByRole) {
+        setFormError('Persetujuan pendamping memerlukan koneksi internet.')
+        return
+      }
       const nextQueue = enqueueOfflinePrecheck({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         queuedAt: Date.now(),
@@ -520,7 +528,12 @@ export function SchoolPrecheckForm({
     }
 
     setSubmitting(true)
+    let cosignerSessionToken: string | undefined
     try {
+      if (cosignedByRole) {
+        if (!user?.schoolId || !cosignerPin) throw new Error('Masukkan PIN pendamping.')
+        cosignerSessionToken = (await loginCosigner({ schoolId: user.schoolId, pin: cosignerPin })).sessionToken
+      }
       const res = await submitPrecheck({
         sessionToken,
         mode,
@@ -538,6 +551,7 @@ export function SchoolPrecheckForm({
         photoSha256: photo?.meta.sha256Hex,
         sampleSecured,
         cosignedByRole: cosignedByRole || undefined,
+        cosignerSessionToken,
         legalAttested,
       })
 
@@ -570,6 +584,8 @@ export function SchoolPrecheckForm({
       setFormError(msg)
       toast.error(msg)
     } finally {
+      if (cosignerSessionToken) await logoutCosigner({ sessionToken: cosignerSessionToken }).catch(() => {})
+      setCosignerPin('')
       setSubmitting(false)
     }
   }
@@ -786,6 +802,7 @@ export function SchoolPrecheckForm({
                   <option value="KEPALA_SEKOLAH">Disetujui Kepala Sekolah</option>
                   <option value="PUSKESMAS">Disetujui Petugas Puskesmas</option>
                 </select>
+                {cosignedByRole && <input type="password" inputMode="numeric" autoComplete="off" value={cosignerPin} onChange={(e) => setCosignerPin(e.target.value)} placeholder="PIN pendamping" aria-label="PIN pendamping" className="mt-2 min-h-11 w-full rounded-xl border border-critical-border bg-card px-3 text-sm" />}
               </div>
             </div>
           )}

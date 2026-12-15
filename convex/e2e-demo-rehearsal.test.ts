@@ -1,5 +1,7 @@
+import { testPhoto, testPhotoHash, verifyTestPhoto } from './testPhotos.test'
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
+import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { ConvexError, type Value } from 'convex/values'
 import { describe, expect, it } from 'vitest'
 import { api, internal } from './_generated/api'
@@ -8,7 +10,7 @@ import schema from './schema'
 import { DEFAULT_PCI_INPUT } from '../src/lib/pci'
 
 const modules = import.meta.glob(['./**/*.ts', '!./**/*.test.ts'])
-const VALID_SHA256 = 'e'.repeat(64)
+const VALID_SHA256 = testPhotoHash
 
 const ALL_PASS_SAFETY = {
   withinTimeWindow: true,
@@ -32,12 +34,13 @@ async function expectErrorCode(promise: Promise<unknown>, expectedCode: string) 
 }
 
 async function storeWebp(t: ReturnType<typeof convexTest>): Promise<Id<'_storage'>> {
-  return t.run(async (ctx) => ctx.storage.store(new Blob([new Uint8Array(1024)], { type: 'image/webp' })))
+  return t.run(async (ctx) => ctx.storage.store(new Blob([testPhoto], { type: 'image/webp' })))
 }
 
 describe('S2-E3 Pre-Demo Dataset Refresh & Natural F1-F6 E2E Rehearsal (Issues #36 & #38)', () => {
   it('refreshes main Semarang dataset without touching sandbox rows and runs F1-F6 cleanly with unbroken SHA-256 chain', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedAll, {})
 
     const sandboxBefore = await t.query(api.kitchens.listKitchens, { isSandbox: true })
@@ -81,6 +84,8 @@ describe('S2-E3 Pre-Demo Dataset Refresh & Natural F1-F6 E2E Rehearsal (Issues #
       sessionToken: sppg01.sessionToken,
     })
     const [refPhotoId, samplePhotoId] = await Promise.all([storeWebp(t), storeWebp(t)])
+    await verifyTestPhoto(t, sppg01.sessionToken, refPhotoId)
+    await verifyTestPhoto(t, sppg01.sessionToken, samplePhotoId)
     const nonceRes = await t.mutation(api.batches.issueBatchNonce, {
       sessionToken: sppg01.sessionToken,
       kitchenId: gate01.kitchen._id,
@@ -118,7 +123,7 @@ describe('S2-E3 Pre-Demo Dataset Refresh & Natural F1-F6 E2E Rehearsal (Issues #
     const outsiderSchool = allSchools.find(
       (s) => !batch.deliveries.some((d) => d.schoolId === s._id),
     )!
-    const outsiderPic = await t.mutation(api.auth.loginSchoolPic, {
+    const outsiderPic = await t.action(api.auth.loginSchoolPic, {
       schoolId: outsiderSchool._id,
       pin: '202604',
     })
@@ -138,9 +143,9 @@ describe('S2-E3 Pre-Demo Dataset Refresh & Natural F1-F6 E2E Rehearsal (Issues #
     )
 
     // F4: School 1 anomaly -> LOCAL_HOLD (hidden from public), School 2 -> PRECAUTIONARY_HOLD on School 3
-    const pic0 = await t.mutation(api.auth.loginSchoolPic, { schoolId: d0!.schoolId, pin: '202601' })
-    const pic1 = await t.mutation(api.auth.loginSchoolPic, { schoolId: d1!.schoolId, pin: '202602' })
-    const pic2 = await t.mutation(api.auth.loginSchoolPic, { schoolId: d2!.schoolId, pin: '202603' })
+    const pic0 = await t.action(api.auth.loginSchoolPic, { schoolId: d0!.schoolId, pin: '202601' })
+    const pic1 = await t.action(api.auth.loginSchoolPic, { schoolId: d1!.schoolId, pin: '202602' })
+    const pic2 = await t.action(api.auth.loginSchoolPic, { schoolId: d2!.schoolId, pin: '202603' })
 
     const r1 = await t.mutation(api.prechecks.submitPrecheck, {
       sessionToken: pic0.sessionToken,

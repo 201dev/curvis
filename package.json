@@ -15,6 +15,7 @@
     "demo:refresh": "convex run seed:refreshDemoDataset '{\"confirmReset\":\"REFRESH_SEMARANG_DEMO\"}'"
   },
   "dependencies": {
+    "@convex-dev/rate-limiter": "^0.4.3",
     "@fontsource-variable/jetbrains-mono": "^5.2.5",
     "@fontsource-variable/plus-jakarta-sans": "^5.2.5",
     "@noble/hashes": "^1.8.0",

@@ -24,7 +24,7 @@ Seluruh mutasi non-publik wajib memanggil server-side guard (`convex/lib/guards.
 
 ### `convex/auth.ts` *(Sprint 1)*
 - `mutation login({ email, password, expectedRole? })` → verifikasi PBKDF2-SHA256 & membuat token sesi ter-hash SHA-256 di `sessions`.
-- `mutation loginSchoolPic({ schoolId, pin })` → login ringan PIC Sekolah berbasis pilihan sekolah/NPSN + PIN ter-hash PBKDF2-SHA256.
+- `action loginSchoolPic({ schoolId, pin })` → login PIC Sekolah dengan pembatasan percobaan PIN per sekolah.
 - `mutation switchSandboxRole({ role, schoolId?, kitchenId? })` → utilitas opsional backend/CLI khusus partisi `isSandbox: true` *(tidak diekspos ke UI publik; demo berjalan natural lewat `login` & `loginSchoolPic` pada data seed utama)*.
 - `mutation logout({ sessionToken })` → menghapus sesi aktif dari `sessions`.
 - `query currentUser({ sessionToken })` → mengembalikan profil ringkas user aktif (tanpa `passwordHash`).
@@ -39,6 +39,7 @@ Seluruh mutasi non-publik wajib memanggil server-side guard (`convex/lib/guards.
 
 ### `convex/batches.ts` *(F2 - Sprint 1)*
 - `mutation generateUploadUrl({ sessionToken })` → menghasilkan signed URL Convex File Storage.
+- `action verifyUploadedPhoto({ sessionToken, storageId, clientSha256, exifStripped, width, height })` → memeriksa isi WebP dan checksum di server sebelum foto dapat digunakan.
 - `mutation requestBatchNonce({ sessionToken, kitchenId })` → menerbitkan **4-Digit Session Nonce** berlaku 3 menit.
 - `mutation createBatch({ sessionToken, kitchenId, portionTier, menuName, allergens, plannedComponents, holdingMethod, dispatchTempC, nonceUsed, referencePhotoId, referencePhotoSha256, sampleBankPhotoId, sampleBankPhotoSha256, deliveries: [{ schoolId, portionCount }] })`:
   1. `requireRole(['sppg_operator'])` + `requireValidSlhs(ctx, kitchenId)`.
@@ -49,7 +50,7 @@ Seluruh mutasi non-publik wajib memanggil server-side guard (`convex/lib/guards.
 - `query getBatchByQrToken({ qrToken })` - data paspor untuk layar scan sekolah & `/scan/:qrToken`.
 
 ### `convex/prechecks.ts` *(F3 & F4 - Sprint 1)*
-- `mutation submitPrecheck({ sessionToken, mode, deliveryId?, kitchenId?, safetyChecks, pciBreakdown, decision, reportType, affectedCount?, actualPhotoId?, photoSha256?, sampleSecured, cosignedByRole?, legalAttested })`:
+- `mutation submitPrecheck({ sessionToken, mode, deliveryId?, kitchenId?, safetyChecks, pciBreakdown, decision, reportType, affectedCount?, actualPhotoId?, photoSha256?, sampleSecured, cosignedByRole?, cosignerSessionToken?, legalAttested })`:
   1. `requireRole(['school_pic'])`; pada mode `PASSPORT`, wajib lolos `requireBatchRecipient(ctx, batchId, schoolId)` (**SPS-3 Lock**).
   2. Hitung `pciScore` lewat `computePci(args.pciBreakdown)` (`src/lib/pci.ts`); tolak `CLEARED_SERVED` bila batch sudah `EXPIRED`/`HOLD`. (Foto di klien wajib diproses `stripExifAndCompressPhoto()` dari `src/lib/imagePrivacy.ts` sebelum unggah.)
   3. Simpan `schoolPrechecks` (Zero-Child-PII) + update `batchDeliveries`.

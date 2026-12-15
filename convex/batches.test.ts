@@ -1,3 +1,4 @@
+import { testPhoto, testPhotoHash, verifyTestPhoto } from './testPhotos.test'
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
 import { ConvexError, type Value } from 'convex/values'
@@ -9,7 +10,7 @@ import { verifyAuditChain } from '../src/lib/hashChain'
 
 const modules = import.meta.glob(['./**/*.ts', '!./**/*.test.ts'])
 
-const VALID_SHA256 = 'a'.repeat(64)
+const VALID_SHA256 = testPhotoHash
 
 async function expectConvexErrorCode(
   promise: Promise<unknown>,
@@ -45,7 +46,7 @@ async function storeTestBlob(
   contentType: string,
 ): Promise<Id<'_storage'>> {
   return await t.run(async (ctx) => {
-    const blob = new Blob([new Uint8Array(bytes)], { type: contentType })
+    const blob = new Blob([(bytes > 1_048_576 ? new Uint8Array(bytes) : testPhoto)], { type: contentType })
     return await ctx.storage.store(blob)
   })
 }
@@ -83,11 +84,12 @@ describe('S1-E4 F2 Batch Passport Generator, BGN Budget, Sample Bank & HACCP Sch
 
     const validRefId = await storeTestBlob(t, 2048, 'image/webp')
     const validSampleId = await storeTestBlob(t, 2048, 'image/webp')
+    await verifyTestPhoto(t, sppg01.sessionToken, validSampleId)
     const oversizedId = await storeTestBlob(t, 1_100_000, 'image/webp')
 
     // Verify media metadata & EXIF-strip guard
     await expectConvexErrorCode(
-      t.mutation(api.media.verifyUploadedPhoto, {
+      t.action(api.media.verifyUploadedPhoto, {
         sessionToken: sppg01.sessionToken,
         storageId: validRefId,
         clientSha256: VALID_SHA256,
@@ -99,7 +101,7 @@ describe('S1-E4 F2 Batch Passport Generator, BGN Budget, Sample Bank & HACCP Sch
       400,
     )
 
-    const verifiedRef = await t.mutation(api.media.verifyUploadedPhoto, {
+    const verifiedRef = await t.action(api.media.verifyUploadedPhoto, {
       sessionToken: sppg01.sessionToken,
       storageId: validRefId,
       clientSha256: VALID_SHA256,
@@ -182,6 +184,8 @@ describe('S1-E4 F2 Batch Passport Generator, BGN Budget, Sample Bank & HACCP Sch
 
     const refId = await storeTestBlob(t, 4096, 'image/webp')
     const sampleId = await storeTestBlob(t, 4096, 'image/webp')
+    await verifyTestPhoto(t, sppg01.sessionToken, refId)
+    await verifyTestPhoto(t, sppg01.sessionToken, sampleId)
     const nonceRes = await t.mutation(api.batches.issueBatchNonce, {
       sessionToken: sppg01.sessionToken,
       kitchenId: gate01.kitchen._id,

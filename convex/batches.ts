@@ -213,9 +213,9 @@ export const createBatch = mutation({
     }
 
     // 5. Validate uploaded photos in Convex Storage + SHA-256
-    await validateStoredPhoto(ctx, args.referencePhotoId)
-    await validateStoredPhoto(ctx, args.sampleBankPhotoId)
     const referencePhotoSha256 = assertValidSha256Hex(args.referencePhotoSha256, 'menu acuan')
+    await validateStoredPhoto(ctx, args.referencePhotoId, user._id, referencePhotoSha256)
+    await validateStoredPhoto(ctx, args.sampleBankPhotoId, user._id)
 
     // 6. Validate menu & 5 Isi Piringku components
     const menuName = requireNonEmptyText(args.menuName, 'Nama menu')

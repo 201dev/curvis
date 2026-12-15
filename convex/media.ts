@@ -1,7 +1,12 @@
 import { ConvexError, v } from 'convex/values'
+import { sha256 } from '@noble/hashes/sha2.js'
+import { bytesToHex } from '@noble/hashes/utils.js'
+import { isMetadataFreeWebp } from '../src/lib/safeWebp'
+import { internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
-import { mutation, type MutationCtx, type QueryCtx } from './_generated/server'
+import { action, internalMutation, internalQuery, mutation, type MutationCtx, type QueryCtx } from './_generated/server'
 import { requireAuth } from './lib/guards'
+import { recordAuditEvent } from './lib/audit'
 
 const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/webp', 'image/jpeg', 'image/png'])
 const MAX_STORED_IMAGE_BYTES = 1_048_576 // 1 MiB server ceiling (client targets <=300 KB WebP)
@@ -10,6 +15,8 @@ const SHA256_HEX_PATTERN = /^[0-9a-f]{64}$/
 export async function validateStoredPhoto(
   ctx: QueryCtx | MutationCtx,
   storageId: Id<'_storage'>,
+  userId?: Id<'users'>,
+  expectedHash?: string,
 ): Promise<{
   storageId: Id<'_storage'>
   contentType: string
@@ -40,6 +47,11 @@ export async function validateStoredPhoto(
       message: 'Ukuran foto melebihi batas maksimal 1 MB setelah kompresi.',
       status: 400,
     })
+  }
+
+  const verified = await ctx.db.query('verifiedPhotos').withIndex('by_storage', (q) => q.eq('storageId', storageId)).unique()
+  if (!verified || (userId && verified.userId !== userId) || (expectedHash && verified.sha256 !== expectedHash)) {
+    throw new ConvexError({ code: 'MEDIA_NOT_VERIFIED', status: 400, message: 'Foto belum diverifikasi. Silakan unggah ulang.' })
   }
 
   return {
@@ -79,7 +91,30 @@ export const generateUploadUrl = mutation({
  * Verifies an uploaded photo in `_storage` (MIME type, size ceiling, EXIF-stripped flag, SHA-256)
  * and returns its signed URL + metadata.
  */
-export const verifyUploadedPhoto = mutation({
+export const authorizePhotoVerification = internalQuery({
+  args: { sessionToken: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => { await requireAuth(ctx, args.sessionToken); return null },
+})
+
+export const saveVerifiedPhoto = internalMutation({
+  args: { sessionToken: v.string(), storageId: v.id('_storage'), sha256: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await requireAuth(ctx, args.sessionToken)
+    const existing = await ctx.db.query('verifiedPhotos').withIndex('by_storage', (q) => q.eq('storageId', args.storageId)).unique()
+    if (existing && (existing.userId !== user._id || existing.sha256 !== args.sha256)) {
+      throw new ConvexError({ code: 'FORBIDDEN', status: 403, message: 'Foto tidak dapat digunakan oleh akun ini.' })
+    }
+    if (!existing) {
+      await ctx.db.insert('verifiedPhotos', { storageId: args.storageId, userId: user._id, sha256: args.sha256, isSandbox: user.isSandbox })
+      await recordAuditEvent(ctx, { entityType: 'verifiedPhotos', entityId: args.storageId, eventType: 'PHOTO_VERIFIED', actorRole: user.role, payload: { sha256: args.sha256 }, isSandbox: user.isSandbox })
+    }
+    return null
+  },
+})
+
+export const verifyUploadedPhoto = action({
   args: {
     sessionToken: v.string(),
     storageId: v.id('_storage'),
@@ -99,7 +134,7 @@ export const verifyUploadedPhoto = mutation({
     url: v.union(v.string(), v.null()),
   }),
   handler: async (ctx, args) => {
-    await requireAuth(ctx, args.sessionToken)
+    await ctx.runQuery(internal.media.authorizePhotoVerification, { sessionToken: args.sessionToken })
 
     if (!args.exifStripped) {
       throw new ConvexError({
@@ -117,12 +152,22 @@ export const verifyUploadedPhoto = mutation({
       })
     }
 
-    const verified = await validateStoredPhoto(ctx, args.storageId)
     const clientSha256 = assertValidSha256Hex(args.clientSha256, 'foto')
+    const blob = await ctx.storage.get(args.storageId)
+    if (!blob || blob.size <= 0 || blob.size > MAX_STORED_IMAGE_BYTES) {
+      throw new ConvexError({ code: 'MEDIA_TOO_LARGE', status: 400, message: 'Foto tidak tersedia atau melebihi batas ukuran.' })
+    }
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    if (!isMetadataFreeWebp(bytes) || bytesToHex(sha256(bytes)) !== clientSha256) {
+      throw new ConvexError({ code: 'INVALID_MEDIA', status: 400, message: 'Foto tidak lolos pemeriksaan privasi. Silakan unggah ulang.' })
+    }
+    await ctx.runMutation(internal.media.saveVerifiedPhoto, { sessionToken: args.sessionToken, storageId: args.storageId, sha256: clientSha256 })
     const url = await ctx.storage.getUrl(args.storageId)
 
     return {
-      ...verified,
+      storageId: args.storageId,
+      contentType: 'image/webp',
+      size: blob.size,
       clientSha256,
       exifStripped: true,
       width: Math.round(args.width),

@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { useMutation } from 'convex/react'
+import { useAction, useMutation } from 'convex/react'
 import {
   AlertTriangle,
   Camera,
@@ -109,7 +109,7 @@ export function JanjiVsSajiCard({
 }) {
   const submitClarification = useMutation(api.transparency.submitSppgClarification)
   const generateUploadUrl = useMutation(api.media.generateUploadUrl)
-  const verifyUploadedPhoto = useMutation(api.media.verifyUploadedPhoto)
+  const verifyUploadedPhoto = useAction(api.media.verifyUploadedPhoto)
 
   const [selectedSampleIdx, setSelectedSampleIdx] = useState(0)
   const [compareMode, setCompareMode] = useState<'slider' | 'side'>('slider')
