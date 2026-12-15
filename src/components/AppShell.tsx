@@ -83,7 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isLanding = pathname === '/'
   const isLogin = pathname === '/masuk'
   const activePath = pathname.startsWith('/scan/') ? '/sekolah' : pathname
-  const isCompactFooter = pathname.startsWith('/scan/') || (isLogin && !isConvexReady)
+  const isCompactFooter = pathname.startsWith('/scan/')
   const mobileMenuOpen = openMenuPath === pathname
   const closeMobileMenu = () => setOpenMenuPath(null)
   const toggleMobileMenu = () =>
@@ -123,19 +123,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="mr-auto inline-flex min-h-11 shrink-0 items-center gap-3 rounded-lg max-md:-translate-y-px"
             aria-label="Beranda Curvis"
           >
-            <picture>
-              <source media="(min-width: 768px)" srcSet="/brand/curvis-logo-color.svg" />
-              <img
-                src="/brand/curvis-nav-icon.svg"
-                width={22}
-                height={24}
-                alt=""
-                className="block md:h-8 md:w-[121px]"
-              />
-            </picture>
-            <span className="text-[1.1875rem] leading-6 font-bold text-curvis-ink md:hidden">
-              Curvis
-            </span>
+            <img
+              src="/brand/curvis-logo-color.svg"
+              width={121}
+              height={32}
+              alt="Curvis"
+              className="block h-[25px] w-auto md:h-8"
+            />
           </Link>
 
           <nav
@@ -190,10 +184,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               }}
               className="flex min-h-11 shrink-0 items-center rounded-xl max-md:-translate-y-px md:ml-[26px] md:mr-px"
             >
-              <span className="btn-tactile-primary h-9 w-[86px] rounded-[10px] text-[0.8125rem] md:hidden">
+              <span className="btn-tactile-primary btn-tactile-sheen h-9 w-[86px] rounded-[10px] text-[0.8125rem] md:hidden">
                 Masuk
               </span>
-              <span className="btn-tactile-primary hidden h-10 w-[110px] rounded-xl text-sm md:inline-flex">
+              <span className="btn-tactile-primary btn-tactile-sheen hidden h-10 w-[110px] rounded-xl text-sm md:inline-flex">
                 Masuk
               </span>
             </Link>
@@ -273,7 +267,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      {isLogin && isConvexReady ? null : !isCompactFooter ? (
+      {isLogin ? null : !isCompactFooter ? (
         <footer className={cn('text-curvis-footer-ink', !isLanding && 'mt-8')}>
           {!isLanding && (
             <div
