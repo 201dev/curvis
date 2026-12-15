@@ -203,7 +203,7 @@ bun run dev
 | Variabel | Sifat | Keterangan |
 | :--- | :--- | :--- |
 | `VITE_CONVEX_URL` | Wajib untuk koneksi live | URL deployment Convex (terisi otomatis oleh `bunx convex dev`; tanpa nilai ini aplikasi tetap boot bersih dalam mode luring) |
-| `VITE_MAPBOX_ACCESS_TOKEN` | Opsional | Token Mapbox opsional bila memakai lapisan peta eksternal |
+| `VITE_MAPTILER_KEY` | Opsional | API key MapTiler untuk peta publik; tanpa key, peta ilustrasi tetap tersedia |
 | `CONVEX_DEPLOY_KEY` | Deployment Vercel | Production deploy key Convex untuk build atomik `vercel.json` |
 
 ### Perintah Quality Gates

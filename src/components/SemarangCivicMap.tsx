@@ -1,3 +1,5 @@
+import { useCallback, useState } from 'react'
+import { LeafletCivicMap } from './LeafletCivicMap'
 import { Building2, ChevronDown, Clock, Flag, MapPin, ShieldCheck } from 'lucide-react'
 import type { Id } from '../../convex/_generated/dataModel'
 import { IklChecklistGrid, SlhsStatusBadge } from '@/components/StatusBadge'
@@ -87,6 +89,9 @@ export function SemarangCivicMap({
   onOpenReport: (kitchenId: Id<'sppgKitchens'>, schoolId?: Id<'schools'>) => void
   nowMs: number
 }) {
+  const [mapFailed, setMapFailed] = useState(false)
+  const handleMapError = useCallback(() => setMapFailed(true), [])
+  const mapKey = import.meta.env.VITE_MAPTILER_KEY as string | undefined
   const selectedKitchen = kitchens.find((k) => k._id === selectedKitchenId) ?? kitchens[0] ?? null
 
   if (!selectedKitchen) return null
@@ -122,6 +127,9 @@ export function SemarangCivicMap({
         </div>
 
         <div className="relative overflow-hidden rounded-2xl border border-border bg-[#edf7e9]">
+          {mapKey && !mapFailed ? (
+            <LeafletCivicMap kitchens={kitchens} selectedKitchen={selectedKitchen} onSelectKitchen={onSelectKitchen} nowMs={nowMs} apiKey={mapKey} onError={handleMapError} />
+          ) : (
           <svg
             viewBox={`0 0 ${MAP_BOUNDS.width} ${MAP_BOUNDS.height}`}
             role="group"
@@ -268,6 +276,7 @@ export function SemarangCivicMap({
               )
             })}
           </svg>
+          )}
         </div>
 
         {/* Map Legend */}

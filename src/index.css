@@ -432,3 +432,8 @@
     box-shadow: none !important;
   }
 }
+
+.curvis-map-marker { background: transparent; border: 0; display: grid; place-items: center; }
+.curvis-map-marker span { display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid white; border-radius: 50%; color: white; font: 700 11px monospace; }
+.curvis-leaflet-map { z-index: 0; background: #edf7e9; }
+.curvis-leaflet-map .leaflet-control-attribution { font-size: 10px; }
