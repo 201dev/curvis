@@ -122,6 +122,70 @@
   box-shadow: 0 2px 0 #b3d4ef, 0 3px 8px #16487912;
 }
 
+.login-panel {
+  background-color: #ffffff;
+  box-shadow:
+    0 4px 0 0 #d2e7f8,
+    0 8px 0 0 #9dcdee,
+    0 22px 48px rgba(21, 41, 66, 0.08);
+}
+
+.login-role-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border-radius: 0.875rem;
+  border: 1.5px solid #dce7f0;
+  background-color: #ffffff;
+  color: #526981;
+  box-shadow: 0 2px 0 0 #e5eef6;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
+    transform 120ms ease;
+}
+
+.login-role-card:hover:not([data-state="active"]):not(:disabled) {
+  border-color: #b5d5f0;
+  background-color: #f6fbff;
+  color: #2e6fb6;
+}
+
+.login-role-card:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.login-role-card[data-state="active"] {
+  border-width: 2px;
+  border-color: #459eeb;
+  background-color: #eaf6ff;
+  color: #2e6fb6;
+  box-shadow: 0 3px 0 0 #97cefb;
+}
+
+.portal .login-field-input {
+  border: 1.65px solid #cbdcea;
+  border-radius: 0.875rem;
+  background-color: #ffffff;
+  color: var(--curvis-ink);
+}
+
+.portal .login-field-input::placeholder {
+  color: #647a91;
+}
+
+.portal .login-field-input:focus-visible {
+  border-color: #459eeb;
+  outline: 2px solid #2e6fb6;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px #eaf6ff;
+}
+
 @media (max-width: 639px) {
   .portal-tabs > :is(button, a) {
     padding-inline: 0.25rem;
