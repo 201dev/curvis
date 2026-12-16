@@ -81,14 +81,35 @@ svg { --cycle: 3.6s; }
 
 @keyframes heroCloudDriftA {
   0%, 100% { transform: translateX(0px); }
-  50% { transform: translateX(12px); }
+  50% { transform: translateX(24px); }
 }
 @keyframes heroCloudDriftB {
   0%, 100% { transform: translateX(0px); }
-  50% { transform: translateX(-12px); }
+  50% { transform: translateX(-20px); }
 }
 .hero-cloud-a { animation: heroCloudDriftA 11s ease-in-out infinite; }
 .hero-cloud-b { animation: heroCloudDriftB 14s ease-in-out infinite; }
+
+@keyframes sunHaloPulse { 0%, 100% { transform: scale(.95); opacity: .78; } 50% { transform: scale(1.07); opacity: 1; } }
+@keyframes birdsGlide { 50% { transform: translate(12px, -5px) rotate(-1.6deg); } }
+@keyframes flagFlutter { 35% { transform: skewY(-4deg) scaleX(.94); } 70% { transform: skewY(3deg) scaleX(1.03); } }
+@keyframes treeSway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.6deg); } }
+@keyframes waterShimmer { 0%, 100% { transform: translateX(0); opacity: .52; } 50% { transform: translateX(10px); opacity: .96; } }
+@keyframes lotusBob { 0%, 100% { transform: translateY(0) rotate(-1.1deg); } 50% { transform: translateY(-3px) rotate(1.3deg); } }
+@keyframes reedSway { 0%, 100% { transform: rotate(-2.4deg); } 50% { transform: rotate(2.5deg); } }
+.sun-halo { transform-origin: 836px 80px; animation: sunHaloPulse 5.4s ease-in-out infinite; }
+.birds-a { animation: birdsGlide 8.4s ease-in-out infinite; }
+.birds-b { animation: birdsGlide 9.6s ease-in-out -3.2s infinite; }
+.school-flag { transform-origin: 109px -147px; animation: flagFlutter 3.2s ease-in-out infinite; }
+.tree-sway-a { animation: treeSway 5.2s ease-in-out infinite; }
+.tree-sway-b { animation: treeSway 5.8s ease-in-out -1.7s infinite reverse; }
+.ripple-0 { animation: waterShimmer 4.8s ease-in-out infinite; }
+.ripple-1 { animation: waterShimmer 5.6s ease-in-out -1.8s infinite; }
+.ripple-2 { animation: waterShimmer 6.2s ease-in-out -3.4s infinite; }
+.lotus-a { animation: lotusBob 4.6s ease-in-out infinite; }
+.lotus-b { animation: lotusBob 5.2s ease-in-out -1.5s infinite; }
+.reed-a { animation: reedSway 4.4s ease-in-out infinite; }
+.reed-b { animation: reedSway 4.9s ease-in-out -1.3s infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; }
@@ -96,7 +117,7 @@ svg { --cycle: 3.6s; }
 }
 </style>
   <g id="Panorama-Semarang">
-    <circle cx="836" cy="80" r="43" fill="#FFE596" />
+    <circle class="sun-halo" cx="836" cy="80" r="43" fill="#FFE596" />
     <circle cx="836" cy="80" r="34.4" fill="#FFCE59" />
     <g class="hero-cloud-a">
       <g transform="translate(820.95 108.38) scale(0.516)">
@@ -104,7 +125,9 @@ svg { --cycle: 3.6s; }
       </g>
     </g>
     <g transform="translate(694 82) scale(0.66)">
+<g class="birds-a">
       <path d="M0 0 Q11 -2 19 8 Q25 -4 37 -6 M55 -23 Q62 -25 69 -18 Q74 -27 82 -27" fill="none" stroke="#7CB9E4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+</g>
     </g>
     <g class="hero-cloud-b">
       <g transform="translate(1290 86) scale(0.72)">
@@ -112,7 +135,9 @@ svg { --cycle: 3.6s; }
       </g>
     </g>
     <g transform="translate(1192 62) scale(0.63)">
+<g class="birds-b">
       <path d="M0 0 Q11 -2 19 8 Q25 -4 37 -6 M55 -23 Q62 -25 69 -18 Q74 -27 82 -27" fill="none" stroke="#7CB9E4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+</g>
     </g>
     <g id="Ultrawide-hills">
       <path d="M-720 244.0 Q-520 224.0 -340 242.0 T2 238.0 V335.0 H-720 Z" fill="#BCE8F1" />
@@ -136,14 +161,18 @@ svg { --cycle: 3.6s; }
       <path d="M0 0C-4 -22 23 -36 39 -24 C38 -57 92 -69 103 -34 C128 -53 155 -33 155 -15 Q179 -21 182 0Z" fill="#72C79F" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
     </g>
     <g transform="translate(741 254) scale(0.91)">
+<g class="tree-sway-a">
       <ellipse cx="0" cy="-38" rx="25" ry="42" fill="#55B98A" />
       <ellipse cx="-7" cy="-47" rx="18" ry="31" fill="#81D49C" />
       <path d="M0 0 V-49 M0 -24L-12 -38 M0 -34L10 -46" fill="none" stroke="#478C79" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+</g>
     </g>
     <g transform="translate(702 255) scale(0.63)">
+<g class="tree-sway-b">
       <ellipse cx="0" cy="-38" rx="25" ry="42" fill="#53AE80" />
       <ellipse cx="-7" cy="-47" rx="18" ry="31" fill="#95D574" />
       <path d="M0 0 V-49 M0 -24L-12 -38 M0 -34L10 -46" fill="none" stroke="#478C79" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+</g>
     </g>
     <g transform="translate(1092 239) scale(1)">
       <path d="M0 0C-4 -22 23 -36 39 -24 C38 -57 92 -69 103 -34 C128 -53 155 -33 155 -15 Q179 -21 182 0Z" fill="#66BC8A" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
@@ -185,23 +214,31 @@ svg { --cycle: 3.6s; }
       <circle cx="108" cy="-76" r="10" fill="#fff" />
       <path d="M108 -82V-76L113 -73" fill="none" stroke="#5D95BE" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
       <path d="M108 -111V-162" fill="none" stroke="#709BB3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<g class="school-flag">
       <path d="M109 -161C125 -169 134 -150 153 -159 V-131C134 -122 125 -141 109 -133Z" fill="#fff" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
       <path d="M109 -161C125 -169 134 -150 153 -159 V-145C134 -136 125 -155 109 -147Z" fill="#F4584B" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+</g>
     </g>
     <g transform="translate(1363 254) scale(1.22)">
+<g class="tree-sway-a">
       <ellipse cx="0" cy="-38" rx="25" ry="42" fill="#4CB28F" />
       <ellipse cx="-7" cy="-47" rx="18" ry="31" fill="#77C982" />
       <path d="M0 0 V-49 M0 -24L-12 -38 M0 -34L10 -46" fill="none" stroke="#478C79" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+</g>
     </g>
     <g transform="translate(1410 255) scale(1.72)">
+<g class="tree-sway-b">
       <ellipse cx="0" cy="-38" rx="25" ry="42" fill="#56AD89" />
       <ellipse cx="-7" cy="-47" rx="18" ry="31" fill="#93D774" />
       <path d="M0 0 V-49 M0 -24L-12 -38 M0 -34L10 -46" fill="none" stroke="#478C79" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+</g>
     </g>
     <g transform="translate(1169 249) scale(0.88)">
+<g class="tree-sway-b">
       <ellipse cx="0" cy="-38" rx="25" ry="42" fill="#54B58F" />
       <ellipse cx="-7" cy="-47" rx="18" ry="31" fill="#7BCB8C" />
       <path d="M0 0 V-49 M0 -24L-12 -38 M0 -34L10 -46" fill="none" stroke="#478C79" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+</g>
     </g>
     <g transform="translate(1290 258) scale(0.86)">
       <path d="M0 0C-4 -22 23 -36 39 -24 C38 -57 92 -69 103 -34 C128 -53 155 -33 155 -15 Q179 -21 182 0Z" fill="#5EB978" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
@@ -218,22 +255,22 @@ svg { --cycle: 3.6s; }
       <rect x="-720" y="278.00" width="2880" height="100.00" fill="#A4E2FD" />
       <path d="M-720 278.00 H2 V298.00 Q-180 310.00 -360 294.00 T-720 302.00 Z" fill="#C1EEFF" />
       <path d="M1438 278.00 H2160 V297.00 Q1960 285.00 1760 305.00 T1438 293.00 Z" fill="#C1EEFF" />
-      <rect x="-540" y="294.0" width="78" height="4" rx="2" fill="#E6F9FF" />
-      <rect x="-310" y="306.0" width="52" height="4" rx="2" fill="#E6F9FF" />
-      <rect x="-140" y="292.0" width="64" height="4" rx="2" fill="#E6F9FF" />
-      <rect x="1540" y="300.0" width="72" height="4" rx="2" fill="#E6F9FF" />
-      <rect x="1740" y="290.0" width="48" height="4" rx="2" fill="#E6F9FF" />
-      <rect x="1920" y="304.0" width="84" height="4" rx="2" fill="#E6F9FF" />
+      <rect class="ripple-0" x="-540" y="294.0" width="78" height="4" rx="2" fill="#E6F9FF" />
+      <rect class="ripple-1" x="-310" y="306.0" width="52" height="4" rx="2" fill="#E6F9FF" />
+      <rect class="ripple-2" x="-140" y="292.0" width="64" height="4" rx="2" fill="#E6F9FF" />
+      <rect class="ripple-0" x="1540" y="300.0" width="72" height="4" rx="2" fill="#E6F9FF" />
+      <rect class="ripple-1" x="1740" y="290.0" width="48" height="4" rx="2" fill="#E6F9FF" />
+      <rect class="ripple-2" x="1920" y="304.0" width="84" height="4" rx="2" fill="#E6F9FF" />
     </g>
     <rect x="0" y="278" width="1440" height="100" rx="0" fill="#A4E2FD" stroke="none" stroke-width="1" />
     <path d="M0 278H1440V293Q1230 281 1133 306T736 297T380 309T0 298Z" fill="#C1EEFF" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-    <rect x="52" y="291" width="71" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
-    <rect x="148" y="291" width="26" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
-    <rect x="460" y="308" width="89" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
-    <rect x="620" y="292" width="55" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
-    <rect x="672" y="305" width="60" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
-    <rect x="1230" y="300" width="86" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
-    <rect x="1370" y="288" width="35" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
+    <rect class="ripple-0" x="52" y="291" width="71" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
+    <rect class="ripple-1" x="148" y="291" width="26" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
+    <rect class="ripple-2" x="460" y="308" width="89" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
+    <rect class="ripple-0" x="620" y="292" width="55" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
+    <rect class="ripple-1" x="672" y="305" width="60" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
+    <rect class="ripple-2" x="1230" y="300" width="86" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
+    <rect class="ripple-0" x="1370" y="288" width="35" height="4" rx="2" fill="#E6F9FF" stroke="none" stroke-width="1" />
     <g transform="translate(754 -205) scale(0.607)">
       <g id="Tepian-kolam">
         <ellipse cx="395" cy="802" rx="312" ry="27" fill="#69BEEF" />
@@ -242,10 +279,12 @@ svg { --cycle: 3.6s; }
         <ellipse cx="398" cy="772" rx="212" ry="18" fill="#86C863" />
         <ellipse cx="418" cy="772" rx="142" ry="13" fill="#6AB567" />
         <g transform="translate(176 770) scale(0.88)">
+<g class="reed-a">
           <path d="M0 0 Q-7 -86 -52 -96 Q-18 -79 -21 0 M-38 0Q-46 -52 -79 -60 Q-53 -40 -54 0 M-18 1 Q-8 -72 27 -81 Q5 -61 4 2" fill="#409C68" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
           <path d="M-21 -5L-16 -107 M-40 -8L-59 -86" fill="none" stroke="#398D65" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
           <path d="M-17 -84L-16 -111 M-53 -67L-60 -90" fill="none" stroke="#B8783A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
           <path d="M-48 0 Q-53 -52 -36 -70 Q-43 -47 -29 0 M-31 0Q-14 -54 13 -49 Q-5 -32 -6 0 M-31 0Q-53 -37 -82 -32 Q-63 -24 -54 0" fill="#68BD59" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+</g>
         </g>
         <g transform="translate(162 778) scale(1)">
           <path d="M-11 0Q-13 -9 -20 -15 Q-9 -14 -4 -6 Q-6 -17 -2 -23 Q3 -17 3 -6 Q8 -14 16 -14 Q9 -9 9 0Z" fill="#6FBB44" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
@@ -449,20 +488,24 @@ svg { --cycle: 3.6s; }
       <path d="M0 -11 Q1.6 -2.5 10 0 Q2 2 0 11 Q-1.8 2.2 -10 0 Q-1.7 -2.1 0 -11Z" fill="#4695EC" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
     </g>
     <g transform="translate(714 301) scale(0.47)">
+<g class="lotus-a">
       <ellipse cx="0" cy="4" rx="64" ry="11" fill="#67BFE9" />
       <path d="M-5 3L-35 -7 C-3 -18 64 -8 60 0C53 17 -58 12 -60 3 Q-60 -3 -46 -5Z" fill="#60B775" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
       <path d="M-5 2L-35 -7 C-3 -18 64 -8 60 -2C53 13 -58 9 -60 1 Q-60 -5 -46 -5Z" fill="#90D962" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
       <path d="M1 -1 Q-28 -1 -32 -19 Q-13 -20 1 -1 Q19 -22 32 -18 Q24 1 1 -1Z" fill="#E96A88" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
       <path d="M-1 -2Q-24 -6 -19 -29 Q-6 -23 0 -10 Q9 -26 21 -31 Q22 -6 -1 -2" fill="#FF96A6" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
       <path d="M0 -2 Q-16 -16 0 -37 Q16 -18 0 -2" fill="#FFD0D7" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+</g>
     </g>
     <g transform="translate(1297 298) scale(0.54)">
+<g class="lotus-b">
       <ellipse cx="0" cy="4" rx="64" ry="11" fill="#67BFE9" />
       <path d="M-5 3L-35 -7 C-3 -18 64 -8 60 0C53 17 -58 12 -60 3 Q-60 -3 -46 -5Z" fill="#60B775" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
       <path d="M-5 2L-35 -7 C-3 -18 64 -8 60 -2C53 13 -58 9 -60 1 Q-60 -5 -46 -5Z" fill="#90D962" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
       <path d="M1 -1 Q-28 -1 -32 -19 Q-13 -20 1 -1 Q19 -22 32 -18 Q24 1 1 -1Z" fill="#E96A88" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
       <path d="M-1 -2Q-24 -6 -19 -29 Q-6 -23 0 -10 Q9 -26 21 -31 Q22 -6 -1 -2" fill="#FF96A6" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
       <path d="M0 -2 Q-16 -16 0 -37 Q16 -18 0 -2" fill="#FFD0D7" stroke="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+</g>
     </g>
   </g>
 </svg>
