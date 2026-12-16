@@ -41,5 +41,43 @@ describe('photo verification', () => {
     await expect(t.run((ctx) => validateStoredPhoto(ctx, validPhotoId, user.user.userId, testPhotoHash))).resolves.toBeDefined()
     const other = await t.action(api.auth.login, { email: 'sppg02@curvis.sim', password: 'curvis-sppg02-demo' })
     await expect(t.run((ctx) => validateStoredPhoto(ctx, validPhotoId, other.user.userId, testPhotoHash))).rejects.toThrow()
+
+    // Verified blobs must never be deleted by owner or other accounts via forced validation failures
+    const blobExists = async (id: typeof validPhotoId) =>
+      await t.run(async (ctx) => (await ctx.storage.get(id)) !== null)
+
+    await expect(
+      t.action(api.media.verifyUploadedPhoto, {
+        ...args,
+        storageId: validPhotoId,
+        exifStripped: false,
+      }),
+    ).rejects.toThrow()
+    expect(await blobExists(validPhotoId)).toBe(true)
+
+    await expect(
+      t.action(api.media.verifyUploadedPhoto, {
+        ...args,
+        storageId: validPhotoId,
+        clientSha256: '0'.repeat(64),
+      }),
+    ).rejects.toThrow()
+    expect(await blobExists(validPhotoId)).toBe(true)
+
+    await expect(
+      t.action(api.media.verifyUploadedPhoto, {
+        ...args,
+        sessionToken: other.sessionToken,
+        storageId: validPhotoId,
+        exifStripped: false,
+      }),
+    ).rejects.toThrow()
+    expect(await blobExists(validPhotoId)).toBe(true)
+
+    // Transactional cleanup mutation also refuses to delete any already-verified blob
+    expect(
+      await t.mutation(internal.media.deleteUnverifiedBlob, { storageId: validPhotoId }),
+    ).toBe(false)
+    expect(await blobExists(validPhotoId)).toBe(true)
   })
 })

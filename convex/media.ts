@@ -105,9 +105,41 @@ export const generateUploadUrl = mutation({
  * and returns its signed URL + metadata.
  */
 export const authorizePhotoVerification = internalQuery({
-  args: { sessionToken: v.string() },
-  returns: v.null(),
-  handler: async (ctx, args) => { await requireAuth(ctx, args.sessionToken); return null },
+  args: { sessionToken: v.string(), storageId: v.id('_storage') },
+  returns: v.object({ alreadyVerified: v.boolean() }),
+  handler: async (ctx, args) => {
+    const user = await requireAuth(ctx, args.sessionToken)
+    const existing = await ctx.db
+      .query('verifiedPhotos')
+      .withIndex('by_storage', (q) => q.eq('storageId', args.storageId))
+      .unique()
+    if (existing && (existing.userId !== user._id || existing.isSandbox !== user.isSandbox)) {
+      throw new ConvexError({
+        code: 'FORBIDDEN',
+        status: 403,
+        message: 'Foto tidak dapat digunakan oleh akun ini.',
+      })
+    }
+    return { alreadyVerified: existing !== null }
+  },
+})
+
+export const deleteUnverifiedBlob = internalMutation({
+  args: { storageId: v.id('_storage') },
+  returns: v.boolean(),
+  handler: async (ctx, args) => {
+    const existing = await ctx.db
+      .query('verifiedPhotos')
+      .withIndex('by_storage', (q) => q.eq('storageId', args.storageId))
+      .unique()
+    if (existing) return false
+    try {
+      await ctx.storage.delete(args.storageId)
+      return true
+    } catch {
+      return false
+    }
+  },
 })
 
 export const saveVerifiedPhoto = internalMutation({
@@ -116,7 +148,7 @@ export const saveVerifiedPhoto = internalMutation({
   handler: async (ctx, args) => {
     const user = await requireAuth(ctx, args.sessionToken)
     const existing = await ctx.db.query('verifiedPhotos').withIndex('by_storage', (q) => q.eq('storageId', args.storageId)).unique()
-    if (existing && (existing.userId !== user._id || existing.sha256 !== args.sha256)) {
+    if (existing && (existing.userId !== user._id || existing.isSandbox !== user.isSandbox || existing.sha256 !== args.sha256)) {
       throw new ConvexError({ code: 'FORBIDDEN', status: 403, message: 'Foto tidak dapat digunakan oleh akun ini.' })
     }
     if (!existing) {
@@ -147,14 +179,16 @@ export const verifyUploadedPhoto = action({
     url: v.union(v.string(), v.null()),
   }),
   handler: async (ctx, args) => {
-    await ctx.runQuery(internal.media.authorizePhotoVerification, { sessionToken: args.sessionToken })
+    const authState: { alreadyVerified: boolean } = await ctx.runQuery(
+      internal.media.authorizePhotoVerification,
+      { sessionToken: args.sessionToken, storageId: args.storageId },
+    )
 
     const cleanupRejectedBlob = async () => {
-      try {
-        await ctx.storage.delete(args.storageId)
-      } catch {
-        // Blob already absent or already removed
-      }
+      if (authState.alreadyVerified) return
+      await ctx.runMutation(internal.media.deleteUnverifiedBlob, {
+        storageId: args.storageId,
+      })
     }
 
     if (!args.exifStripped) {
