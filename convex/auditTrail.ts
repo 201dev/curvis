@@ -9,14 +9,13 @@ import {
 } from '../src/lib/hashChain'
 import { computePci } from '../src/lib/pci'
 import { computeRequiredQuorum } from '../src/lib/quorum'
-import { countIklScore } from '../src/lib/slhs'
+import { countIklScore, getEffectiveSlhsStatus } from '../src/lib/slhs'
 import { requirePartitionMatch, requireRole } from './lib/guards'
 
 const DOSSIER_AUDIT_TAIL_LIMIT = 500
 
-const auditEntryValidator = v.object({
+const auditEntryBaseFields = {
   _id: v.id('auditLogs'),
-  sequenceNumber: v.number(),
   entityType: v.string(),
   entityId: v.string(),
   eventType: v.string(),
@@ -25,6 +24,16 @@ const auditEntryValidator = v.object({
   prevHash: v.string(),
   sha256Hash: v.string(),
   createdAt: v.number(),
+}
+
+const auditEntryValidator = v.object({
+  ...auditEntryBaseFields,
+  sequenceNumber: v.number(),
+})
+
+const relatedAuditEntryValidator = v.object({
+  ...auditEntryBaseFields,
+  sequenceNumber: v.union(v.number(), v.null()),
 })
 
 /**
@@ -284,16 +293,18 @@ export const getIncidentDossier = query({
       chainVerification: v.object({
         valid: v.boolean(),
         checkedCount: v.number(),
+        verifiedFromGenesis: v.boolean(),
         brokenIndex: v.union(v.number(), v.null()),
         reason: v.union(v.string(), v.null()),
         headHash: v.union(v.string(), v.null()),
       }),
-      relatedAuditEntries: v.array(auditEntryValidator),
+      relatedAuditEntries: v.array(relatedAuditEntryValidator),
     }),
     v.null(),
   ),
   handler: async (ctx, args) => {
     const actor = await requireRole(ctx, args.sessionToken, ['regulator_auditor'])
+    const now = Date.now()
     const batch = await ctx.db.get(args.batchId)
     if (!batch) return null
     requirePartitionMatch(actor, batch.isSandbox)
@@ -439,6 +450,7 @@ export const getIncidentDossier = query({
     const resolvedEvent = recalls.find((r) => r.resolvedAt !== undefined)
 
     const hasAnchor = auditTailDesc.length > DOSSIER_AUDIT_TAIL_LIMIT
+    const verifiedFromGenesis = !hasAnchor
     const expectedStartPrevHash = hasAnchor
       ? auditTailDesc[DOSSIER_AUDIT_TAIL_LIMIT]!.sha256Hash
       : GENESIS_PREV_HASH
@@ -474,11 +486,15 @@ export const getIncidentDossier = query({
       }
     }
 
+    const ledgerSequenceById = verifiedFromGenesis
+      ? new Map(auditTailAsc.map((row, idx) => [row._id, idx + 1]))
+      : null
+
     const relatedAuditEntries = Array.from(relatedById.values())
       .sort((a, b) => a.createdAt - b.createdAt || a._creationTime - b._creationTime)
-      .map((row, idx) => ({
+      .map((row) => ({
         _id: row._id,
-        sequenceNumber: idx + 1,
+        sequenceNumber: ledgerSequenceById?.get(row._id) ?? null,
         entityType: row.entityType,
         entityId: row.entityId,
         eventType: row.eventType,
@@ -538,7 +554,7 @@ export const getIncidentDossier = query({
         kitchenCode: kitchen.kitchenCode,
         name: kitchen.name,
         district: kitchen.district,
-        slhsStatus: kitchen.slhsStatus,
+        slhsStatus: getEffectiveSlhsStatus(kitchen.slhsStatus, kitchen.slhsExpiresAt, now),
         slhsNumber: kitchen.slhsNumber,
         slhsExpiresAt: kitchen.slhsExpiresAt,
         dailyCapacity: kitchen.dailyCapacity,
@@ -579,6 +595,7 @@ export const getIncidentDossier = query({
       chainVerification: {
         valid: chainCheck.valid,
         checkedCount: chainCheck.checkedCount,
+        verifiedFromGenesis,
         brokenIndex: chainCheck.brokenIndex,
         reason: chainCheck.reason,
         headHash,

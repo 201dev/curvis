@@ -3,7 +3,7 @@ import { testPhoto, testPhotoHash, verifyTestPhoto } from './testPhotos.test'
 import { convexTest } from 'convex-test'
 import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { ConvexError, type Value } from 'convex/values'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { api, internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import schema from './schema'
@@ -229,6 +229,10 @@ describe('S1-E4 F2 Batch Passport Generator, BGN Budget, Sample Bank & HACCP Sch
 
     const qrTokens = new Set(result.deliveries.map((d) => d.qrToken))
     expect(qrTokens.size).toBe(gate01.assignedSchools.length)
+    for (const delivery of result.deliveries) {
+      const expectedTail = delivery.npsn.slice(-4).padStart(4, '0')
+      expect(delivery.qrToken).toMatch(new RegExp(`^CURVIS-${expectedTail}-[0-9A-F]{16,}$`))
+    }
 
     // Consumed nonce cannot be replayed
     await expectConvexErrorCode(
@@ -394,6 +398,57 @@ describe('S1-E4 F2 Batch Passport Generator, BGN Budget, Sample Bank & HACCP Sch
     expect(regulatorScan!.delivery.deliveryStatus).toBe('ANOMALY_REPORTED')
     expect(regulatorScan!.existingPrecheck?.decision).toBe('ANOMALY')
 
+    // createBatch generates >=64-bit (>=16 hex chars) QR tokens unique within and across batches
+    const gate01 = await t.query(api.kitchens.getMyKitchenGateStatus, {
+      sessionToken: sppg01.sessionToken,
+    })
+    const refId = await storeTestBlob(t, 2048, 'image/webp')
+    const sampleId = await storeTestBlob(t, 2048, 'image/webp')
+    await verifyTestPhoto(t, sppg01.sessionToken, refId)
+    await verifyTestPhoto(t, sppg01.sessionToken, sampleId)
+
+    const createForGate = async () => {
+      const nonceRes = await t.mutation(api.batches.issueBatchNonce, {
+        sessionToken: sppg01.sessionToken,
+        kitchenId: gate01.kitchen._id,
+      })
+      return await t.mutation(api.batches.createBatch, {
+        sessionToken: sppg01.sessionToken,
+        kitchenId: gate01.kitchen._id,
+        nonce: nonceRes.nonce,
+        portionTier: 'SMALL_13K',
+        menuName: 'Nasi Putih, Ayam Ungkep, Tempe Goreng, Sayur Asem, Pisang',
+        allergens: ['Kedelai'],
+        plannedComponents: {
+          stapleCarb: 'Nasi Putih 110g',
+          animalProtein: 'Ayam Ungkep 60g',
+          plantProtein: 'Tempe Goreng 40g',
+          vegetable: 'Sayur Asem 75g',
+          freshFruit: 'Pisang 1 buah',
+        },
+        holdingMethod: 'AMBIENT',
+        dispatchTempC: 66.0,
+        sampleBankStored: true,
+        referencePhotoId: refId,
+        referencePhotoSha256: VALID_SHA256,
+        sampleBankPhotoId: sampleId,
+        recipients: gate01.assignedSchools.map((s) => ({
+          schoolId: s._id,
+          portionCount: s.studentCount,
+        })),
+      })
+    }
+
+    const batchOne = await createForGate()
+    const batchTwo = await createForGate()
+    const allDeliveries = [...batchOne.deliveries, ...batchTwo.deliveries]
+    expect(allDeliveries).toHaveLength(gate01.assignedSchools.length * 2)
+    for (const delivery of allDeliveries) {
+      const expectedTail = delivery.npsn.slice(-4).padStart(4, '0')
+      expect(delivery.qrToken).toMatch(new RegExp(`^CURVIS-${expectedTail}-[0-9A-F]{16,}$`))
+    }
+    expect(new Set(allDeliveries.map((d) => d.qrToken)).size).toBe(allDeliveries.length)
+
     // Nonce purge deletes only expired nonces and keeps active ones
     const activeNonce = await t.mutation(api.batches.issueBatchNonce, {
       sessionToken: sppg01.sessionToken,
@@ -418,5 +473,87 @@ describe('S1-E4 F2 Batch Passport Generator, BGN Budget, Sample Bank & HACCP Sch
         .first(),
     )
     expect(remainingActive).not.toBeNull()
+  })
+
+  it('returns EXPIRED effective SLHS in getBatchByQrToken when stored slhsStatus is VALID with past slhsExpiresAt', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+
+    const activeBatch = await t.run(async (ctx) =>
+      ctx.db
+        .query('foodBatches')
+        .withIndex('by_code', (q) => q.eq('batchCode', 'B-SMG-01-ACTIVE'))
+        .unique(),
+    )
+    expect(activeBatch).not.toBeNull()
+
+    const firstDelivery = await t.run(async (ctx) =>
+      ctx.db
+        .query('batchDeliveries')
+        .withIndex('by_batch', (q) => q.eq('batchId', activeBatch!._id))
+        .first(),
+    )
+    expect(firstDelivery).not.toBeNull()
+
+    const before = await t.query(api.batches.getBatchByQrToken, {
+      qrToken: firstDelivery!.qrToken,
+    })
+    expect(before?.kitchen.slhsStatus).toBe('VALID')
+
+    // Keep raw slhsStatus as VALID while moving slhsExpiresAt into the past
+    await t.run(async (ctx) => {
+      await ctx.db.patch(activeBatch!.kitchenId, {
+        slhsStatus: 'VALID',
+        slhsExpiresAt: Date.now() - 60_000,
+      })
+    })
+
+    const after = await t.query(api.batches.getBatchByQrToken, {
+      qrToken: firstDelivery!.qrToken,
+    })
+    expect(after?.kitchen.slhsStatus).toBe('EXPIRED')
+  })
+
+  it('drains >200 expired nonces via self-rescheduling while preserving active nonces', async () => {
+    vi.useFakeTimers()
+    try {
+      const t = convexTest(schema, modules)
+      rateLimiterTest.register(t)
+      await t.mutation(internal.seed.seedProduction, {})
+
+      const kitchen = await t.run(async (ctx) => ctx.db.query('sppgKitchens').first())
+      expect(kitchen).not.toBeNull()
+
+      const now = Date.now()
+      await t.run(async (ctx) => {
+        for (let i = 0; i < 210; i += 1) {
+          await ctx.db.insert('batchNonces', {
+            kitchenId: kitchen!._id,
+            nonce: String(1000 + i),
+            expiresAt: now - 10_000 - i,
+            isSandbox: false,
+          })
+        }
+        await ctx.db.insert('batchNonces', {
+          kitchenId: kitchen!._id,
+          nonce: '8888',
+          expiresAt: now + 60 * 60_000,
+          isSandbox: false,
+        })
+      })
+
+      const firstBatchDeleted = await t.mutation(internal.batches.purgeExpiredNonces, {})
+      expect(firstBatchDeleted).toBe(200)
+
+      await t.finishAllScheduledFunctions(vi.runAllTimers)
+
+      const remaining = await t.run(async (ctx) => ctx.db.query('batchNonces').collect())
+      expect(remaining).toHaveLength(1)
+      expect(remaining[0]?.nonce).toBe('8888')
+      expect(remaining[0]?.expiresAt).toBeGreaterThan(Date.now())
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

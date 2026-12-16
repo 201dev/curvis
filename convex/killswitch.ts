@@ -1,6 +1,7 @@
 import { ConvexError, v } from 'convex/values'
 import { internalMutation, mutation, query } from './_generated/server'
 import { computeRequiredQuorum } from '../src/lib/quorum'
+import { getEffectiveSlhsStatus } from '../src/lib/slhs'
 import { recordAuditEvent } from './lib/audit'
 import { requirePartitionMatch, requireRole } from './lib/guards'
 
@@ -426,6 +427,7 @@ export const listBlastRadiusFeed = query({
     const schoolDocs = await Promise.all(uniqueSchoolIds.map((id) => ctx.db.get(id)))
     const schoolMap = new Map(uniqueSchoolIds.map((id, idx) => [id, schoolDocs[idx] ?? null]))
 
+    const now = Date.now()
     const results = []
     for (const { batch, kitchen, deliveries, latestRecall } of batchBundles) {
       if (!kitchen) continue
@@ -468,7 +470,7 @@ export const listBlastRadiusFeed = query({
           kitchenCode: kitchen.kitchenCode,
           name: kitchen.name,
           district: kitchen.district,
-          slhsStatus: kitchen.slhsStatus,
+          slhsStatus: getEffectiveSlhsStatus(kitchen.slhsStatus, kitchen.slhsExpiresAt, now),
         },
         latestRecall: latestRecall
           ? {
