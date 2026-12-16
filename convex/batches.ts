@@ -585,6 +585,7 @@ export const getBatchByQrToken = query({
         district: v.string(),
         slhsStatus: v.string(),
         slhsNumber: v.string(),
+        slhsExpiresAt: v.number(),
       }),
       school: v.object({
         _id: v.id('schools'),
@@ -647,6 +648,12 @@ export const getBatchByQrToken = query({
       authedUser.schoolId === delivery.schoolId &&
       authedUser.isSandbox === delivery.isSandbox
 
+    const canSeeInternalStatus =
+      isAuthorizedRecipient ||
+      (authedUser !== null &&
+        authedUser.role === 'regulator_auditor' &&
+        authedUser.isSandbox === delivery.isSandbox)
+
     return {
       delivery: {
         _id: delivery._id,
@@ -675,9 +682,9 @@ export const getBatchByQrToken = query({
         expiresAt: batch.expiresAt,
         dispatchTempC: batch.dispatchTempC,
         sampleBankStored: batch.sampleBankStored,
-        status: batch.status,
+        status: !canSeeInternalStatus && batch.status === 'LOCAL_HOLD' ? 'SEALED_SAFE' : batch.status,
         recipientCount: batch.recipientCount,
-        anomalySchoolCount: batch.anomalySchoolCount,
+        anomalySchoolCount: canSeeInternalStatus ? batch.anomalySchoolCount : 0,
       },
       kitchen: {
         _id: kitchen._id,
@@ -686,6 +693,7 @@ export const getBatchByQrToken = query({
         district: kitchen.district,
         slhsStatus: kitchen.slhsStatus,
         slhsNumber: kitchen.slhsNumber,
+        slhsExpiresAt: kitchen.slhsExpiresAt,
       },
       school: {
         _id: school._id,

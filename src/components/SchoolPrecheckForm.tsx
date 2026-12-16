@@ -133,6 +133,7 @@ export function SchoolPrecheckForm({
   deliveryId,
   kitchenId,
   kitchenOptions,
+  recipientCount,
   isTimeExpired = false,
   isBatchLocked = false,
   onSubmitted,
@@ -142,6 +143,7 @@ export function SchoolPrecheckForm({
   deliveryId?: Id<'batchDeliveries'>
   kitchenId?: Id<'sppgKitchens'>
   kitchenOptions?: Array<{ _id: Id<'sppgKitchens'>; kitchenCode: string; name: string }>
+  recipientCount?: number
   isTimeExpired?: boolean
   isBatchLocked?: boolean
   onSubmitted?: (result: {
@@ -768,27 +770,30 @@ export function SchoolPrecheckForm({
             ))}
           </div>
 
-          {reportType === 'SYMPTOMATIC' && (
+          {(reportType === 'SYMPTOMATIC' ||
+            (derivedDecision === 'ANOMALY' && recipientCount === 1)) && (
             <div className="grid gap-3 rounded-xl border border-critical-border bg-critical-bg/60 p-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="affected-count" className="block text-xs font-bold text-critical">
-                  Jumlah Agregat Siswa Bergejala (Tanpa Nama/NISN) *
-                </label>
-                <input
-                  id="affected-count"
-                  type="number"
-                  min={1}
-                  max={5000}
-                  value={affectedCount}
-                  onChange={(e) => setAffectedCount(e.target.value)}
-                  placeholder="Contoh: 2"
-                  className="tabular-data mt-1 min-h-11 w-full rounded-xl border border-critical-border bg-card px-3 text-sm font-bold"
-                />
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Sesuai UU PDP, hanya angka agregat yang dicatat — dilarang mengisi identitas anak.
-                </p>
-              </div>
-              <div>
+              {reportType === 'SYMPTOMATIC' && (
+                <div>
+                  <label htmlFor="affected-count" className="block text-xs font-bold text-critical">
+                    Jumlah Agregat Siswa Bergejala (Tanpa Nama/NISN) *
+                  </label>
+                  <input
+                    id="affected-count"
+                    type="number"
+                    min={1}
+                    max={5000}
+                    value={affectedCount}
+                    onChange={(e) => setAffectedCount(e.target.value)}
+                    placeholder="Contoh: 2"
+                    className="tabular-data mt-1 min-h-11 w-full rounded-xl border border-critical-border bg-card px-3 text-sm font-bold"
+                  />
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Sesuai UU PDP, hanya angka agregat yang dicatat — dilarang mengisi identitas anak.
+                  </p>
+                </div>
+              )}
+              <div className={reportType === 'SYMPTOMATIC' ? undefined : 'sm:col-span-2'}>
                 <label htmlFor="cosign-role" className="block text-xs font-bold text-critical">
                   Verifikasi Ganda (Permenkes No. 2/2013)
                 </label>

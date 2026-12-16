@@ -117,7 +117,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
 
     // ── Step 2: Error Message Hygiene, Auth, F1 SLHS Gate & F2 Batch Passport ─────────
     const wrongPassMsg = await expectConvexErrorAndCleanUiMessage(
-      t.mutation(api.auth.login, {
+      t.action(api.auth.login, {
         email: 'sppg01@curvis.sim',
         password: 'wrong-password-2026',
         expectedRole: 'sppg_operator',
@@ -137,7 +137,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
     )
     expect(wrongPinMsg).toBe('PIN PIC Sekolah tidak cocok untuk sekolah yang dipilih.')
 
-    const regulator = await t.mutation(api.auth.login, {
+    const regulator = await t.action(api.auth.login, {
       email: 'auditor@curvis.sim',
       password: 'curvis-auditor-demo-2026',
       expectedRole: 'regulator_auditor',
@@ -146,7 +146,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
     expect(regulator.user.isSandbox).toBe(false)
 
     // Verify F1 Binary SLHS Gate blocks SUSPENDED (SPPG-SMG-05) & EXPIRED (SPPG-KSMG-06)
-    const sppg05 = await t.mutation(api.auth.login, {
+    const sppg05 = await t.action(api.auth.login, {
       email: 'sppg05@curvis.sim',
       password: 'curvis-sppg05-demo',
       expectedRole: 'sppg_operator',
@@ -161,7 +161,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
       403,
     )
 
-    const sppg06 = await t.mutation(api.auth.login, {
+    const sppg06 = await t.action(api.auth.login, {
       email: 'sppg06@curvis.sim',
       password: 'curvis-sppg06-demo',
       expectedRole: 'sppg_operator',
@@ -177,7 +177,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
     )
 
     // Valid SPPG-01 logs in, passes SLHS gate, issues 4-digit nonce, seals Batch Passport
-    const sppg01 = await t.mutation(api.auth.login, {
+    const sppg01 = await t.action(api.auth.login, {
       email: 'sppg01@curvis.sim',
       password: 'curvis-sppg01-demo',
       expectedRole: 'sppg_operator',
@@ -381,7 +381,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
 
     // ── Step 4: Regulator Blast-Radius Inspection, Class I Recall & Clearance ──────────
     const feedBeforeRecall = await t.query(api.killswitch.listBlastRadiusFeed, {
-      isSandbox: false,
+      sessionToken: regulator.sessionToken,
     })
     const blastItem = feedBeforeRecall.find((item) => item.batchId === batch.batchId)
     expect(blastItem).toBeDefined()
@@ -437,7 +437,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
     assertPublicPayloadSafe(finalBoard)
 
     const chainVerification = await t.query(api.auditTrail.verifyChain, {
-      isSandbox: false,
+      sessionToken: regulator.sessionToken,
       limit: 100,
     })
     expect(chainVerification.valid).toBe(true)
@@ -475,6 +475,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
     expect(independentCheck.valid).toBe(true)
 
     const dossier = await t.query(api.auditTrail.getIncidentDossier, {
+      sessionToken: regulator.sessionToken,
       batchId: batch.batchId,
     })
     expect(dossier).not.toBeNull()

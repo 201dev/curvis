@@ -96,6 +96,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isLogin = pathname === '/masuk'
   const isPublicBoard = pathname === '/transparansi'
   const activePath = pathname.startsWith('/scan/') ? '/sekolah' : pathname
+  const visibleNavItems = user
+    ? NAV_ITEMS.filter((item) => {
+        if (item.to === '/transparansi') return true
+        if (user.role === 'sppg_operator') return item.to === '/dapur'
+        if (user.role === 'school_pic') return item.to === '/sekolah'
+        return item.to === '/pengawas'
+      })
+    : NAV_ITEMS
   const isCompactFooter = pathname.startsWith('/scan/')
   const mobileMenuOpen = openMenuPath === pathname
   const closeMobileMenu = () => setOpenMenuPath(null)
@@ -148,11 +156,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <nav
             aria-label="Navigasi utama"
             className={cn(
-              'hidden w-[24.75rem] shrink-0 items-center justify-between',
-              user ? 'lg:flex' : 'md:flex',
+              'hidden shrink-0 items-center gap-7',
+              user ? 'lg:flex' : 'md:flex md:w-[24.75rem] md:justify-between md:gap-0',
             )}
           >
-            {NAV_ITEMS.map((item) => (
+            {visibleNavItems.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
@@ -238,7 +246,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           >
             <div className="grid gap-1">
-              {NAV_ITEMS.map((item) => {
+              {visibleNavItems.map((item) => {
                 const active = activePath === item.to
                 return (
                   <Link

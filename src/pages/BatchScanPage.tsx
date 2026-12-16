@@ -106,18 +106,26 @@ export function BatchScanPage() {
     batch.status === 'OFFICIAL_RECALL_CLASS_I'
 
   const kitchenSlhsStatus = kitchen.slhsStatus as SlhsStatus
-  const kitchenSlhsEffectiveExpiry =
-    kitchenSlhsStatus === 'EXPIRED' ? 0 : nowMs + 86_400_000
+
+  const backLink =
+    user?.role === 'sppg_operator'
+      ? { to: '/dapur', label: 'Kembali ke Portal Dapur' }
+      : user?.role === 'regulator_auditor'
+        ? { to: '/pengawas', label: 'Kembali ke Pusat Pengawasan' }
+        : { to: '/sekolah', label: 'Kembali ke Layanan Sekolah' }
+  const isKitchenOwnerPreview =
+    user?.role === 'sppg_operator' && user.kitchenId === kitchen._id
+  const isRegulatorPreview = user?.role === 'regulator_auditor'
 
   return (
     <main className="site-container py-6 sm:py-8">
       <div className="mx-auto max-w-4xl space-y-5">
         <Link
-          to="/sekolah"
+          to={backLink.to}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-primary"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Kembali ke Layanan Sekolah</span>
+          <span>{backLink.label}</span>
         </Link>
 
         {/* Sticky SLHS + Live HACCP Golden-Hour Inspection Bar (mobile 375px & desktop) */}
@@ -134,7 +142,7 @@ export function BatchScanPage() {
             </div>
             <SlhsStatusBadge
               status={kitchenSlhsStatus}
-              expiresAt={kitchenSlhsEffectiveExpiry}
+              expiresAt={kitchen.slhsExpiresAt}
               nowMs={nowMs}
             />
           </div>
@@ -267,6 +275,19 @@ export function BatchScanPage() {
               </TouchButton>
             </div>
           </section>
+        ) : isKitchenOwnerPreview || isRegulatorPreview ? (
+          <section className="portal-panel p-5">
+            <h2 className="text-base font-bold text-primary">
+              Pratinjau Paspor Pengiriman Sekolah
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Paspor QR ini ditujukan untuk pemeriksaan SajiCheck oleh PIC{' '}
+              <strong>{school.name}</strong> (NPSN{' '}
+              <span className="tabular-data">{school.npsn}</span>). Anda sedang melihat dalam mode
+              baca sebagai{' '}
+              {isKitchenOwnerPreview ? `operator ${kitchen.kitchenCode}` : 'pengawas'}.
+            </p>
+          </section>
         ) : !isAuthorizedRecipient ? (
           <section
             role="alert"
@@ -289,6 +310,7 @@ export function BatchScanPage() {
             sessionToken={sessionToken!}
             mode="PASSPORT"
             deliveryId={delivery._id}
+            recipientCount={batch.recipientCount}
             isTimeExpired={isTimeExpired}
             isBatchLocked={isBatchLocked}
           />

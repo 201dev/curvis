@@ -22,11 +22,6 @@ export function SchoolScannerPage() {
     isConvexReady && isSchoolPic && sessionToken ? { sessionToken } : 'skip',
   )
 
-  const kitchens = useQuery(
-    api.kitchens.listKitchens,
-    isConvexReady ? { isSandbox: user?.isSandbox ?? false } : 'skip',
-  )
-
   function handleDetectedToken(qrToken: string) {
     void navigate(`/scan/${encodeURIComponent(qrToken)}`)
   }
@@ -136,9 +131,11 @@ export function SchoolScannerPage() {
                                       Diperiksa · PCI {item.existingPrecheck.pciScore}/100
                                     </span>
                                   </span>
-                                ) : item.deliveryStatus === 'HOLD_LOCKED' ||
-                                  item.batchStatus === 'PRECAUTIONARY_HOLD' ||
-                                  item.batchStatus === 'AUTO_HOLD_EXPIRED' ? (
+                                ) : item.batchStatus !== 'RESOLVED_CLEARED' &&
+                                  (item.deliveryStatus === 'HOLD_LOCKED' ||
+                                    item.batchStatus === 'PRECAUTIONARY_HOLD' ||
+                                    item.batchStatus === 'AUTO_HOLD_EXPIRED' ||
+                                    item.batchStatus === 'OFFICIAL_RECALL_CLASS_I') ? (
                                   <span className="inline-flex items-center gap-1 rounded-full border border-critical-border bg-critical-bg px-2.5 py-0.5 text-[11px] font-bold text-critical">
                                     <ShieldAlert className="h-3 w-3" />
                                     <span>Distribusi ditahan</span>
@@ -198,11 +195,6 @@ export function SchoolScannerPage() {
                 <SchoolPrecheckForm
                   sessionToken={sessionToken!}
                   mode="UNILATERAL"
-                  kitchenOptions={kitchens?.map((k) => ({
-                    _id: k._id,
-                    kitchenCode: k.kitchenCode,
-                    name: k.name,
-                  }))}
                   onSubmitted={() => setActiveTab('scan')}
                 />
               </section>

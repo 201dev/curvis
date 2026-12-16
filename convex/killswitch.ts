@@ -238,6 +238,17 @@ export const clearBatchWithNote = mutation({
     const now = Date.now()
     await ctx.db.patch(batch._id, { status: 'RESOLVED_CLEARED' })
 
+    const deliveries = await ctx.db
+      .query('batchDeliveries')
+      .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
+      .take(100)
+
+    for (const delivery of deliveries) {
+      if (delivery.deliveryStatus === 'HOLD_LOCKED') {
+        await ctx.db.patch(delivery._id, { deliveryStatus: 'IN_TRANSIT' })
+      }
+    }
+
     const recallEventId = await ctx.db.insert('recallEvents', {
       batchId: batch._id,
       stage: 'RESOLVED_CLEARED',
@@ -279,7 +290,7 @@ export const clearBatchWithNote = mutation({
  */
 export const listBlastRadiusFeed = query({
   args: {
-    isSandbox: v.boolean(),
+    sessionToken: v.string(),
   },
   returns: v.array(
     v.object({
@@ -334,18 +345,58 @@ export const listBlastRadiusFeed = query({
     }),
   ),
   handler: async (ctx, args) => {
-    const batches = await ctx.db
-      .query('foodBatches')
-      .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', args.isSandbox))
-      .order('desc')
-      .take(20)
+    const actor = await requireRole(ctx, args.sessionToken, ['regulator_auditor'])
+    const isSandbox = actor.isSandbox
 
-    const sorted = [...batches].sort((a, b) => {
-      const pa = STATUS_PRIORITY[a.status] ?? 99
-      const pb = STATUS_PRIORITY[b.status] ?? 99
-      if (pa !== pb) return pa - pb
-      return b.cookingFinishedAt - a.cookingFinishedAt
-    })
+    // Always fetch active emergency/hold batches first so >20 normal batches never hide an incident.
+    const [recalls, precHolds, autoExpired, localHolds, recentBatches] = await Promise.all([
+      ctx.db
+        .query('foodBatches')
+        .withIndex('by_sandbox_status', (q) =>
+          q.eq('isSandbox', isSandbox).eq('status', 'OFFICIAL_RECALL_CLASS_I'),
+        )
+        .take(20),
+      ctx.db
+        .query('foodBatches')
+        .withIndex('by_sandbox_status', (q) =>
+          q.eq('isSandbox', isSandbox).eq('status', 'PRECAUTIONARY_HOLD'),
+        )
+        .take(20),
+      ctx.db
+        .query('foodBatches')
+        .withIndex('by_sandbox_status', (q) =>
+          q.eq('isSandbox', isSandbox).eq('status', 'AUTO_HOLD_EXPIRED'),
+        )
+        .take(20),
+      ctx.db
+        .query('foodBatches')
+        .withIndex('by_sandbox_status', (q) =>
+          q.eq('isSandbox', isSandbox).eq('status', 'LOCAL_HOLD'),
+        )
+        .take(20),
+      ctx.db
+        .query('foodBatches')
+        .withIndex('by_sandbox_cooked', (q) => q.eq('isSandbox', isSandbox))
+        .order('desc')
+        .take(20),
+    ])
+
+    const seen = new Set<string>()
+    const batches = []
+    for (const batch of [...recalls, ...precHolds, ...autoExpired, ...localHolds, ...recentBatches]) {
+      if (seen.has(batch._id)) continue
+      seen.add(batch._id)
+      batches.push(batch)
+    }
+
+    const sorted = batches
+      .sort((a, b) => {
+        const pa = STATUS_PRIORITY[a.status] ?? 99
+        const pb = STATUS_PRIORITY[b.status] ?? 99
+        if (pa !== pb) return pa - pb
+        return b.cookingFinishedAt - a.cookingFinishedAt
+      })
+      .slice(0, 20)
 
     const results = []
     for (const batch of sorted) {

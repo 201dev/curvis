@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { useQuery } from 'convex/react'
+import { useMutation, useQuery } from 'convex/react'
+import { toast } from 'sonner'
 import {
   CalendarDays,
   ChefHat,
@@ -20,7 +21,7 @@ import {
 } from 'lucide-react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { useAuth } from '@/app/authContext'
+import { getConvexErrorMessage, useAuth } from '@/app/authContext'
 import { JanjiVsSajiCard } from '@/components/JanjiVsSajiCard'
 import { EmptyState, SemanticBadge, SkeletonCard, TouchButton } from '@/components/ui'
 import { getPublicComparison } from '@/lib/publicComparison'
@@ -99,6 +100,28 @@ export function PublicTransparencyPage() {
   } | null>(null)
   const reportTrigger = useRef<HTMLElement | null>(null)
   const [nowMs] = useState(() => Date.now())
+  const updateReportStatus = useMutation(api.transparency.updatePublicReportStatus)
+  const [updatingReportId, setUpdatingReportId] = useState<Id<'publicReports'> | null>(null)
+
+  async function handleAdvanceReportStatus(
+    reportId: Id<'publicReports'>,
+    nextStatus: 'DIVERIFIKASI' | 'DITINDAKLANJUTI',
+  ) {
+    if (!sessionToken) return
+    setUpdatingReportId(reportId)
+    try {
+      await updateReportStatus({ sessionToken, reportId, status: nextStatus })
+      toast.success(
+        nextStatus === 'DIVERIFIKASI'
+          ? 'Laporan ditandai diverifikasi.'
+          : 'Laporan ditandai telah ditindaklanjuti.',
+      )
+    } catch (err) {
+      toast.error(getConvexErrorMessage(err, 'Gagal memperbarui status laporan.'))
+    } finally {
+      setUpdatingReportId(null)
+    }
+  }
 
   const board = useQuery(
     api.transparency.getPublicBoard,
@@ -398,6 +421,35 @@ export function PublicTransparencyPage() {
                             <p className="mt-1 leading-relaxed text-muted-foreground">{clarification.responseText}</p>
                           </div>
                         )}
+                        {sessionToken &&
+                          report.status !== 'DITINDAKLANJUTI' &&
+                          (user?.role === 'regulator_auditor' ||
+                            (user?.role === 'school_pic' && user.schoolId === report.schoolId)) && (
+                            <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+                              {report.status === 'DILAPORKAN' && (
+                                <TouchButton
+                                  type="button"
+                                  variant="secondary"
+                                  disabled={updatingReportId === report._id}
+                                  onClick={() =>
+                                    void handleAdvanceReportStatus(report._id, 'DIVERIFIKASI')
+                                  }
+                                >
+                                  Verifikasi laporan
+                                </TouchButton>
+                              )}
+                              <TouchButton
+                                type="button"
+                                variant="safe"
+                                disabled={updatingReportId === report._id}
+                                onClick={() =>
+                                  void handleAdvanceReportStatus(report._id, 'DITINDAKLANJUTI')
+                                }
+                              >
+                                Tandai ditindaklanjuti
+                              </TouchButton>
+                            </div>
+                          )}
                       </article>
                     )
                   })}

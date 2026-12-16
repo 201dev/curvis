@@ -189,17 +189,17 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     expect(activeBatchAfterReport!.status).toBe('SEALED_SAFE')
 
     // 4. Hak Jawab SPPG guards: non-owner / wrong role rejected, owning sppg_operator succeeds
-    const op01 = await t.mutation(api.auth.login, {
+    const op01 = await t.action(api.auth.login, {
       email: 'sppg01@curvis.sim',
       password: 'curvis-sppg01-demo',
       expectedRole: 'sppg_operator',
     })
-    const op02 = await t.mutation(api.auth.login, {
+    const op02 = await t.action(api.auth.login, {
       email: 'sppg02@curvis.sim',
       password: 'curvis-sppg02-demo',
       expectedRole: 'sppg_operator',
     })
-    const auditor = await t.mutation(api.auth.login, {
+    const auditor = await t.action(api.auth.login, {
       email: 'auditor@curvis.sim',
       password: 'curvis-auditor-demo-2026',
       expectedRole: 'regulator_auditor',
@@ -257,6 +257,29 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     expect(activeCard!.clarifications.length).toBeGreaterThanOrEqual(1)
     expect(activeCard!.clarifications[0]!.responseText).toContain('SPPG Tembalang 01')
     expect(boardAfter.recentPublicReports.some((r) => r._id === reportRes.reportId)).toBe(true)
+
+    // SPPG operator cannot verify citizen reports, regulator can advance status (#11)
+    await expectConvexErrorCode(
+      t.mutation(api.transparency.updatePublicReportStatus, {
+        sessionToken: op01.sessionToken,
+        reportId: reportRes.reportId,
+        status: 'DIVERIFIKASI',
+      }),
+      'FORBIDDEN',
+      403,
+    )
+    const verified = await t.mutation(api.transparency.updatePublicReportStatus, {
+      sessionToken: auditor.sessionToken,
+      reportId: reportRes.reportId,
+      status: 'DIVERIFIKASI',
+    })
+    expect(verified.status).toBe('DIVERIFIKASI')
+    const resolved = await t.mutation(api.transparency.updatePublicReportStatus, {
+      sessionToken: auditor.sessionToken,
+      reportId: reportRes.reportId,
+      status: 'DITINDAKLANJUTI',
+    })
+    expect(resolved.status).toBe('DITINDAKLANJUTI')
 
     // Verify unbroken SHA-256 audit chain across entire production partition
     const auditRows = await t.run(async (ctx) => {

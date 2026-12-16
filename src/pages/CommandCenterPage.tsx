@@ -12,7 +12,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
@@ -325,7 +325,8 @@ function KitchenControlCard({
 }
 
 export function CommandCenterPage() {
-  const { isConvexReady, sessionToken, user, isSandbox } = useAuth()
+  const { isConvexReady, sessionToken, user, isLoadingUser, isSandbox } = useAuth()
+  const isRegulator = user?.role === 'regulator_auditor' && Boolean(sessionToken)
 
   const [statusFilter, setStatusFilter] = useState<SlhsStatus | 'ALL'>('ALL')
   const [districtFilter, setDistrictFilter] = useState('')
@@ -335,7 +336,7 @@ export function CommandCenterPage() {
 
   const kitchens = useQuery(
     api.kitchens.listKitchens,
-    isConvexReady
+    isConvexReady && isRegulator
       ? {
           isSandbox,
           slhsStatus: statusFilter === 'ALL' ? undefined : statusFilter,
@@ -346,7 +347,7 @@ export function CommandCenterPage() {
 
   const allKitchensInPartition = useQuery(
     api.kitchens.listKitchens,
-    isConvexReady ? { isSandbox } : 'skip',
+    isConvexReady && isRegulator ? { isSandbox } : 'skip',
   )
 
   const activeKitchenId = useMemo(() => {
@@ -359,10 +360,8 @@ export function CommandCenterPage() {
 
   const detail = useQuery(
     api.kitchens.getKitchenDetail,
-    isConvexReady && activeKitchenId ? { kitchenId: activeKitchenId } : 'skip',
+    isConvexReady && isRegulator && activeKitchenId ? { kitchenId: activeKitchenId } : 'skip',
   )
-
-  const isRegulator = user?.role === 'regulator_auditor' && Boolean(sessionToken)
 
   const stats = useMemo(() => {
     const list = allKitchensInPartition ?? []
@@ -373,6 +372,10 @@ export function CommandCenterPage() {
     const totalSchools = list.reduce((sum, k) => sum + k.assignedSchoolCount, 0)
     return { total: list.length, validCount, lockedCount, totalSchools }
   }, [allKitchensInPartition, nowMs])
+
+  if (isConvexReady && !isLoadingUser && !isRegulator) {
+    return <Navigate to="/masuk?tab=regulator" replace />
+  }
 
   return (
     <main className="site-container py-6 sm:py-8">
@@ -403,6 +406,8 @@ export function CommandCenterPage() {
             title="Layanan data sedang tidak terhubung"
             description="Muat ulang halaman beberapa saat lagi untuk mengakses pusat pengawasan."
           />
+        ) : isLoadingUser || !sessionToken ? (
+          <SkeletonCard lines={4} />
         ) : (
           <>
             {allKitchensInPartition ? (
@@ -455,14 +460,13 @@ export function CommandCenterPage() {
             {activeView === 'blast' ? (
               <Suspense fallback={<SkeletonCard lines={5} />}>
                 <BlastRadiusGraph
-                  isSandbox={isSandbox}
                   isRegulator={isRegulator}
                   sessionToken={sessionToken}
                 />
               </Suspense>
             ) : activeView === 'audit' ? (
               <Suspense fallback={<SkeletonCard lines={5} />}>
-                <AuditTrailPanel isSandbox={isSandbox} />
+                <AuditTrailPanel sessionToken={sessionToken} />
               </Suspense>
             ) : (
               <>

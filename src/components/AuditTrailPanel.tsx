@@ -43,9 +43,9 @@ const CATEGORY_FILTERS: ReadonlyArray<{ value: CategoryFilter; label: string }> 
   { value: 'CITIZEN', label: 'Observasi Warga' },
 ]
 
-export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
-  const auditData = useQuery(api.auditTrail.verifyChain, { isSandbox, limit: 60 })
-  const batches = useQuery(api.killswitch.listBlastRadiusFeed, { isSandbox })
+export function AuditTrailPanel({ sessionToken }: { sessionToken: string }) {
+  const auditData = useQuery(api.auditTrail.verifyChain, { sessionToken, limit: 60 })
+  const batches = useQuery(api.killswitch.listBlastRadiusFeed, { sessionToken })
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('ALL')
   const [selectedDossierBatchId, setSelectedDossierBatchId] = useState<Id<'foodBatches'> | null>(
@@ -462,6 +462,7 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
 
       <IncidentDossierModal
         batchId={dossierModalBatchId}
+        sessionToken={sessionToken}
         onClose={() => setDossierModalBatchId(null)}
       />
 

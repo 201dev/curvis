@@ -19,7 +19,7 @@ export const status = query({
   handler: async (ctx, args) => {
     const isSandbox = args.isSandbox ?? false
 
-    const [kitchens, schools, batches, auditRows] = await Promise.all([
+    const [kitchens, schools, batches] = await Promise.all([
       ctx.db
         .query('sppgKitchens')
         .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', isSandbox))
@@ -32,12 +32,15 @@ export const status = query({
         .query('foodBatches')
         .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', isSandbox))
         .take(100),
-      ctx.db
-        .query('auditLogs')
-        .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', isSandbox))
-        .order('asc')
-        .take(500),
     ])
+
+    const auditRows = []
+    for await (const row of ctx.db
+      .query('auditLogs')
+      .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', isSandbox))
+      .order('asc')) {
+      auditRows.push(row)
+    }
 
     const chain = verifyAuditChain(
       auditRows.map((row) => ({

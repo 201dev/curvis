@@ -633,7 +633,10 @@ export async function populateSemarangPartition(
     }
   }
 
-  // 3. Schools (18 schools, 3 per SPPG) + PIC accounts + isolated reporterIdentities
+  // 3. Schools (18 schools, 3 per SPPG) + PIC & cosigner accounts + isolated reporterIdentities
+  const kepalaSekolahHash = await hashPassword('202699')
+  const puskesmasHash = await hashPassword('202688')
+
   for (let i = 0; i < SEMARANG_SCHOOLS.length; i += 1) {
     const def = SEMARANG_SCHOOLS[i]
     const assignedKitchenId = kitchenIds[def.kitchenKey]
@@ -673,6 +676,33 @@ export async function populateSemarangPartition(
       requiresCosign: false,
       isSandbox,
     })
+
+    for (const cosigner of [
+      { prefix: 'kepsek', hash: kepalaSekolahHash, roleLabel: 'KEPALA_SEKOLAH' as const },
+      { prefix: 'puskesmas', hash: puskesmasHash, roleLabel: 'PUSKESMAS' as const },
+    ]) {
+      const cosignerUserId = await ctx.db.insert('users', {
+        email: `${emailPrefix}${cosigner.prefix}-${def.key.replace('_', '')}@curvis.sim`,
+        passwordHash: cosigner.hash,
+        role: 'school_pic',
+        entityCode: npsn,
+        schoolId,
+        status: 'active',
+        isSandbox,
+        createdAt: now - 220 * MINUTE_MS,
+      })
+      usersCount += 1
+
+      await ctx.db.insert('reporterIdentities', {
+        userId: cosignerUserId,
+        schoolId,
+        npsn,
+        roleLabel: cosigner.roleLabel,
+        reliabilityScore: 1,
+        requiresCosign: false,
+        isSandbox,
+      })
+    }
   }
 
   let batchesCount = 0

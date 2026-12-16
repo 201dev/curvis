@@ -88,15 +88,16 @@ const CLEARABLE = new Set([
 ])
 
 export function BlastRadiusGraph({
-  isSandbox,
   isRegulator,
   sessionToken,
 }: {
-  isSandbox: boolean
   isRegulator: boolean
   sessionToken: string | null
 }) {
-  const feed = useQuery(api.killswitch.listBlastRadiusFeed, { isSandbox })
+  const feed = useQuery(
+    api.killswitch.listBlastRadiusFeed,
+    sessionToken ? { sessionToken } : 'skip',
+  )
   const escalateMutation = useMutation(api.killswitch.escalateOfficialRecall)
   const clearMutation = useMutation(api.killswitch.clearBatchWithNote)
 
@@ -433,6 +434,7 @@ export function BlastRadiusGraph({
 
       <IncidentDossierModal
         batchId={dossierBatchId}
+        sessionToken={sessionToken}
         onClose={() => setDossierBatchId(null)}
       />
 
