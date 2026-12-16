@@ -375,17 +375,22 @@ export const listLoginSchools = query({
   },
 })
 
+const SESSION_PURGE_BATCH_LIMIT = 200
+
 export const purgeExpiredSessions = internalMutation({
   args: {},
   returns: v.number(),
-  handler: async (ctx) => {
+  handler: async (ctx): Promise<number> => {
     const now = Date.now()
     const expired = await ctx.db
       .query('sessions')
       .withIndex('by_expires_at', (q) => q.lt('expiresAt', now))
-      .take(200)
+      .take(SESSION_PURGE_BATCH_LIMIT)
     for (const session of expired) {
       await ctx.db.delete(session._id)
+    }
+    if (expired.length === SESSION_PURGE_BATCH_LIMIT) {
+      await ctx.scheduler.runAfter(0, internal.auth.purgeExpiredSessions, {})
     }
     return expired.length
   },

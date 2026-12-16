@@ -5,14 +5,14 @@ const crons = cronJobs()
 
 crons.interval(
   'purge expired sessions',
-  { hours: 24 },
+  { hours: 1 },
   internal.auth.purgeExpiredSessions,
   {},
 )
 
 crons.interval(
   'purge expired batch nonces',
-  { hours: 24 },
+  { hours: 1 },
   internal.batches.purgeExpiredNonces,
   {},
 )

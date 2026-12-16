@@ -185,6 +185,7 @@ export const getKitchenDetail = query({
     v.null(),
   ),
   handler: async (ctx, args) => {
+    const now = Date.now()
     const kitchen = await ctx.db.get(args.kitchenId)
     if (!kitchen) return null
 
@@ -225,7 +226,7 @@ export const getKitchenDetail = query({
         district: kitchen.district,
         lat: kitchen.lat,
         lng: kitchen.lng,
-        slhsStatus: kitchen.slhsStatus,
+        slhsStatus: getEffectiveSlhsStatus(kitchen.slhsStatus, kitchen.slhsExpiresAt, now),
         slhsNumber: kitchen.slhsNumber,
         slhsExpiresAt: kitchen.slhsExpiresAt,
         dailyCapacity: kitchen.dailyCapacity,
@@ -290,6 +291,7 @@ export const getMyKitchenGateStatus = query({
       .withIndex('by_kitchen', (q) => q.eq('assignedKitchenId', kitchen._id))
       .take(50)
     const latestAudit = await getLatestSlhsAudit(ctx, kitchen._id)
+    const now = Date.now()
 
     return {
       kitchen: {
@@ -299,7 +301,7 @@ export const getMyKitchenGateStatus = query({
         district: kitchen.district,
         lat: kitchen.lat,
         lng: kitchen.lng,
-        slhsStatus: kitchen.slhsStatus,
+        slhsStatus: getEffectiveSlhsStatus(kitchen.slhsStatus, kitchen.slhsExpiresAt, now),
         slhsNumber: kitchen.slhsNumber,
         slhsExpiresAt: kitchen.slhsExpiresAt,
         dailyCapacity: kitchen.dailyCapacity,
