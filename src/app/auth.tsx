@@ -8,7 +8,12 @@ import {
 import { useAction, useMutation, useQuery } from 'convex/react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { AuthContext, type AuthContextValue, type UserRole } from '@/app/authContext'
+import {
+  AuthContext,
+  type AuthContextValue,
+  type SafeUser,
+  type UserRole,
+} from '@/app/authContext'
 import { convexClient } from '@/lib/convex'
 
 const SESSION_STORAGE_KEY = 'curvis_session_token'
@@ -36,6 +41,9 @@ function writeStorage(key: string, value: string | null) {
 
 function ConnectedAuthProvider({ children }: { children: ReactNode }) {
   const [sessionToken, setSessionToken] = useState<string | null>(() => readStoredToken())
+  const [optimisticAuth, setOptimisticAuth] = useState<{ token: string; user: SafeUser } | null>(
+    null,
+  )
   const [isSandboxPref, setIsSandboxPref] = useState(false)
 
   const currentUser = useQuery(
@@ -47,9 +55,27 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
   const loginSchoolPicAction = useAction(api.auth.loginSchoolPic)
   const logoutMutation = useMutation(api.auth.logout)
 
-  // Derive active session & partition without calling setState inside effects.
+  const hasValidOptimisticUser =
+    currentUser === undefined &&
+    optimisticAuth !== null &&
+    sessionToken !== null &&
+    optimisticAuth.token === sessionToken
+
   const effectiveSessionToken = sessionToken && currentUser === null ? null : sessionToken
-  const effectiveIsSandbox = currentUser ? currentUser.isSandbox : isSandboxPref
+  const resolvedUser: SafeUser | null =
+    currentUser !== undefined
+      ? currentUser
+      : hasValidOptimisticUser
+        ? optimisticAuth.user
+        : null
+  const isLoadingUser =
+    Boolean(sessionToken) && currentUser === undefined && !hasValidOptimisticUser
+  const effectiveIsSandbox = resolvedUser ? resolvedUser.isSandbox : isSandboxPref
+
+  if (sessionToken && currentUser === null) {
+    setSessionToken(null)
+    if (optimisticAuth) setOptimisticAuth(null)
+  }
 
   useEffect(() => {
     writeStorage(SESSION_STORAGE_KEY, effectiveSessionToken)
@@ -60,10 +86,23 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
     writeStorage(SANDBOX_STORAGE_KEY, null)
   }, [])
 
+  useEffect(() => {
+    // Keep active session in sync when user logs in or logs out from another tab.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== SESSION_STORAGE_KEY) return
+      setOptimisticAuth(null)
+      setSessionToken(event.newValue || null)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   const login = useCallback(
     async (input: { email: string; password: string; expectedRole?: UserRole }) => {
       const prevToken = effectiveSessionToken
       const res = await loginAction(input)
+      writeStorage(SESSION_STORAGE_KEY, res.sessionToken)
+      setOptimisticAuth({ token: res.sessionToken, user: res.user })
       setSessionToken(res.sessionToken)
       setIsSandboxPref(res.user.isSandbox)
       if (prevToken && prevToken !== res.sessionToken) {
@@ -78,6 +117,8 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
     async (input: { schoolId: Id<'schools'>; pin: string }) => {
       const prevToken = effectiveSessionToken
       const res = await loginSchoolPicAction(input)
+      writeStorage(SESSION_STORAGE_KEY, res.sessionToken)
+      setOptimisticAuth({ token: res.sessionToken, user: res.user })
       setSessionToken(res.sessionToken)
       setIsSandboxPref(res.user.isSandbox)
       if (prevToken && prevToken !== res.sessionToken) {
@@ -90,6 +131,8 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     const token = effectiveSessionToken
+    writeStorage(SESSION_STORAGE_KEY, null)
+    setOptimisticAuth(null)
     setSessionToken(null)
     setIsSandboxPref(false)
     if (token) {
@@ -105,8 +148,8 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
     () => ({
       isConvexReady: true,
       sessionToken: effectiveSessionToken,
-      user: currentUser ?? null,
-      isLoadingUser: Boolean(sessionToken) && currentUser === undefined,
+      user: resolvedUser,
+      isLoadingUser,
       isSandbox: effectiveIsSandbox,
       login,
       loginSchoolPic,
@@ -114,8 +157,8 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
     }),
     [
       effectiveSessionToken,
-      currentUser,
-      sessionToken,
+      resolvedUser,
+      isLoadingUser,
       effectiveIsSandbox,
       login,
       loginSchoolPic,

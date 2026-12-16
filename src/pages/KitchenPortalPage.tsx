@@ -27,6 +27,7 @@ import { BatchPassportForm } from '@/components/BatchPassportForm'
 import { BatchQrCard } from '@/components/BatchQrCard'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { EmptyState, ModalDrawer, SkeletonCard } from '@/components/ui'
+import { resolvePortalRedirect } from '@/lib/navigation'
 import { getEffectiveSlhsStatus, type IklChecklist } from '@/lib/slhs'
 import { useVerifiedPhotoUpload } from '@/lib/useVerifiedPhotoUpload'
 import { cn, formatIdr, formatWib } from '@/lib/utils'
@@ -195,8 +196,15 @@ export function KitchenPortalPage() {
       : 'skip',
   )
 
-  if (isConvexReady && !isLoadingUser && !isOperator) {
-    return <Navigate to="/masuk?tab=sppg" replace />
+  const redirectTo = resolvePortalRedirect({
+    requiredRole: 'sppg_operator',
+    userRole: user?.role,
+    hasSession: Boolean(sessionToken),
+    isLoadingUser,
+    isConvexReady,
+  })
+  if (redirectTo) {
+    return <Navigate to={redirectTo} replace />
   }
 
   if (!isConvexReady) {

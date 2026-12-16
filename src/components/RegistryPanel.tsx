@@ -266,7 +266,7 @@ export function RegistryPanel({
   const activeId = kitchens?.find((k) => k._id === selectedId)?._id ?? kitchens?.[0]?._id ?? null
   const detail = useQuery(
     api.kitchens.getKitchenDetail,
-    activeId ? { kitchenId: activeId } : 'skip',
+    activeId ? { kitchenId: activeId, sessionToken } : 'skip',
   )
 
   const passed = detail ? Object.values(detail.kitchen.iklChecklist).filter(Boolean).length : 0

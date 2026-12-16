@@ -296,7 +296,21 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
       kitchenId: tembalang._id,
     })
     expect(publicDetail?.kitchen.slhsStatus).toBe('SUSPENDED')
-    expect(publicDetail?.slhsAuditHistory[0]?.reason).toBe(suspendReason)
+    expect(publicDetail?.slhsAuditHistory).toEqual([])
+
+    const regulatorDetail = await t.query(api.kitchens.getKitchenDetail, {
+      kitchenId: tembalang._id,
+      sessionToken: regSession.sessionToken,
+    })
+    expect(regulatorDetail?.slhsAuditHistory[0]?.reason).toBe(suspendReason)
+
+    // Unauthenticated callers cannot read sandbox kitchen details by ID
+    const sandboxKitchens = await t.query(api.kitchens.listKitchens, { isSandbox: true })
+    expect(sandboxKitchens.length).toBeGreaterThan(0)
+    const blockedSandboxDetail = await t.query(api.kitchens.getKitchenDetail, {
+      kitchenId: sandboxKitchens[0]!._id,
+    })
+    expect(blockedSandboxDetail).toBeNull()
 
     // Even if status is set to VALID, an expired slhsExpiresAt timestamp STILL blocks with 403 SLHS_NOT_VALID
     await t.mutation(api.kitchens.updateSlhsStatus, {

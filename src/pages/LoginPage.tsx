@@ -15,7 +15,7 @@ import {
   Search,
   ShieldCheck,
 } from 'lucide-react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
@@ -23,8 +23,9 @@ import {
   formatRoleLabel,
   getConvexErrorMessage,
   useAuth,
-  type UserRole,
 } from '@/app/authContext'
+import { SkeletonCard } from '@/components/ui'
+import { routeForRole } from '@/lib/navigation'
 
 type LoginTab = 'sppg' | 'school' | 'regulator'
 
@@ -61,7 +62,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const { state } = useLocation() as { state: { qrToken?: string } | null }
   const [searchParams, setSearchParams] = useSearchParams()
-  const { isConvexReady, user, isSandbox, login, loginSchoolPic, logout } = useAuth()
+  const { isConvexReady, user, isLoadingUser, isSandbox, login, loginSchoolPic, logout } = useAuth()
 
   const activeTab = normalizeTab(searchParams.get('tab'))
   const role = ROLES[activeTab]
@@ -97,12 +98,6 @@ export function LoginPage() {
     setErrorMessage(null)
     setVisibleTab(null)
     setSearchParams({ tab: nextTab }, { replace: true })
-  }
-
-  function routeForRole(userRole: UserRole): string {
-    if (userRole === 'sppg_operator') return '/dapur'
-    if (userRole === 'school_pic') return '/sekolah'
-    return '/pengawas'
   }
 
   async function handleEmailLogin(
@@ -157,6 +152,20 @@ export function LoginPage() {
 
   const isSchool = activeTab === 'school'
   const secretLabel = isSchool ? 'PIN sekolah' : 'Kata sandi'
+
+  if (!isLoadingUser && user && !(state?.qrToken && user.role !== 'school_pic')) {
+    return <Navigate to={routeForRole(user.role)} replace />
+  }
+
+  if (isLoadingUser) {
+    return (
+      <main className="site-container py-12">
+        <div className="mx-auto max-w-lg">
+          <SkeletonCard lines={4} />
+        </div>
+      </main>
+    )
+  }
 
   return (
     <div className="relative flex flex-1 flex-col justify-between overflow-x-clip bg-[#8dd4f9] lg:bg-[linear-gradient(180deg,#e4f5ff_0%,#e4f5ff_60%,#8dd4f9_100%)]">

@@ -16,6 +16,7 @@ import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { QrCameraScanner } from '@/components/QrCameraScanner'
 import { SchoolPrecheckForm } from '@/components/SchoolPrecheckForm'
 import { EmptyState, SkeletonCard } from '@/components/ui'
+import { resolvePortalRedirect } from '@/lib/navigation'
 import { cn, formatIdr, formatWib } from '@/lib/utils'
 
 function splitSchoolTitle(name: string): { prefix: string; accent: string } {
@@ -43,8 +44,15 @@ export function SchoolScannerPage() {
     void navigate(`/scan/${encodeURIComponent(qrToken)}`)
   }
 
-  if (isConvexReady && !isLoadingUser && !isSchoolPic) {
-    return <Navigate to="/masuk?tab=school" replace />
+  const redirectTo = resolvePortalRedirect({
+    requiredRole: 'school_pic',
+    userRole: user?.role,
+    hasSession: Boolean(sessionToken),
+    isLoadingUser,
+    isConvexReady,
+  })
+  if (redirectTo) {
+    return <Navigate to={redirectTo} replace />
   }
 
   if (!isConvexReady) {

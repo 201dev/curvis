@@ -15,6 +15,7 @@ import { formatRoleLabel, useAuth, type UserRole } from '@/app/authContext'
 import {
   formatProfileEntityCode,
   getVisibleNavItems,
+  NAV_ITEMS,
   resolveActiveNavPath,
   type NavRoute,
 } from '@/lib/navigation'
@@ -69,7 +70,7 @@ interface MobilePillGeometry {
 
 export function AppNavbar() {
   const { pathname } = useLocation()
-  const { user, logout } = useAuth()
+  const { user, isLoadingUser, logout } = useAuth()
 
   const [openMenuPath, setOpenMenuPath] = useState<string | null>(null)
   const [openProfilePath, setOpenProfilePath] = useState<string | null>(null)
@@ -99,7 +100,7 @@ export function AppNavbar() {
 
   const isLogin = pathname === '/masuk'
   const activePath = resolveActiveNavPath(pathname)
-  const visibleNavItems = getVisibleNavItems(user?.role)
+  const visibleNavItems = isLoadingUser ? NAV_ITEMS.slice(0, 1) : getVisibleNavItems(user?.role)
   const roleVisual = user ? ROLE_VISUALS[user.role] : null
   const RoleIcon = roleVisual?.icon ?? ShieldCheck
 
@@ -343,7 +344,12 @@ export function AppNavbar() {
           </nav>
 
           {/* Right Action Area: Authenticated Role Avatar (Desktop & Mobile) or Guest Masuk CTA */}
-          {user && roleVisual ? (
+          {isLoadingUser ? (
+            <span
+              aria-hidden="true"
+              className="ml-3 inline-block h-10 w-[86px] shrink-0 animate-pulse rounded-xl bg-curvis-sky-mid md:ml-4 md:w-[110px] lg:ml-[26px]"
+            />
+          ) : user && roleVisual ? (
             <>
               <span
                 aria-hidden="true"

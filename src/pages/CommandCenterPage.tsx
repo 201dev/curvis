@@ -15,6 +15,7 @@ const BlastRadiusGraph = lazy(() =>
 const RegistryPanel = lazy(() =>
   import('@/components/RegistryPanel').then((m) => ({ default: m.RegistryPanel })),
 )
+import { resolvePortalRedirect } from '@/lib/navigation'
 import { getEffectiveSlhsStatus } from '@/lib/slhs'
 import { cn } from '@/lib/utils'
 
@@ -46,8 +47,15 @@ export function CommandCenterPage() {
     { id: 'audit', label: 'Jejak audit', icon: History },
   ] as const
 
-  if (isConvexReady && !isLoadingUser && !isRegulator) {
-    return <Navigate to="/masuk?tab=regulator" replace />
+  const redirectTo = resolvePortalRedirect({
+    requiredRole: 'regulator_auditor',
+    userRole: user?.role,
+    hasSession: Boolean(sessionToken),
+    isLoadingUser,
+    isConvexReady,
+  })
+  if (redirectTo) {
+    return <Navigate to={redirectTo} replace />
   }
 
   return (
