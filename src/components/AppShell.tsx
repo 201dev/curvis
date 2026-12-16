@@ -77,10 +77,11 @@ const FOOTER_COLUMNS = [
     ],
   },
   {
-    title: 'Kepatuhan',
+    title: 'Informasi',
     links: [
+      { to: '/tentang', label: 'Tentang Curvis' },
+      { to: '/faq', label: 'Pertanyaan Umum (FAQ)' },
       { to: '/transparansi#observasi', label: 'Privasi Anak' },
-      { to: '/transparansi#komparator', label: 'Hak Jawab SPPG' },
       { to: '/masuk', label: 'Masuk Portal' },
     ],
   },
