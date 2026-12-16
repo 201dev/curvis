@@ -31,10 +31,6 @@
   0%, 100% { transform: rotate(-4.2deg); }
   50% { transform: rotate(5.6deg); }
 }
-@keyframes vicoEyeBlink {
-  0%, 88%, 96%, 100% { transform: scaleY(1); }
-  92% { transform: scaleY(0.08); }
-}
 .vico-upper { animation: pengawasUpperIdle 3.8s ease-in-out infinite; }
 .vico-head { animation: pengawasHeadInspect 3.8s ease-in-out infinite; }
 .vico-loupe-rig { animation: pengawasLoupeSweep 3.8s ease-in-out infinite; }
@@ -42,16 +38,19 @@
 .badge-gleam { animation: badgeGleam 3.2s ease-in-out infinite; }
 .lens-gleam { animation: lensGleam 3.8s ease-in-out infinite; }
 .vico-tail { animation: vicoTailWag 2.5s ease-in-out infinite; }
-.vico-eye { animation: vicoEyeBlink 4.5s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes vicoEyelidUpperBlink { 0%, 86%, 97%, 100% { transform: translateY(-72px); } 90.8%, 92.6% { transform: translateY(0); } }
+@keyframes vicoEyelidLowerBlink { 0%, 88.8%, 95%, 100% { transform: translateY(34px); } 90.8%, 92.6% { transform: translateY(0); } }
+.vico-eyelid-upper { transform: translateY(-72px); animation: vicoEyelidUpperBlink 4.5s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.vico-eyelid-lower { transform: translateY(34px); animation: vicoEyelidLowerBlink 4.5s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 @media (prefers-reduced-motion: reduce) {
   .vico-upper, .vico-head, .vico-loupe-rig, .vico-clipboard-rig,
-  .badge-gleam, .lens-gleam, .vico-tail, .vico-eye {
+  .badge-gleam, .lens-gleam, .vico-tail, .vico-eyelid-upper, .vico-eyelid-lower {
     animation: none;
     opacity: 1;
   }
 }
 </style>
-  <g transform="translate(-76 -130)">
+  <g transform="translate(-104 -130)">
     <g transform="translate(340 678)">
       <g class="vico-tail">
         <g transform="translate(-340 -678)">
@@ -135,6 +134,11 @@
                         </g>
                       </g>
                     </g>
+<clipPath id="lid-clip-0"><ellipse cx="366.2" cy="385.5" rx="39.5" ry="41.2" /></clipPath>
+<g clip-path="url(#lid-clip-0)"><g transform="translate(366.2 387)">
+<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#3F8AD9" /></g>
+<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#3F8AD9" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#152F52" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
+</g></g>
                     <g transform="translate(487.3 381)">
                       <g class="vico-eye">
                         <g transform="translate(-487.3 -381)">
@@ -142,6 +146,11 @@
                         </g>
                       </g>
                     </g>
+<clipPath id="lid-clip-1"><ellipse cx="492.3" cy="378.5" rx="37.5" ry="41.0" /></clipPath>
+<g clip-path="url(#lid-clip-1)"><g transform="translate(492.3 380)">
+<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#3F8AD9" /></g>
+<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#3F8AD9" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#152F52" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
+</g></g>
                   </g>
                   <g id="Pipi">
                     <g id="Pipi-kiri">
@@ -223,6 +232,11 @@
                         </g>
                       </g>
                     </g>
+<clipPath id="lid-clip-2"><ellipse cx="348.86" cy="396.38" rx="45.2" ry="48.8" /></clipPath>
+<g clip-path="url(#lid-clip-2)"><g transform="translate(348.86 396.38) scale(1.25)">
+<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#3F8AD9" /></g>
+<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#3F8AD9" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#152F52" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
+</g></g>
                     <g class="lens-gleam">
                       <path id="Vector_239" opacity="0.3" d="M297.581 393.94C301.65 366.265 317.522 349.986 345.197 345.103L302.464 419.579C298.395 411.44 296.767 402.893 297.581 393.94ZM309.79 430.568L358.627 345.103L368.394 347.545L317.115 436.672L309.79 430.568Z" fill="white" />
                       <path id="Vector_240" opacity="0.9" d="M389.15 422.021C383.453 431.789 374.906 438.3 363.511 441.556" stroke-width="5.46" stroke-linecap="round" stroke="white" />

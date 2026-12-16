@@ -1,10 +1,21 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChefHat, ChevronDown, Globe, LogOut, Menu, School, ShieldCheck, X } from 'lucide-react'
+import {
+  Check,
+  ChefHat,
+  ChevronDown,
+  Globe,
+  LogOut,
+  Menu,
+  School,
+  ShieldCheck,
+  X,
+} from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
 import { useNearViewport } from '@/components/landing/useScrollMotion'
 import { cn } from '@/lib/utils'
 import '@/portal.css'
+import '@/public-transparency.css'
 
 const SchoolHoldOverlay = lazy(() =>
   import('@/components/SchoolHoldOverlay').then((m) => ({ default: m.SchoolHoldOverlay })),
@@ -95,7 +106,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const isLanding = pathname === '/'
   const isLogin = pathname === '/masuk'
-  const isPublicBoard = pathname === '/transparansi'
+  const isPublicBoard =
+    pathname === '/transparansi' ||
+    pathname === '/dapur' ||
+    pathname === '/sekolah' ||
+    pathname === '/pengawas' ||
+    pathname.startsWith('/scan/')
   const activePath = pathname.startsWith('/scan/') ? '/sekolah' : pathname
   const visibleNavItems = user
     ? NAV_ITEMS.filter((item) => {

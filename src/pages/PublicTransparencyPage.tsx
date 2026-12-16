@@ -67,7 +67,7 @@ const HOLD_PUBLIC_STATUSES = new Set(['HOLD_VERIFICATION', 'HOLD_EXPIRED', 'OFFI
 const REPORT_CATEGORY = {
   PORTION_MISMATCH: { label: 'Kesesuaian porsi', illustration: '/illustrations/public-report-portion.svg' },
   SENSORY_CONCERN: { label: 'Kondisi makanan', illustration: '/illustrations/public-report-sensory.svg' },
-  POST_MEAL_SYMPTOM_NOTE: { label: 'Keluhan setelah makan', illustration: null },
+  POST_MEAL_SYMPTOM_NOTE: { label: 'Keluhan setelah makan', illustration: '/illustrations/public-report-health.svg' },
 } as const
 const REPORT_STATUS = {
   DILAPORKAN: { label: 'Dilaporkan', tone: 'neutral', icon: Clock },
@@ -186,7 +186,7 @@ export function PublicTransparencyPage() {
         <img
           src="/illustrations/public-hero-landscape.svg"
           alt=""
-          width={1440}
+          width={2880}
           height={378}
           fetchPriority="high"
           className="public-hero-art"

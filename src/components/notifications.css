@@ -18,7 +18,8 @@
   border-color: #f2c9cf;
 }
 
-[data-sonner-toaster] [data-icon] {
+/* Needs to outrank Sonner's own 16px icon box, or the 36px icon covers the title. */
+[data-sonner-toaster] [data-sonner-toast][data-styled] [data-icon] {
   width: 36px;
   height: 36px;
   margin: 0;

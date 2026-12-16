@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Clock, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, Clock, ShieldAlert } from 'lucide-react'
 import { evaluateHaccpWindow, type HoldingMethod } from '@/lib/haccp'
 import { cn, formatCountdown, formatWib } from '@/lib/utils'
 
@@ -54,63 +54,70 @@ export function HaccpCountdownGauge({
 
   const statusLabel =
     batchStatus === 'AUTO_HOLD_EXPIRED'
-      ? 'Batas Waktu Terlampaui (Auto-Hold)'
+      ? 'Batas waktu terlampaui'
       : batchStatus === 'PRECAUTIONARY_HOLD'
-        ? 'Penundaan Distribusi Sementara'
+        ? 'Penundaan distribusi sementara'
         : batchStatus === 'OFFICIAL_RECALL_CLASS_I'
-          ? 'Penarikan Resmi Kelas I'
+          ? 'Penarikan resmi kelas I'
           : batchStatus === 'CLEARED_SERVED'
-            ? 'Selesai Disajikan'
+            ? 'Selesai disajikan'
             : haccp.zone === 'EXPIRED'
-              ? 'Batas Aman Terlampaui'
+              ? 'Batas aman terlampaui'
               : haccp.zone === 'WARNING'
-                ? 'Jendela Peringatan'
-                : 'Jendela Aman Konsumsi'
+                ? 'Mendekati batas konsumsi'
+                : 'Sisa waktu konsumsi'
+
+  const timeOnly = (ms: number) =>
+    `${new Intl.DateTimeFormat('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'Asia/Jakarta',
+    })
+      .format(new Date(ms))
+      .replace(':', '.')} WIB`
 
   return (
     <div
       className={cn(
-        'rounded-xl border p-3.5',
-        effectiveTone === 'safe' && 'border-safe-border bg-safe-bg',
-        effectiveTone === 'caution' && 'border-caution-border bg-caution-bg',
-        effectiveTone === 'critical' && 'border-critical-border bg-critical-bg',
+        'rounded-2xl border px-4 py-3.5',
+        effectiveTone === 'safe' && 'border-[#cdebd8] bg-[#edf9f2]',
+        effectiveTone === 'caution' && 'border-[#f4deb1] bg-[#fff8eb]',
+        effectiveTone === 'critical' && 'border-[#f4cccc] bg-[#fef2f2]',
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {effectiveTone === 'safe' ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-safe" />
+            <Clock className="h-4 w-4 shrink-0 text-[#127a57]" aria-hidden="true" />
           ) : effectiveTone === 'caution' ? (
-            <AlertTriangle className="h-4 w-4 shrink-0 text-caution" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#b45309]" aria-hidden="true" />
           ) : (
-            <ShieldAlert className="h-4 w-4 shrink-0 text-critical" />
+            <ShieldAlert className="h-4 w-4 shrink-0 text-[#c93636]" aria-hidden="true" />
           )}
           <span
             className={cn(
               'text-xs font-bold',
-              effectiveTone === 'safe' && 'text-safe',
-              effectiveTone === 'caution' && 'text-caution',
-              effectiveTone === 'critical' && 'text-critical',
+              effectiveTone === 'safe' && 'text-[#127a57]',
+              effectiveTone === 'caution' && 'text-[#b45309]',
+              effectiveTone === 'critical' && 'text-[#c93636]',
             )}
           >
             {statusLabel}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-          <span
-            aria-label="Sisa waktu aman konsumsi"
-            className={cn(
-              'tabular-data text-base font-bold',
-              effectiveTone === 'safe' && 'text-safe',
-              effectiveTone === 'caution' && 'text-caution',
-              effectiveTone === 'critical' && 'text-critical',
-            )}
-          >
-            {isTerminalCleared ? '00:00:00' : formatCountdown(haccp.remainingMs)}
-          </span>
-        </div>
+        <span
+          aria-label="Sisa waktu aman konsumsi"
+          className={cn(
+            'tabular-data text-lg font-extrabold tracking-tight',
+            effectiveTone === 'safe' && 'text-[#127a57]',
+            effectiveTone === 'caution' && 'text-[#b45309]',
+            effectiveTone === 'critical' && 'text-[#c93636]',
+          )}
+        >
+          {isTerminalCleared ? '00:00:00' : formatCountdown(haccp.remainingMs)}
+        </span>
       </div>
 
       <div
@@ -119,22 +126,37 @@ export function HaccpCountdownGauge({
         aria-valuemax={100}
         aria-valuenow={progressPct}
         aria-label="Progres jendela waktu aman HACCP"
-        className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/80"
+        className={cn(
+          'mt-2.5 h-1.5 w-full overflow-hidden rounded-full',
+          effectiveTone === 'safe' && 'bg-[#c9ead7]',
+          effectiveTone === 'caution' && 'bg-[#f5dfba]',
+          effectiveTone === 'critical' && 'bg-[#f6d0d0]',
+        )}
       >
         <div
           className={cn(
-            'h-full transition-all duration-500',
-            effectiveTone === 'safe' && 'bg-safe',
-            effectiveTone === 'caution' && 'bg-caution',
-            effectiveTone === 'critical' && 'bg-critical',
+            'h-full rounded-full transition-all duration-500',
+            effectiveTone === 'safe' && 'bg-[#17986e]',
+            effectiveTone === 'caution' && 'bg-[#d97706]',
+            effectiveTone === 'critical' && 'bg-[#dc2626]',
           )}
-          style={{ width: `${progressPct}%` }}
+          style={{ width: `${Math.max(4, 100 - progressPct)}%` }}
         />
       </div>
 
-      <div className="tabular-data mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-        <span>Masak selesai: {formatWib(cookingFinishedAt)}</span>
-        <span>Batas konsumsi: {formatWib(expiresAt)}</span>
+      <div className="mt-3 flex items-end justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-medium text-[#5d748d]">Selesai masak</p>
+          <p className="tabular-data text-xs font-extrabold text-curvis-ink" title={formatWib(cookingFinishedAt)}>
+            {timeOnly(cookingFinishedAt)}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-[11px] font-medium text-[#5d748d]">Batas konsumsi</p>
+          <p className="tabular-data text-xs font-extrabold text-curvis-ink" title={formatWib(expiresAt)}>
+            {timeOnly(expiresAt)}
+          </p>
+        </div>
       </div>
     </div>
   )

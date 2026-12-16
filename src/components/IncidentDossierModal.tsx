@@ -1,40 +1,74 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useQuery } from 'convex/react'
 import {
   Check,
-  CheckCircle2,
+  ChevronDown,
   Copy,
   FileText,
+  Link2,
+  MessageSquare,
+  OctagonAlert,
+  Package,
   Printer,
   ShieldAlert,
   ShieldCheck,
   X,
+  type LucideIcon,
 } from 'lucide-react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { EmptyState, SkeletonCard, TouchButton } from '@/components/ui'
-import { getActorRoleLabel, getAuditEventMeta } from '@/lib/auditFormat'
-import { BGN_BUDGET_TIERS } from '@/lib/haccp'
-import { formatIdr, formatWib } from '@/lib/utils'
+import { getAuditEventMeta } from '@/lib/auditFormat'
+import { cn, formatIdr, formatWib, formatWibDate, formatWibTime } from '@/lib/utils'
 
 const BATCH_STATUS_LABEL: Record<string, string> = {
-  SEALED_SAFE: 'Tersegel & Aman',
-  WARNING_WINDOW: 'Jendela Peringatan HACCP',
-  LOCAL_HOLD: 'Penahanan Lokal (Tahap 1)',
-  PRECAUTIONARY_HOLD: 'Penundaan Distribusi Sementara (Tahap 2)',
-  AUTO_HOLD_EXPIRED: 'Kunci Otomatis — Melewati Batas Waktu HACCP',
-  CLEARED_SERVED: 'Lolos SajiCheck & Disajikan',
-  OFFICIAL_RECALL_CLASS_I: 'Penarikan Resmi Kelas I (PerBPOM 22/2025)',
-  RESOLVED_CLEARED: 'Selesai & Terklarifikasi',
+  SEALED_SAFE: 'Tersegel dan aman',
+  WARNING_WINDOW: 'Mendekati batas konsumsi',
+  LOCAL_HOLD: 'Ditahan di sekolah',
+  PRECAUTIONARY_HOLD: 'Distribusi ditunda sementara',
+  AUTO_HOLD_EXPIRED: 'Batas konsumsi terlewati',
+  CLEARED_SERVED: 'Lolos dan disajikan',
+  OFFICIAL_RECALL_CLASS_I: 'Penarikan resmi Kelas I',
+  RESOLVED_CLEARED: 'Selesai dan terklarifikasi',
 }
 
-const DELIVERY_STATUS_LABEL: Record<string, string> = {
-  IN_TRANSIT: 'Dalam Pengiriman',
-  CLEARED_SERVED: 'Lolos & Disajikan',
-  ANOMALY_REPORTED: 'Lapor Anomali',
-  HOLD_LOCKED: 'Distribusi Dikunci',
-  SECURED_ACK: 'Ompreng Diamankan',
+const SAFE_STATUSES = new Set(['SEALED_SAFE', 'CLEARED_SERVED', 'RESOLVED_CLEARED'])
+const CAUTION_STATUSES = new Set(['WARNING_WINDOW', 'LOCAL_HOLD'])
+
+const SLHS_LABEL: Record<string, string> = {
+  VALID: 'Valid',
+  SUSPENDED: 'Ditangguhkan',
+  EXPIRED: 'Kedaluwarsa',
+  UNVERIFIED: 'Belum terverifikasi',
+}
+
+const DECISION = {
+  PASS: { label: 'Lolos', className: 'text-[#147a55]' },
+  WARN: { label: 'Deviasi porsi', className: 'text-[#8a5300]' },
+  ANOMALY: { label: 'Anomali', className: 'text-[#bb3535]' },
+} as const
+
+function Section({ icon: Icon, title, meta, children }: {
+  icon: LucideIcon
+  title: string
+  meta?: string
+  children: ReactNode
+}) {
+  return (
+    <details className="group border-t border-[#e4eff8]">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 text-[0.8125rem] font-bold [&::-webkit-details-marker]:hidden">
+        <Icon className="size-4 text-[#216fc5]" aria-hidden="true" />
+        {title}
+        {meta && <span className="ml-auto text-xs font-medium text-[#506984]">{meta}</span>}
+        <ChevronDown
+          className={cn('no-print size-4 transition group-open:rotate-180', !meta && 'ml-auto')}
+          aria-hidden="true"
+        />
+      </summary>
+      <div className="pb-4">{children}</div>
+    </details>
+  )
 }
 
 export function IncidentDossierModal({
@@ -64,6 +98,12 @@ export function IncidentDossierModal({
   }, [])
 
   function handlePrintPdf() {
+    // Collapsed sections would otherwise be left out of the printed report.
+    for (const section of document.querySelectorAll<HTMLDetailsElement>(
+      '.dossier-print-sheet details',
+    )) {
+      section.open = true
+    }
     document.body.classList.add('dossier-print-active')
     window.print()
     window.setTimeout(() => {
@@ -81,6 +121,13 @@ export function IncidentDossierModal({
     }
   }
 
+  const latestRecall = dossier?.recallEvents.reduce<(typeof dossier.recallEvents)[number] | null>(
+    (latest, event) => (!latest || event.triggeredAt > latest.triggeredAt ? event : latest),
+    null,
+  )
+  const status = dossier?.batch.status ?? ''
+  const summary = dossier?.formulir1Summary
+
   return (
     <Dialog.Root
       open={batchId !== null}
@@ -89,413 +136,309 @@ export function IncidentDossierModal({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="dossier-print-backdrop fixed inset-0 z-50 bg-primary/65 backdrop-blur-[2px]" />
-        <Dialog.Content className="portal-dialog dossier-print-dialog fixed inset-3 z-50 mx-auto flex max-h-[94svh] max-w-4xl flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl focus:outline-none sm:inset-6">
-          {/* Action Toolbar (hidden in print/PDF output) */}
-          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/70 px-4 py-3 sm:px-6">
-            <div className="min-w-0">
-              <Dialog.Title className="flex items-center gap-2 font-extrabold text-primary sm:text-lg">
-                <FileText className="h-4 w-4 shrink-0 text-safe" />
-                Laporan insiden dan audit
+        <Dialog.Overlay className="dossier-print-backdrop fixed inset-0 z-50 bg-[#152942]/55 backdrop-blur-[2px]" />
+        <Dialog.Content className="portal-dialog dossier-print-dialog fixed inset-x-0 bottom-0 z-50 flex max-h-[92svh] flex-col overflow-hidden rounded-t-[1.75rem] border border-[#d6e6f5] bg-white shadow-2xl focus:outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[calc(100%-2rem)] sm:max-w-[52rem] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[1.75rem]">
+          <div className="no-print flex items-center gap-3 bg-[#e6f5ff] px-5 py-4 sm:px-7">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-[#216fc5]">
+              <FileText className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <Dialog.Title className="text-lg font-extrabold tracking-tight sm:text-xl">
+                Laporan insiden &amp; audit
               </Dialog.Title>
-              <Dialog.Description className="mt-1 text-xs text-muted-foreground">
-                Formulir 1 Permenkes No. 2/2013 · A4
+              <Dialog.Description className="sr-only">
+                Formulir 1 Permenkes No. 2/2013
               </Dialog.Description>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2 pb-1">
-              {dossier && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyChecksum(dossier.dossierChecksumSha256)}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-primary hover:bg-background"
-                  >
-                    {copiedChecksum ? (
-                      <Check className="h-3.5 w-3.5 text-safe" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    <span>{copiedChecksum ? 'Disalin' : 'Salin'}<span className="max-sm:sr-only"> SHA-256</span></span>
-                  </button>
-                  <TouchButton type="button" className="px-3 text-xs sm:px-5 sm:text-sm" onClick={handlePrintPdf}>
-                    <Printer className="h-4 w-4" />
-                    <span>Cetak atau simpan PDF</span>
-                  </TouchButton>
-                </>
-              )}
-              <Dialog.Close asChild>
-                <button
-                  type="button"
-                  aria-label="Tutup pratinjau laporan"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </Dialog.Close>
-            </div>
+            <Dialog.Close
+              aria-label="Tutup pratinjau laporan"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#506984] hover:text-curvis-ink"
+            >
+              <X className="h-5 w-5" />
+            </Dialog.Close>
           </div>
 
-          {/* Scrollable Printable A4 Sheet */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+          <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7">
             {dossier === undefined ? (
               <SkeletonCard lines={6} />
-            ) : dossier === null ? (
+            ) : dossier === null || !summary ? (
               <EmptyState
-                title="Data dossier batch tidak ditemukan"
-                description="Pilih batch lain dari daftar audit atau pusat pengawasan."
+                title="Data laporan tidak ditemukan"
+                description="Pilih pengiriman lain dari pusat pengawasan."
               />
             ) : (
-              <article className="dossier-print-sheet mx-auto max-w-[210mm] space-y-5 rounded-xl border border-border bg-white p-5 text-foreground sm:p-7">
-                {/* Official Letterhead */}
-                <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-primary pb-4">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-safe">
-                      CURVIS · LAPORAN KEAMANAN PANGAN &amp; AUDIT MBG
-                    </p>
-                    <h1 className="mt-1 text-xl font-extrabold tracking-tight text-primary">
-                      INCIDENT &amp; AUDIT DOSSIER (FORMULIR 1 PERMENKES 2/2013)
-                    </h1>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Rujukan: Permenkes No. 2/2013 · SE Kepala BGN No. 16/2026 · PerBPOM No.
-                      22/2025 · UU PDP No. 27/2022 (Zero-Child-PII)
-                    </p>
-                  </div>
+              <article className="dossier-print-sheet text-curvis-ink">
+                <div className="mb-3 hidden border-b-2 border-curvis-ink pb-2 print:block">
+                  <p className="text-sm font-extrabold">
+                    CURVIS · LAPORAN KEAMANAN PANGAN &amp; AUDIT MBG
+                  </p>
+                  <p className="text-[10px]">
+                    Rujukan: Permenkes No. 2/2013 · SE Kepala BGN No. 16/2026 · PerBPOM No. 22/2025
+                    · UU PDP No. 27/2022
+                  </p>
+                </div>
 
-                  <div className="rounded-xl border border-border bg-background px-3.5 py-2 text-right text-xs">
-                    <p className="tabular-data font-mono font-bold text-primary">
-                      {dossier.batch.batchCode}
-                    </p>
-                    <p className="tabular-data text-[11px] text-muted-foreground">
-                      Layanan: {dossier.batch.serviceDate}
-                    </p>
-                    <p
-                      className={
-                        dossier.chainVerification.valid
-                          ? 'mt-1 inline-flex items-center gap-1 font-bold text-safe'
-                          : 'mt-1 inline-flex items-center gap-1 font-bold text-critical'
-                      }
-                    >
-                      {dossier.chainVerification.valid ? (
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                      ) : (
-                        <ShieldAlert className="h-3.5 w-3.5" />
-                      )}
-                      <span>
-                        {dossier.chainVerification.valid
-                          ? 'Rantai SHA-256 Terverifikasi'
-                          : 'Peringatan Integritas Hash'}
-                      </span>
-                    </p>
-                  </div>
-                </header>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xl font-extrabold tracking-tight">{dossier.kitchen.name}</h2>
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold',
+                      dossier.chainVerification.valid
+                        ? 'bg-[#e6f8f0] text-[#147a55]'
+                        : 'bg-[#fdecec] text-[#bb3535]',
+                    )}
+                  >
+                    {dossier.chainVerification.valid ? (
+                      <ShieldCheck className="size-3.5" aria-hidden="true" />
+                    ) : (
+                      <ShieldAlert className="size-3.5" aria-hidden="true" />
+                    )}
+                    {dossier.chainVerification.valid ? 'Audit terverifikasi' : 'Audit perlu diperiksa'}
+                  </span>
+                </div>
+                <p className="tabular-nums mt-1 text-xs font-bold text-[#506984]">
+                  {dossier.batch.batchCode} · {formatWibDate(dossier.batch.cookingFinishedAt)}
+                </p>
+                <p className="mt-0.5 text-xs text-[#506984]">Formulir 1 Permenkes No. 2/2013</p>
 
-                {/* Section A: Batch Identity, SLHS & Bank Sampel */}
-                <section className="space-y-2">
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-primary">
-                    A. Identitas Kloter Masak, Kepatuhan SLHS &amp; Bank Sampel 2×24 Jam
-                  </h2>
-                  <dl className="grid gap-2.5 rounded-xl border border-border bg-background/60 p-3.5 text-xs sm:grid-cols-2">
-                    <div>
-                      <dt className="text-muted-foreground">Entitas Dapur SPPG (Kode Institusi)</dt>
-                      <dd className="mt-0.5 font-bold text-primary">
-                        {dossier.kitchen.kitchenCode} · {dossier.kitchen.name} (
-                        {dossier.kitchen.district})
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Sertifikat SLHS &amp; Skor IKL</dt>
-                      <dd className="tabular-data mt-0.5 font-semibold text-primary">
-                        {dossier.kitchen.slhsNumber} ({dossier.kitchen.slhsStatus}) · IKL{' '}
-                        {dossier.kitchen.iklScore}/5
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Menu Acuan &amp; Pagu Resmi BGN</dt>
-                      <dd className="mt-0.5 font-semibold text-primary">
-                        {dossier.batch.menuName} —{' '}
-                        <span className="tabular-data">
-                          {BGN_BUDGET_TIERS[dossier.batch.portionTier].label} (
-                          {formatIdr(dossier.batch.budgetTotalIdr)}, bahan{' '}
-                          {formatIdr(dossier.batch.rawFoodBudgetIdr)})
+                <div
+                  className={cn(
+                    'mt-4 flex flex-col gap-1 rounded-xl px-4 py-3 text-sm font-bold sm:flex-row sm:items-center sm:justify-between',
+                    SAFE_STATUSES.has(status)
+                      ? 'bg-[#e6f8f0] text-[#147a55]'
+                      : CAUTION_STATUSES.has(status)
+                        ? 'bg-[#fff4d8] text-[#8a5300]'
+                        : 'bg-[#fdecec] text-[#bb3535]',
+                  )}
+                >
+                  <span className="flex items-center gap-2">
+                    <OctagonAlert className="size-4 shrink-0" aria-hidden="true" />
+                    {BATCH_STATUS_LABEL[status] ?? status}
+                  </span>
+                  {summary.anomalySchoolCount > 0 && (
+                    <span className="text-xs text-curvis-ink">
+                      {summary.anomalySchoolCount} sekolah melapor
+                      {latestRecall ? ` · ${formatWibTime(latestRecall.triggeredAt)}` : ''}
+                    </span>
+                  )}
+                </div>
+
+                <table className="mt-4 w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="bg-[#f2f8fe] text-[#506984]">
+                      <th className="rounded-l-lg px-2 py-2.5 font-medium">Sekolah penerima</th>
+                      <th className="px-2 py-2.5 text-right font-medium">
+                        {summary.totalPortionsDispatched.toLocaleString('id-ID')} porsi
+                      </th>
+                      <th className="px-2 py-2.5 font-medium max-sm:hidden">SajiCheck</th>
+                      <th className="rounded-r-lg px-2 py-2.5 text-right font-medium max-sm:hidden">
+                        Ompreng
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#e4eff8]">
+                    {dossier.deliveries.map((row) => {
+                      const decision = row.precheck ? DECISION[row.precheck.decision] : null
+                      const check = decision ? (
+                        <span className={cn('font-bold', decision.className)}>
+                          {decision.label}
+                          <span className="font-medium text-[#506984]">
+                            {' '}
+                            · PCI {row.precheck!.pciScore}
+                            {row.precheck!.affectedCount > 0 &&
+                              ` · ${row.precheck!.affectedCount} bergejala`}
+                          </span>
                         </span>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Status Operasional Kloter</dt>
-                      <dd className="mt-0.5 font-bold text-primary">
-                        {BATCH_STATUS_LABEL[dossier.batch.status] ?? dossier.batch.status}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Kunci Waktu Server &amp; Batas HACCP</dt>
-                      <dd className="tabular-data mt-0.5 font-semibold text-foreground">
-                        Selesai Masak: {formatWib(dossier.batch.cookingFinishedAt)} · Batas:{' '}
-                        {formatWib(dossier.batch.expiresAt)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Suhu Keluar &amp; Bank Sampel 2×24 Jam</dt>
-                      <dd className="tabular-data mt-0.5 font-semibold text-safe">
-                        {dossier.batch.dispatchTempC.toFixed(1)} °C ·{' '}
-                        {dossier.batch.sampleBankStored
-                          ? 'Bank Sampel Tersimpan (<5°C, 2×24 Jam)'
-                          : 'Belum Tercatat'}
-                      </dd>
-                    </div>
-                  </dl>
-                </section>
-
-                {/* Section B: Formulir 1 Permenkes 2/2013 Aggregate Summary */}
-                <section className="space-y-2">
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-primary">
-                    B. Ringkasan Formulir 1 Permenkes No. 2/2013 (Agregat Zero-Child-PII)
-                  </h2>
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    <div className="rounded-xl border border-border bg-background/60 p-3">
-                      <p className="text-[11px] text-muted-foreground">Cakupan Distribusi</p>
-                      <p className="tabular-data mt-0.5 text-base font-bold text-primary">
-                        {dossier.formulir1Summary.totalRecipientSchools} Sekolah
-                      </p>
-                      <p className="tabular-data text-[11px] text-muted-foreground">
-                        {dossier.formulir1Summary.totalPortionsDispatched} total porsi
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-border bg-background/60 p-3">
-                      <p className="text-[11px] text-muted-foreground">Laporan Anomali / Kuorum</p>
-                      <p className="tabular-data mt-0.5 text-base font-bold text-critical">
-                        {dossier.formulir1Summary.anomalySchoolCount} /{' '}
-                        {dossier.formulir1Summary.requiredQuorum}
-                      </p>
-                      <p className="tabular-data text-[11px] text-muted-foreground">
-                        Bergejala (agregat): {dossier.formulir1Summary.totalSymptomaticCount} siswa
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-border bg-background/60 p-3">
-                      <p className="text-[11px] text-muted-foreground">Rata-rata PCI &amp; Waktu</p>
-                      <p className="tabular-data mt-0.5 text-base font-bold text-primary">
-                        {dossier.formulir1Summary.avgPciScore !== null
-                          ? `${dossier.formulir1Summary.avgPciScore}/100`
-                          : '—'}
-                      </p>
-                      <p className="tabular-data text-[11px] text-muted-foreground">
-                        Tepat waktu:{' '}
-                        {dossier.formulir1Summary.onTimeRatePct !== null
-                          ? `${dossier.formulir1Summary.onTimeRatePct}%`
-                          : '—'}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-border bg-background/60 p-3">
-                      <p className="text-[11px] text-muted-foreground">Pengamanan Sampel</p>
-                      <p className="tabular-data mt-0.5 text-base font-bold text-safe">
-                        {dossier.formulir1Summary.samplesSecuredAtSchoolsCount} Sampel UKS
-                      </p>
-                      <p className="tabular-data text-[11px] text-muted-foreground">
-                        ACK Ompreng: {dossier.formulir1Summary.securedAckSchoolsCount}/
-                        {dossier.formulir1Summary.totalRecipientSchools}
-                      </p>
-                    </div>
-                  </div>
-                </section>
-
-                {/* Section C: Per-School Matrix */}
-                <section className="space-y-2">
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-primary">
-                    C. Matriks Pemeriksaan SajiCheck &amp; Skor PCI Sekolah Penerima
-                  </h2>
-                  <div className="overflow-x-auto rounded-xl border border-border">
-                    <table className="w-full border-collapse text-left text-xs">
-                      <thead className="bg-secondary text-[11px] font-bold text-primary">
-                        <tr>
-                          <th className="px-3 py-2">NPSN &amp; Sekolah</th>
-                          <th className="px-3 py-2 text-right">Porsi</th>
-                          <th className="px-3 py-2">Status Kiriman</th>
-                          <th className="px-3 py-2">SajiCheck</th>
-                          <th className="px-3 py-2 text-right">PCI</th>
-                          <th className="px-3 py-2">Sampel</th>
+                      ) : (
+                        <span className="text-[#506984]">Belum diperiksa</span>
+                      )
+                      const tray =
+                        row.deliveryStatus === 'SECURED_ACK' ? (
+                          <span className="font-bold text-[#147a55]">Diamankan</span>
+                        ) : row.deliveryStatus === 'HOLD_LOCKED' ? (
+                          <span className="font-bold text-[#8a5300]">Menunggu</span>
+                        ) : (
+                          <span className="text-[#506984]">—</span>
+                        )
+                      return (
+                        <tr key={row.deliveryId}>
+                          <td className="px-2 py-2.5">
+                            <p className="font-bold">{row.schoolName}</p>
+                            <p className="mt-1 flex flex-wrap gap-x-3 sm:hidden">
+                              {check}
+                              {tray}
+                            </p>
+                          </td>
+                          <td className="tabular-nums px-2 py-2.5 text-right align-top font-bold">
+                            {row.portionCount} porsi
+                          </td>
+                          <td className="px-2 py-2.5 max-sm:hidden">{check}</td>
+                          <td className="px-2 py-2.5 text-right max-sm:hidden">{tray}</td>
                         </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {dossier.deliveries.map((row) => (
-                          <tr key={row.deliveryId}>
-                            <td className="px-3 py-2">
-                              <p className="font-semibold text-primary">{row.schoolName}</p>
-                              <p className="tabular-data text-[10px] text-muted-foreground">
-                                NPSN {row.npsn} · {row.district}
-                              </p>
-                            </td>
-                            <td className="tabular-data px-3 py-2 text-right font-semibold">
-                              {row.portionCount}
-                            </td>
-                            <td className="px-3 py-2">
-                              {DELIVERY_STATUS_LABEL[row.deliveryStatus] ?? row.deliveryStatus}
-                            </td>
-                            <td className="px-3 py-2">
-                              {row.precheck ? (
-                                <span>
-                                  {row.precheck.decision === 'PASS'
-                                    ? 'Lolos'
-                                    : row.precheck.decision === 'WARN'
-                                      ? 'Deviasi Porsi'
-                                      : 'Anomali'}
-                                  {row.precheck.affectedCount > 0
-                                    ? ` (${row.precheck.affectedCount} gejala)`
-                                    : ''}
-                                </span>
-                              ) : (
-                                <span className="text-muted-foreground">Belum diperiksa</span>
-                              )}
-                            </td>
-                            <td className="tabular-data px-3 py-2 text-right font-bold">
-                              {row.precheck ? `${row.precheck.pciScore}/100` : '—'}
-                            </td>
-                            <td className="px-3 py-2">
-                              {row.precheck?.sampleSecured ? 'Diamankan' : '—'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
+                      )
+                    })}
+                  </tbody>
+                </table>
 
-                {/* Section D: Chronology of Holds & Hak Jawab SPPG */}
-                <section className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <h2 className="text-xs font-extrabold uppercase tracking-wider text-primary">
-                      D1. Kronologi Penundaan / Penarikan
-                    </h2>
+                <div className="mt-3">
+                  <Section icon={Package} title="Pengiriman & sampel">
+                    <dl className="grid gap-x-6 rounded-xl bg-[#f5faff] px-4 py-2 text-xs sm:grid-cols-2">
+                      {[
+                        ['Menu', dossier.batch.menuName],
+                        [
+                          'SLHS · IKL',
+                          `${SLHS_LABEL[dossier.kitchen.slhsStatus] ?? dossier.kitchen.slhsStatus} · ${dossier.kitchen.iklScore}/5`,
+                        ],
+                        ['Nomor SLHS', dossier.kitchen.slhsNumber],
+                        ['Pagu per porsi', formatIdr(dossier.batch.budgetTotalIdr)],
+                        ['Bahan baku per porsi', formatIdr(dossier.batch.rawFoodBudgetIdr)],
+                        ['Selesai masak', formatWibTime(dossier.batch.cookingFinishedAt)],
+                        ['Batas konsumsi', formatWibTime(dossier.batch.expiresAt)],
+                        [
+                          'Suhu saat dikirim',
+                          `${dossier.batch.dispatchTempC.toLocaleString('id-ID', { maximumFractionDigits: 1 })} °C`,
+                        ],
+                        [
+                          'Bank sampel',
+                          dossier.batch.sampleBankStored ? 'Tersimpan · 2 × 24 jam' : 'Belum tercatat',
+                        ],
+                        [
+                          'Rata-rata PCI',
+                          summary.avgPciScore !== null ? `${summary.avgPciScore}/100` : '—',
+                        ],
+                        [
+                          'Tepat waktu',
+                          summary.onTimeRatePct !== null ? `${summary.onTimeRatePct}%` : '—',
+                        ],
+                        ['Sampel UKS', `${summary.samplesSecuredAtSchoolsCount} sekolah`],
+                        [
+                          'Ompreng diamankan',
+                          `${summary.securedAckSchoolsCount}/${summary.totalRecipientSchools} sekolah`,
+                        ],
+                        [
+                          'Laporan anomali / kuorum',
+                          `${summary.anomalySchoolCount}/${summary.requiredQuorum}`,
+                        ],
+                        ['Siswa bergejala (agregat)', String(summary.totalSymptomaticCount)],
+                      ].map(([term, value]) => (
+                        <div key={term} className="flex justify-between gap-3 py-1.5">
+                          <dt className="text-[#506984]">{term}</dt>
+                          <dd className="tabular-nums text-right font-bold">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </Section>
+
+                  <Section icon={MessageSquare} title="Kronologi & hak jawab">
                     {dossier.recallEvents.length === 0 ? (
-                      <p className="rounded-xl border border-border bg-background/60 p-3 text-xs text-muted-foreground">
-                        Tidak ada peristiwa penundaan atau penarikan pada batch ini.
+                      <p className="text-xs text-[#506984]">
+                        Tidak ada penundaan atau penarikan pada pengiriman ini.
                       </p>
                     ) : (
-                      <ul className="space-y-2">
-                        {dossier.recallEvents.map((ev) => (
-                          <li
-                            key={ev._id}
-                            className="rounded-xl border border-border bg-background/60 p-3 text-xs"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-primary">
-                                {BATCH_STATUS_LABEL[ev.stage] ?? ev.stage}
+                      <ul className="space-y-2 text-xs">
+                        {dossier.recallEvents.map((event) => (
+                          <li key={event._id} className="flex gap-3">
+                            <span className="tabular-nums w-20 shrink-0 text-[#506984]">
+                              {formatWibTime(event.triggeredAt)}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block font-bold">
+                                {BATCH_STATUS_LABEL[event.stage] ?? event.stage}
                               </span>
-                              <span className="tabular-data text-[10px] text-muted-foreground">
-                                {formatWib(ev.triggeredAt)}
-                              </span>
-                            </div>
-                            <p className="mt-1 text-foreground">{ev.triggerReason}</p>
-                            {ev.clearanceNote && (
-                              <p className="mt-1.5 border-t border-border pt-1.5 font-medium text-safe">
-                                Berita Acara Klarifikasi: {ev.clearanceNote}
-                              </p>
-                            )}
+                              {event.triggerReason}
+                              {event.clearanceNote && (
+                                <span className="mt-1 block text-[#147a55]">
+                                  Berita acara: {event.clearanceNote}
+                                </span>
+                              )}
+                            </span>
                           </li>
                         ))}
                       </ul>
                     )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <h2 className="text-xs font-extrabold uppercase tracking-wider text-primary">
-                      D2. Hak Jawab Resmi SPPG (Sejajar)
-                    </h2>
-                    {dossier.clarifications.length === 0 ? (
-                      <p className="rounded-xl border border-border bg-background/60 p-3 text-xs text-muted-foreground">
-                        Belum ada klarifikasi Hak Jawab tambahan yang dikirim oleh entitas SPPG.
-                      </p>
-                    ) : (
-                      <ul className="space-y-2">
-                        {dossier.clarifications.map((item) => (
-                          <li
-                            key={item._id}
-                            className="rounded-xl border border-safe-border bg-safe-bg/50 p-3 text-xs"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-primary">
-                                {dossier.kitchen.kitchenCode}
-                              </span>
-                              <span className="tabular-data text-[10px] text-muted-foreground">
-                                {formatWib(item.createdAt)}
-                              </span>
-                            </div>
-                            <p className="mt-1 text-foreground">{item.responseText}</p>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </section>
-
-                {/* Section E: SHA-256 Audit Chain Evidence */}
-                <section className="space-y-2 break-inside-avoid">
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-primary">
-                    E. Jejak Rantai Audit SHA-256 Terkait ({dossier.relatedAuditEntries.length}{' '}
-                    Entri)
-                  </h2>
-                  <div className="overflow-x-auto rounded-xl border border-border">
-                    <table className="w-full border-collapse text-left text-[11px]">
-                      <thead className="bg-secondary font-bold text-primary">
-                        <tr>
-                          <th className="px-2.5 py-1.5">#</th>
-                          <th className="px-2.5 py-1.5">Waktu WIB</th>
-                          <th className="px-2.5 py-1.5">Peristiwa &amp; Peran</th>
-                          <th className="px-2.5 py-1.5">Checksum SHA-256</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {dossier.relatedAuditEntries.map((entry) => (
-                          <tr key={entry._id}>
-                            <td className="tabular-data px-2.5 py-1.5 font-mono font-bold">
-                              #{entry.sequenceNumber}
-                            </td>
-                            <td className="tabular-data whitespace-nowrap px-2.5 py-1.5">
-                              {formatWib(entry.createdAt)}
-                            </td>
-                            <td className="px-2.5 py-1.5">
-                              <p className="font-semibold text-primary">
-                                {getAuditEventMeta(entry.eventType).label}
-                              </p>
-                              <p className="text-[10px] text-muted-foreground">
-                                {getActorRoleLabel(entry.actorRole)}
-                              </p>
-                            </td>
-                            <td className="tabular-data px-2.5 py-1.5 font-mono text-[10px] text-muted-foreground">
-                              {entry.sha256Hash.slice(0, 24)}…
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Verification Footer Box */}
-                  <div className="rounded-xl border border-primary/30 bg-background p-3.5 text-[11px]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 font-bold text-primary">
-                        <CheckCircle2 className="h-4 w-4 text-safe" />
-                        <span>Ringkasan Bukti Integritas Kriptografis Dossier</span>
-                      </span>
-                      <span className="tabular-data font-mono text-safe">
-                        {dossier.chainVerification.checkedCount} entri rantai diverifikasi
-                      </span>
+                    <div className="mt-3 space-y-2 rounded-xl bg-[#f5faff] px-4 py-3 text-xs">
+                      {dossier.clarifications.length === 0 ? (
+                        <p className="text-[#506984]">SPPG belum mengirim hak jawab.</p>
+                      ) : (
+                        dossier.clarifications.map((item) => (
+                          <div key={item._id}>
+                            <p className="font-bold">
+                              Hak jawab {dossier.kitchen.kitchenCode} · {formatWib(item.createdAt)}
+                            </p>
+                            <p className="mt-0.5">{item.responseText}</p>
+                          </div>
+                        ))
+                      )}
                     </div>
-                    <p className="tabular-data mt-1.5 break-all font-mono text-[10px] text-foreground">
-                      <strong>Dossier SHA-256:</strong> {dossier.dossierChecksumSha256}
+                  </Section>
+
+                  <Section
+                    icon={Link2}
+                    title="Bukti audit"
+                    meta={`${dossier.relatedAuditEntries.length} catatan terkait`}
+                  >
+                    <ul className="space-y-2 text-xs">
+                      {dossier.relatedAuditEntries.map((entry) => (
+                        <li
+                          key={entry._id}
+                          className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-baseline gap-x-2 sm:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                        >
+                          <span className="tabular-nums font-bold text-[#216fc5]">
+                            #{entry.sequenceNumber}
+                          </span>
+                          <span className="font-bold">{getAuditEventMeta(entry.eventType).label}</span>
+                          <span className="tabular-data col-start-2 row-start-2 truncate text-[10px] text-[#506984] sm:col-start-auto sm:row-start-auto">
+                            {entry.sha256Hash.slice(0, 24)}…
+                          </span>
+                          <span className="tabular-nums col-start-3 row-start-1 text-right sm:col-start-auto sm:row-start-auto">
+                            {formatWibTime(entry.createdAt)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="tabular-data mt-3 text-[10px] break-all text-[#506984]">
+                      Segel paspor SHA-256: {dossier.batch.initialSha256}
                     </p>
-                    <p className="tabular-data mt-0.5 break-all font-mono text-[10px] text-muted-foreground">
-                      <strong>Batch Seal SHA-256:</strong> {dossier.batch.initialSha256}
-                    </p>
-                    <p className="mt-2 border-t border-border pt-1.5 text-[10px] text-muted-foreground">
-                      Dokumen ini disusun otomatis sesuai prinsip Zero-Child-PII (UU PDP No.
-                      27/2022) dan Zero-Individual-Naming (Putusan MK No. 105/PUU-XXII/2024): tanpa
-                      identitas pribadi siswa maupun nama individu personel dapur.
-                    </p>
-                  </div>
-                </section>
+                  </Section>
+                </div>
+
+                <div className="border-t border-[#e4eff8] pt-3 text-[11px]">
+                  <p className="font-bold">SHA-256 laporan</p>
+                  <p className="tabular-data mt-1 break-all">{dossier.dossierChecksumSha256}</p>
+                  <p className="mt-2 text-[#506984]">
+                    Tanpa identitas siswa maupun nama individu personel dapur (UU PDP No. 27/2022,
+                    Putusan MK No. 105/PUU-XXII/2024).
+                  </p>
+                </div>
               </article>
             )}
           </div>
+
+          {dossier && (
+            <div className="no-print flex items-center justify-between gap-3 border-t border-[#e4eff8] px-5 py-4 sm:px-7">
+              <TouchButton
+                type="button"
+                variant="secondary"
+                className="px-3 text-xs sm:px-5 sm:text-sm"
+                onClick={() => void handleCopyChecksum(dossier.dossierChecksumSha256)}
+              >
+                {copiedChecksum ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                )}
+                {copiedChecksum ? 'Disalin' : 'Salin SHA-256'}
+              </TouchButton>
+              <TouchButton
+                type="button"
+                className="px-3 text-xs sm:px-5 sm:text-sm"
+                onClick={handlePrintPdf}
+              >
+                <Printer className="h-4 w-4" aria-hidden="true" />
+                Cetak atau simpan PDF
+              </TouchButton>
+            </div>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
