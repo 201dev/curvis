@@ -29,6 +29,8 @@ const NAV_ICONS: Record<NavRoute, typeof Globe> = {
   '/pengawas': ShieldCheck,
 }
 
+const LOADING_NAV_ITEMS = NAV_ITEMS.slice(0, 1)
+
 const ROLE_VISUALS: Record<
   UserRole,
   {
@@ -100,7 +102,7 @@ export function AppNavbar() {
 
   const isLogin = pathname === '/masuk'
   const activePath = resolveActiveNavPath(pathname)
-  const visibleNavItems = isLoadingUser ? NAV_ITEMS.slice(0, 1) : getVisibleNavItems(user?.role)
+  const visibleNavItems = isLoadingUser ? LOADING_NAV_ITEMS : getVisibleNavItems(user?.role)
   const roleVisual = user ? ROLE_VISUALS[user.role] : null
   const RoleIcon = roleVisual?.icon ?? ShieldCheck
 
@@ -135,12 +137,15 @@ export function AppNavbar() {
         prevVisibleRef.current = false
         initializedRef.current = true
         setNotch((prev) => {
-          if (isResize && !prev.visible) return prev
+          const nextInstantDrop = isResize || !wasVisible
+          if (!prev.visible && !prev.animateSlide && prev.instantDrop === nextInstantDrop) {
+            return prev
+          }
           return {
             ...prev,
             visible: false,
             animateSlide: false,
-            instantDrop: isResize || !wasVisible,
+            instantDrop: nextInstantDrop,
           }
         })
         return
@@ -155,16 +160,23 @@ export function AppNavbar() {
       initializedRef.current = true
 
       setNotch((prev) => {
-        if (isResize && prev.visible && prev.left === left && prev.width === width) {
-          return prev
-        }
-        return {
+        const next: NotchGeometry = {
           left,
           width,
           visible: true,
           animateSlide: !isResize && !isInitialMount && wasVisible,
           instantDrop: isResize || isInitialMount,
         }
+        if (
+          prev.visible === next.visible &&
+          prev.left === next.left &&
+          prev.width === next.width &&
+          prev.animateSlide === next.animateSlide &&
+          prev.instantDrop === next.instantDrop
+        ) {
+          return prev
+        }
+        return next
       })
     },
     [activePath, visibleNavItems],
@@ -184,11 +196,13 @@ export function AppNavbar() {
       setMobilePill((prev) => ({ ...prev, visible: false }))
       return
     }
-    setMobilePill({
-      top: activeEl.offsetTop,
-      height: activeEl.offsetHeight,
-      visible: true,
-    })
+    const nextTop = activeEl.offsetTop
+    const nextHeight = activeEl.offsetHeight
+    setMobilePill((prev) =>
+      prev.visible && prev.top === nextTop && prev.height === nextHeight
+        ? prev
+        : { top: nextTop, height: nextHeight, visible: true },
+    )
   }, [mobileMenuOpen, activePath, visibleNavItems])
 
   useEffect(() => {

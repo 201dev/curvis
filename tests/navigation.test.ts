@@ -30,6 +30,10 @@ describe('Navbar Role Visibility, Route Resolution & Assets', () => {
       '/transparansi',
       '/pengawas',
     ])
+    // Referential stability prevents infinite useLayoutEffect loops in AppNavbar
+    expect(getVisibleNavItems('sppg_operator')).toBe(getVisibleNavItems('sppg_operator'))
+    expect(getVisibleNavItems('school_pic')).toBe(getVisibleNavItems('school_pic'))
+    expect(getVisibleNavItems('regulator_auditor')).toBe(getVisibleNavItems('regulator_auditor'))
   })
 
   test('maps /scan/:token routes to /sekolah active tab and leaves other paths intact', () => {

@@ -52,14 +52,15 @@ export function resolveScanBackLink(
   return { to: '/transparansi', label: 'Kembali ke Papan Publik' }
 }
 
+const ROLE_NAV_ITEMS: Record<UserRole, readonly NavItemSpec[]> = {
+  sppg_operator: NAV_ITEMS.filter((i) => i.to === '/transparansi' || i.to === '/dapur'),
+  school_pic: NAV_ITEMS.filter((i) => i.to === '/transparansi' || i.to === '/sekolah'),
+  regulator_auditor: NAV_ITEMS.filter((i) => i.to === '/transparansi' || i.to === '/pengawas'),
+}
+
 export function getVisibleNavItems(role: UserRole | null | undefined): readonly NavItemSpec[] {
   if (!role) return NAV_ITEMS
-  return NAV_ITEMS.filter((item) => {
-    if (item.to === '/transparansi') return true
-    if (role === 'sppg_operator') return item.to === '/dapur'
-    if (role === 'school_pic') return item.to === '/sekolah'
-    return item.to === '/pengawas'
-  })
+  return ROLE_NAV_ITEMS[role]
 }
 
 export function resolveActiveNavPath(pathname: string): string {
