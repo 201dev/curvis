@@ -1,10 +1,22 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, LogOut, Menu, X } from 'lucide-react'
+import {
+  Check,
+  ChefHat,
+  ChevronDown,
+  Globe,
+  LogIn,
+  LogOut,
+  Menu,
+  School,
+  ShieldCheck,
+  X,
+} from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
 import { useNearViewport } from '@/components/landing/useScrollMotion'
 import { cn } from '@/lib/utils'
 import '@/portal.css'
+import '@/public-transparency.css'
 
 const SchoolHoldOverlay = lazy(() =>
   import('@/components/SchoolHoldOverlay').then((m) => ({ default: m.SchoolHoldOverlay })),
@@ -51,10 +63,10 @@ function ScenicFooterScene({ publicBoard }: { publicBoard: boolean }) {
 }
 
 const NAV_ITEMS = [
-  { to: '/transparansi', label: 'Publik' },
-  { to: '/dapur', label: 'Dapur SPPG' },
-  { to: '/sekolah', label: 'Sekolah' },
-  { to: '/pengawas', label: 'Pengawas' },
+  { to: '/transparansi', label: 'Publik', icon: Globe },
+  { to: '/dapur', label: 'Dapur SPPG', icon: ChefHat },
+  { to: '/sekolah', label: 'Sekolah', icon: School },
+  { to: '/pengawas', label: 'Pengawas', icon: ShieldCheck },
 ] as const
 
 const FOOTER_COLUMNS = [
@@ -94,9 +106,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const isLanding = pathname === '/'
   const isLogin = pathname === '/masuk'
-  const isPublicBoard = pathname === '/transparansi'
+  const isPublicBoard =
+    pathname === '/transparansi' ||
+    pathname === '/dapur' ||
+    pathname === '/sekolah' ||
+    pathname.startsWith('/scan/')
   const activePath = pathname.startsWith('/scan/') ? '/sekolah' : pathname
-  const isCompactFooter = pathname.startsWith('/scan/')
+  const isCompactFooter = false
   const mobileMenuOpen = openMenuPath === pathname
   const closeMobileMenu = () => setOpenMenuPath(null)
   const toggleMobileMenu = () =>
@@ -229,44 +245,117 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         {mobileMenuOpen && (
-          <nav
-            id="mobile-nav-panel"
-            aria-label="Navigasi seluler"
-            className={cn(
-              'absolute inset-x-0 top-full max-h-[calc(100dvh-5.25rem)] overflow-y-auto border-t border-curvis-hairline bg-curvis-surface px-4 py-3 shadow-sm',
-              user ? 'lg:hidden' : 'md:hidden',
-            )}
-          >
-            {user && (
-              <div className="mb-2.5 flex items-center justify-between rounded-xl border border-curvis-secondary-lip bg-curvis-sky-mid px-3.5 py-2 text-xs">
-                <span className="font-semibold text-curvis-muted">
-                  {formatRoleLabel(user.role)}
-                </span>
-                <span className="tabular-data font-bold text-curvis-ink">{user.entityCode}</span>
+          <>
+            <button
+              type="button"
+              aria-label="Tutup navigasi seluler"
+              onClick={closeMobileMenu}
+              className={cn(
+                'fixed inset-0 z-40 bg-[#152942]/40 backdrop-blur-[1px]',
+                user ? 'lg:hidden' : 'md:hidden',
+              )}
+            />
+            <nav
+              id="mobile-nav-panel"
+              aria-label="Navigasi seluler"
+              className={cn(
+                'fixed inset-x-0 top-0 z-50 max-h-[90dvh] overflow-y-auto rounded-b-[1.75rem] border-b border-[#d6e6f5] bg-white shadow-[0_18px_44px_rgba(21,41,66,0.18)]',
+                user ? 'lg:hidden' : 'md:hidden',
+              )}
+            >
+              <div className="flex h-[4.25rem] items-center gap-3 border-b border-[#e2edf7] pr-4 pl-[1.125rem]">
+                <Link
+                  to="/"
+                  onClick={closeMobileMenu}
+                  className="mr-auto inline-flex min-h-11 shrink-0 items-center rounded-lg"
+                  aria-label="Beranda Curvis"
+                >
+                  <img
+                    src="/brand/curvis-logo-color.svg"
+                    width={121}
+                    height={32}
+                    alt="Curvis"
+                    className="block h-[25px] w-auto"
+                  />
+                </Link>
+                {user && (
+                  <span className="tabular-data truncate text-xs font-bold text-[#506984]">
+                    {user.entityCode}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  aria-label="Tutup menu navigasi"
+                  onClick={closeMobileMenu}
+                  className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#f2f8fe] text-curvis-ink transition-colors hover:bg-[#e4f2fe]"
+                >
+                  <X className="size-5" aria-hidden="true" />
+                </button>
               </div>
-            )}
-            <div className="grid gap-1">
-              {NAV_ITEMS.map((item) => {
-                const active = activePath === item.to
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={closeMobileMenu}
-                    className={cn(
-                      'flex min-h-11 items-center rounded-xl px-3.5 text-sm font-bold transition-colors',
-                      active
-                        ? 'bg-curvis-sky-end text-curvis-blue-deep'
-                        : 'text-curvis-slate hover:bg-curvis-sky-mid hover:text-curvis-ink',
-                    )}
-                  >
-                    {item.label}
-                  </Link>
-                )
-              })}
-            </div>
-          </nav>
+
+              <div className="px-4 py-3.5">
+                <div className="grid gap-1">
+                  {NAV_ITEMS.map((item) => {
+                    const active = activePath === item.to
+                    const Icon = item.icon
+                    return (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        aria-current={active ? 'page' : undefined}
+                        onClick={closeMobileMenu}
+                        className={cn(
+                          'flex min-h-12 items-center gap-3.5 rounded-2xl px-4 text-[0.9375rem] font-bold transition-colors',
+                          active
+                            ? 'bg-[#eaf5ff] text-[#216fc5]'
+                            : 'text-curvis-ink hover:bg-[#f4faff]',
+                        )}
+                      >
+                        <Icon
+                          className={cn('size-5 shrink-0', active ? 'text-[#216fc5]' : 'text-[#506984]')}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                        <span>{item.label}</span>
+                        {active && (
+                          <Check
+                            className="ml-auto size-[18px] shrink-0 text-[#216fc5]"
+                            strokeWidth={2.5}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </Link>
+                    )
+                  })}
+                </div>
+
+                <div className="mt-3 border-t border-[#e2edf7] pt-3">
+                  {user ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMobileMenu()
+                        void logout()
+                      }}
+                      className="flex min-h-12 w-full items-center gap-3.5 rounded-2xl px-4 text-left text-[0.9375rem] font-bold text-curvis-ink transition-colors hover:bg-[#f4faff]"
+                    >
+                      <LogOut className="size-5 shrink-0 text-[#506984]" strokeWidth={2} aria-hidden="true" />
+                      <span>Keluar</span>
+                    </button>
+                  ) : (
+                    <Link
+                      to="/masuk"
+                      onClick={closeMobileMenu}
+                      className="flex min-h-12 items-center gap-3.5 rounded-2xl px-4 text-[0.9375rem] font-bold text-[#216fc5] transition-colors hover:bg-[#eaf5ff]"
+                    >
+                      <LogIn className="size-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                      <span>Masuk Portal</span>
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </nav>
+          </>
         )}
       </header>
 

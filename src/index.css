@@ -452,3 +452,97 @@
 .curvis-map-marker span { display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid white; border-radius: 50%; color: white; font: 700 11px monospace; }
 .curvis-leaflet-map { z-index: 0; background: #edf7e9; }
 .curvis-leaflet-map .leaflet-control-attribution { font-size: 10px; }
+
+/* Curvis Figma Toast Notifications (notificaiton 2036:39506) */
+[data-sonner-toaster] [data-sonner-toast].curvis-toast {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  border-radius: 1.25rem;
+  border: 1.5px solid #d4e6f6;
+  background: #ffffff;
+  padding: 0.9375rem 2.5rem 0.9375rem 1rem;
+  color: var(--curvis-ink);
+  box-shadow: 0 4px 0 0 #dbeaf8, 0 14px 30px rgba(21, 41, 66, 0.12);
+  font-family: var(--font-sans);
+}
+
+[data-sonner-toaster] [data-sonner-toast].curvis-toast-error {
+  border-color: #f6cdcd;
+  box-shadow: 0 4px 0 0 #f8dddd, 0 14px 30px rgba(185, 28, 28, 0.1);
+}
+
+[data-sonner-toaster] [data-sonner-toast].curvis-toast-warning {
+  border-color: #f6dfb1;
+  box-shadow: 0 4px 0 0 #faeccd, 0 14px 30px rgba(180, 83, 9, 0.1);
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-icon] {
+  margin: 0;
+  width: auto;
+  height: auto;
+  flex-shrink: 0;
+}
+
+.curvis-toast-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+}
+
+.curvis-toast-icon-success {
+  background-color: #ddf7ea;
+  color: #159968;
+}
+
+.curvis-toast-icon-error {
+  background-color: #fdeaea;
+  color: #d43838;
+}
+
+.curvis-toast-icon-warning {
+  background-color: #fef3dc;
+  color: #c27803;
+}
+
+.curvis-toast-icon-info {
+  background-color: #e6f4ff;
+  color: #216fc5;
+}
+
+[data-sonner-toaster] .curvis-toast-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--curvis-ink);
+}
+
+[data-sonner-toaster] .curvis-toast-desc {
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #506984;
+}
+
+[data-sonner-toaster] [data-sonner-toast] .curvis-toast-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  left: auto;
+  transform: none;
+  border: 0;
+  background: transparent;
+  color: #6b8199;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+[data-sonner-toaster] [data-sonner-toast] .curvis-toast-close:hover {
+  background-color: #eef6fd;
+  color: var(--curvis-ink);
+}

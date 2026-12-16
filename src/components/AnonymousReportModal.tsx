@@ -1,17 +1,35 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation } from 'convex/react'
-import { CheckCircle2, Flag, ShieldCheck } from 'lucide-react'
+import { Check, ChefHat, ChevronDown, Flag, School } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { getConvexErrorMessage } from '@/app/authContext'
 import type { CivicMapKitchen } from '@/components/SemarangCivicMap'
-import { ModalDrawer, TouchButton } from '@/components/ui'
+import { ModalDrawer } from '@/components/ui'
 import {
   PUBLIC_REPORT_CATEGORIES,
   type PublicReportCategory,
 } from '@/lib/transparency'
 import { cn } from '@/lib/utils'
+
+const CATEGORY_VISUALS: Record<
+  PublicReportCategory,
+  { shortLabel: string; iconSrc: string }
+> = {
+  PORTION_MISMATCH: {
+    shortLabel: 'Porsi makanan',
+    iconSrc: '/illustrations/public-report-portion.svg',
+  },
+  SENSORY_CONCERN: {
+    shortLabel: 'Kondisi makanan',
+    iconSrc: '/illustrations/public-report-sensory.svg',
+  },
+  POST_MEAL_SYMPTOM_NOTE: {
+    shortLabel: 'Keluhan setelah makan',
+    iconSrc: '/illustrations/public-report-health.svg',
+  },
+}
 
 export function AnonymousReportModal({
   open,
@@ -87,12 +105,14 @@ export function AnonymousReportModal({
         noteCode: effectiveNoteCode,
         isSandbox,
       })
-      toast.success(
-        'Tiket observasi anonim tercatat dan diteruskan ke antrean verifikasi UKS & Pengawas.',
-      )
+      toast.success('Laporan anonim tercatat', {
+        description: 'Laporan diteruskan ke antrean verifikasi UKS dan pengawas.',
+      })
       onOpenChange(false)
     } catch (err) {
-      toast.error(getConvexErrorMessage(err, 'Gagal mengirim tiket observasi warga.'))
+      toast.error('Laporan belum terkirim', {
+        description: getConvexErrorMessage(err, 'Periksa koneksi lalu coba lagi.'),
+      })
     } finally {
       setSubmitting(false)
     }
@@ -103,68 +123,80 @@ export function AnonymousReportModal({
       open={open}
       onOpenChange={onOpenChange}
       title="Buat laporan anonim"
-      description="Pilih dapur, sekolah, dan kondisi yang Anda amati."
+      description="UKS dan pengawas akan meninjau laporan Anda tanpa meminta data pribadi."
+      headerArtSrc="/illustrations/modal-vico-shield.svg"
+      className="sm:max-w-[41rem]"
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        {/* Privacy & Legal Framing Shield */}
-        <div className="rounded-xl border border-safe-border bg-safe-bg p-3 text-xs text-safe">
-          <p className="flex items-center gap-1.5 font-bold">
-            <ShieldCheck className="h-4 w-4 shrink-0" />
-            <span>Identitas Anda tetap anonim</span>
-          </p>
-          <p className="mt-1 text-foreground">
-            UKS dan pengawas akan memeriksa laporan Anda sebelum mengambil tindakan.
-          </p>
-        </div>
-
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
         {/* Target SPPG & School */}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3.5 sm:grid-cols-2">
           <div>
-            <label htmlFor="report-sppg" className="block text-xs font-bold text-primary">
-              Dapur SPPG Tujuan
+            <label htmlFor="report-sppg" className="block text-[0.8125rem] font-bold text-curvis-ink">
+              Dapur SPPG
             </label>
-            <select
-              id="report-sppg"
-              value={activeKitchen?._id ?? ''}
-              onChange={(e) => {
-                setSelectedKitchenId(e.target.value)
-                setSelectedSchoolId('')
-              }}
-              className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
-            >
-              {kitchens.map((k) => (
-                <option key={k._id} value={k._id}>
-                  {k.kitchenCode} · {k.name}
-                </option>
-              ))}
-            </select>
+            <div className="relative mt-1.5">
+              <ChefHat
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-[#216fc5]"
+              />
+              <select
+                id="report-sppg"
+                value={activeKitchen?._id ?? ''}
+                onChange={(e) => {
+                  setSelectedKitchenId(e.target.value)
+                  setSelectedSchoolId('')
+                }}
+                className="login-field-input h-12 w-full appearance-none pr-10 pl-10 text-sm font-semibold text-curvis-ink"
+              >
+                {kitchens.map((k) => (
+                  <option key={k._id} value={k._id}>
+                    {k.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-[#506984]"
+              />
+            </div>
           </div>
 
           <div>
-            <label htmlFor="report-school" className="block text-xs font-bold text-primary">
-              Sekolah Penerima
+            <label htmlFor="report-school" className="block text-[0.8125rem] font-bold text-curvis-ink">
+              Sekolah penerima
             </label>
-            <select
-              id="report-school"
-              value={effectiveSchoolId}
-              onChange={(e) => setSelectedSchoolId(e.target.value)}
-              className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
-            >
-              {(activeKitchen?.assignedSchools ?? []).map((school) => (
-                <option key={school._id} value={school._id}>
-                  {school.name}
-                </option>
-              ))}
-            </select>
+            <div className="relative mt-1.5">
+              <School
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-[#216fc5]"
+              />
+              <select
+                id="report-school"
+                value={effectiveSchoolId}
+                onChange={(e) => setSelectedSchoolId(e.target.value)}
+                className="login-field-input h-12 w-full appearance-none pr-10 pl-10 text-sm font-semibold text-curvis-ink"
+              >
+                {(activeKitchen?.assignedSchools ?? []).map((school) => (
+                  <option key={school._id} value={school._id}>
+                    {school.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-[#506984]"
+              />
+            </div>
           </div>
         </div>
 
-        {/* Step 1: 3 Objective Categories */}
+        {/* 3 Visual Category Cards */}
         <div>
-          <p className="text-xs font-bold text-primary">1. Pilih kategori laporan</p>
-          <div className="mt-2 grid gap-2">
+          <p className="text-[0.875rem] font-extrabold text-curvis-ink">Kategori laporan</p>
+          <div className="mt-2.5 grid grid-cols-3 gap-2.5 sm:gap-3">
             {PUBLIC_REPORT_CATEGORIES.map((item) => {
               const selected = item.category === category
+              const visual = CATEGORY_VISUALS[item.category]
               return (
                 <button
                   key={item.category}
@@ -175,15 +207,30 @@ export function AnonymousReportModal({
                   }}
                   aria-pressed={selected}
                   className={cn(
-                    'flex min-h-12 flex-col items-start rounded-xl border p-3 text-left transition',
+                    'relative flex min-h-[6.25rem] flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 text-center transition-all duration-150 sm:min-h-[7rem] sm:px-3',
                     selected
-                      ? 'portal-choice-active'
-                      : 'border-border bg-background hover:bg-secondary/60',
+                      ? 'border-2 border-[#318be3] bg-[#edf7ff] text-[#216fc5] shadow-[0_3px_0_#9fd0fa]'
+                      : 'border-[1.5px] border-[#d6e6f5] bg-white text-curvis-ink shadow-[0_2px_0_#e5eff9] hover:border-[#b5d5f0] hover:bg-[#f7fbff]',
                   )}
                 >
-                  <span className="text-xs font-bold text-primary">{item.label}</span>
-                  <span className="mt-0.5 text-[11px] text-muted-foreground">
-                    {item.description}
+                  {selected && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-2 right-2 grid size-5 place-items-center rounded-full bg-[#318be3] text-white"
+                    >
+                      <Check className="size-3" strokeWidth={3} />
+                    </span>
+                  )}
+                  <img
+                    src={visual.iconSrc}
+                    width={44}
+                    height={44}
+                    alt=""
+                    aria-hidden="true"
+                    className="size-10 shrink-0 sm:size-11"
+                  />
+                  <span className="text-[0.75rem] leading-tight font-bold sm:text-[0.8125rem]">
+                    {visual.shortLabel}
                   </span>
                 </button>
               )
@@ -191,31 +238,35 @@ export function AnonymousReportModal({
           </div>
         </div>
 
-        {/* Step 2: Structured Objective Note Tag (Zero Free-Text Defamation) */}
+        {/* Structured Objective Radio Observations */}
         <div>
-          <p className="text-xs font-bold text-primary">2. Pilih kondisi yang diamati</p>
-          <div className="mt-2 space-y-1.5">
+          <p className="text-[0.875rem] font-extrabold text-curvis-ink">Kondisi yang diamati</p>
+          <div role="radiogroup" aria-label="Kondisi yang diamati" className="mt-2.5 space-y-2.5">
             {activeCategorySpec.notes.map((note) => {
               const selected = note.code === effectiveNoteCode
               return (
                 <button
                   key={note.code}
                   type="button"
+                  role="radio"
+                  aria-checked={selected}
                   onClick={() => setNoteCode(note.code)}
-                  aria-pressed={selected}
                   className={cn(
-                    'flex min-h-11 w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-medium transition',
+                    'flex min-h-12 w-full items-center gap-3 rounded-[14px] border px-3.5 py-3 text-left text-[0.84375rem] leading-snug transition-colors',
                     selected
-                      ? 'border-safe bg-safe-bg text-primary'
-                      : 'border-border bg-background text-muted-foreground hover:bg-secondary/60',
+                      ? 'border-[1.8px] border-[#318be3] bg-[#edf7ff] font-bold text-[#216fc5]'
+                      : 'border-[#d6e6f5] bg-white font-medium text-[#354c66] hover:border-[#b5d5f0] hover:bg-[#f7fbff]',
                   )}
                 >
-                  <CheckCircle2
+                  <span
+                    aria-hidden="true"
                     className={cn(
-                      'h-4 w-4 shrink-0',
-                      selected ? 'text-safe' : 'text-border',
+                      'grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors',
+                      selected ? 'border-[#318be3] bg-white' : 'border-[#b9cde0] bg-white',
                     )}
-                  />
+                  >
+                    {selected && <span className="size-2.5 rounded-full bg-[#318be3]" />}
+                  </span>
                   <span>{note.label}</span>
                 </button>
               )
@@ -223,18 +274,22 @@ export function AnonymousReportModal({
           </div>
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
-          <TouchButton type="button" variant="secondary" onClick={() => onOpenChange(false)}>
-            Batal
-          </TouchButton>
-          <TouchButton
-            type="submit"
-            variant="primary"
-            disabled={submitting || !activeKitchen || !effectiveSchoolId}
+        <div className="flex flex-col-reverse gap-2.5 border-t border-[#e2edf7] pt-4 sm:flex-row sm:justify-end sm:gap-3">
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="btn-tactile-secondary h-12 w-full px-6 text-sm sm:w-auto"
           >
-            <Flag className="h-4 w-4" />
-            <span>{submitting ? 'Mengirim...' : 'Kirim Tiket Anonim'}</span>
-          </TouchButton>
+            Batal
+          </button>
+          <button
+            type="submit"
+            disabled={submitting || !activeKitchen || !effectiveSchoolId}
+            className="btn-tactile-primary btn-tactile-sheen h-12 w-full px-6 text-sm disabled:pointer-events-none disabled:opacity-55 sm:w-auto sm:min-w-[11.5rem]"
+          >
+            <Flag className="size-4" aria-hidden="true" />
+            <span>{submitting ? 'Mengirim…' : 'Kirim laporan'}</span>
+          </button>
         </div>
       </form>
     </ModalDrawer>
