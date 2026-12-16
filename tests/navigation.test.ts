@@ -11,23 +11,27 @@ import {
 } from '../src/lib/navigation'
 
 describe('Navbar Role Visibility, Route Resolution & Assets', () => {
-  test('shows all 4 portals for guest and strictly Publik + own role portal for authenticated users', () => {
+  test('shows public links to everyone and limits signed-in users to their own portal', () => {
     expect(getVisibleNavItems(null).map((i) => i.to)).toEqual([
       '/transparansi',
+      '/tentang',
       '/dapur',
       '/sekolah',
       '/pengawas',
     ])
     expect(getVisibleNavItems('sppg_operator').map((i) => i.to)).toEqual([
       '/transparansi',
+      '/tentang',
       '/dapur',
     ])
     expect(getVisibleNavItems('school_pic').map((i) => i.to)).toEqual([
       '/transparansi',
+      '/tentang',
       '/sekolah',
     ])
     expect(getVisibleNavItems('regulator_auditor').map((i) => i.to)).toEqual([
       '/transparansi',
+      '/tentang',
       '/pengawas',
     ])
     // Referential stability prevents infinite useLayoutEffect loops in AppNavbar

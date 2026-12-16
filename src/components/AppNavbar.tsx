@@ -4,6 +4,7 @@ import {
   ChefHat,
   ChevronDown,
   Globe,
+  Info,
   LogOut,
   Menu,
   School,
@@ -15,7 +16,7 @@ import { formatRoleLabel, useAuth, type UserRole } from '@/app/authContext'
 import {
   formatProfileEntityCode,
   getVisibleNavItems,
-  NAV_ITEMS,
+  PUBLIC_NAV_ITEMS,
   resolveActiveNavPath,
   type NavRoute,
 } from '@/lib/navigation'
@@ -24,12 +25,11 @@ import './navbar.css'
 
 const NAV_ICONS: Record<NavRoute, typeof Globe> = {
   '/transparansi': Globe,
+  '/tentang': Info,
   '/dapur': ChefHat,
   '/sekolah': School,
   '/pengawas': ShieldCheck,
 }
-
-const LOADING_NAV_ITEMS = NAV_ITEMS.slice(0, 1)
 
 const ROLE_VISUALS: Record<
   UserRole,
@@ -102,7 +102,7 @@ export function AppNavbar() {
 
   const isLogin = pathname === '/masuk'
   const activePath = resolveActiveNavPath(pathname)
-  const visibleNavItems = isLoadingUser ? LOADING_NAV_ITEMS : getVisibleNavItems(user?.role)
+  const visibleNavItems = isLoadingUser ? PUBLIC_NAV_ITEMS : getVisibleNavItems(user?.role)
   const roleVisual = user ? ROLE_VISUALS[user.role] : null
   const RoleIcon = roleVisual?.icon ?? ShieldCheck
 
@@ -345,7 +345,7 @@ export function AppNavbar() {
                   aria-current={active ? 'page' : undefined}
                   onClick={closeAllPanels}
                   className={cn(
-                    'relative z-10 inline-flex h-full items-center rounded-xl px-3.5 text-[0.9375rem] leading-[19px] font-bold transition-colors duration-200 focus-visible:outline-offset-[-6px] lg:px-5',
+                    'relative z-10 inline-flex h-full items-center rounded-xl px-2 text-[0.9375rem] leading-[19px] font-bold transition-colors duration-200 focus-visible:outline-offset-[-6px] lg:px-5',
                     active
                       ? 'text-white'
                       : 'text-curvis-slate hover:text-curvis-ink',
