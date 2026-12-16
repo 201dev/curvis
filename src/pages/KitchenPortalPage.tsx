@@ -82,9 +82,9 @@ export function KitchenPortalPage() {
           sizeKb: Math.round(meta.sizeBytes / 1024),
         }
       })
-      toast.success('Foto pendukung siap. Metadata foto telah dihapus.')
+      toast.success('Foto pendukung siap', { description: 'Metadata foto telah dihapus.' })
     } catch (err) {
-      toast.error(getConvexErrorMessage(err, 'Gagal memproses foto pendukung.'))
+      toast.error('Foto gagal diunggah', { description: getConvexErrorMessage(err, 'Pilih ulang foto dan coba lagi.') })
     } finally {
       setUploadingClarifyPhoto(false)
       event.target.value = ''
@@ -106,15 +106,13 @@ export function KitchenPortalPage() {
         responseText: clarifyText,
         supportingPhotoId: clarifyPhoto?.storageId,
       })
-      toast.success(
-        `Hak Jawab resmi untuk ${clarifyTarget.batchCode} telah dipublikasikan di Papan Transparansi.`,
-      )
+      toast.success('Hak jawab dipublikasikan', { description: 'Tanggapan tampil di Papan Transparansi.' })
       setClarifyText('')
       if (clarifyPhoto) URL.revokeObjectURL(clarifyPhoto.previewUrl)
       setClarifyPhoto(null)
       setClarifyTarget(null)
     } catch (err) {
-      toast.error(getConvexErrorMessage(err, 'Gagal mengirim Hak Jawab SPPG.'))
+      toast.error('Hak jawab belum terkirim', { description: getConvexErrorMessage(err, 'Periksa koneksi lalu coba lagi.') })
     } finally {
       setSubmittingClarify(false)
     }

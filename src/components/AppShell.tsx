@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, LogOut, Menu, X } from 'lucide-react'
+import { Check, ChefHat, ChevronDown, Globe, LogOut, Menu, School, ShieldCheck, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
 import { useNearViewport } from '@/components/landing/useScrollMotion'
@@ -51,10 +51,10 @@ function ScenicFooterScene({ publicBoard }: { publicBoard: boolean }) {
 }
 
 const NAV_ITEMS = [
-  { to: '/transparansi', label: 'Publik' },
-  { to: '/dapur', label: 'Dapur SPPG' },
-  { to: '/sekolah', label: 'Sekolah' },
-  { to: '/pengawas', label: 'Pengawas' },
+  { to: '/transparansi', label: 'Publik', icon: Globe },
+  { to: '/dapur', label: 'Dapur SPPG', icon: ChefHat },
+  { to: '/sekolah', label: 'Sekolah', icon: School },
+  { to: '/pengawas', label: 'Pengawas', icon: ShieldCheck },
 ] as const
 
 const FOOTER_COLUMNS = [
@@ -166,11 +166,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {user ? (
             <div className="flex min-w-0 items-center gap-3 lg:ml-6">
-              <div className="hidden min-w-0 text-right lg:block">
+              <div className="min-w-0 text-right">
                 <span className="tabular-data block truncate text-xs font-bold text-curvis-ink">
                   {user.entityCode}
                 </span>
-                <span className="block text-[0.6875rem] font-medium text-curvis-muted">
+                <span className="hidden text-[0.6875rem] font-medium text-curvis-muted lg:block">
                   {formatRoleLabel(user.role)}
                 </span>
               </div>
@@ -181,7 +181,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   closeMobileMenu()
                   void logout()
                 }}
-                className="btn-tactile-secondary min-h-11 shrink-0 rounded-xl px-3 text-[0.8125rem]"
+                className="btn-tactile-secondary hidden min-h-11 shrink-0 rounded-xl px-3 text-[0.8125rem] lg:inline-flex"
               >
                 <LogOut className="size-4" aria-hidden="true" />
                 Keluar
@@ -237,14 +237,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               user ? 'lg:hidden' : 'md:hidden',
             )}
           >
-            {user && (
-              <div className="mb-2.5 flex items-center justify-between rounded-xl border border-curvis-secondary-lip bg-curvis-sky-mid px-3.5 py-2 text-xs">
-                <span className="font-semibold text-curvis-muted">
-                  {formatRoleLabel(user.role)}
-                </span>
-                <span className="tabular-data font-bold text-curvis-ink">{user.entityCode}</span>
-              </div>
-            )}
             <div className="grid gap-1">
               {NAV_ITEMS.map((item) => {
                 const active = activePath === item.to
@@ -255,20 +247,41 @@ export function AppShell({ children }: { children: ReactNode }) {
                     aria-current={active ? 'page' : undefined}
                     onClick={closeMobileMenu}
                     className={cn(
-                      'flex min-h-11 items-center rounded-xl px-3.5 text-sm font-bold transition-colors',
+                      'flex min-h-12 items-center gap-4 rounded-xl px-3.5 text-[15px] font-bold transition-colors',
                       active
                         ? 'bg-curvis-sky-end text-curvis-blue-deep'
                         : 'text-curvis-slate hover:bg-curvis-sky-mid hover:text-curvis-ink',
                     )}
                   >
+                    <item.icon className="size-5 shrink-0" aria-hidden="true" />
                     {item.label}
+                    {active && <Check className="ml-auto size-5" aria-hidden="true" />}
                   </Link>
                 )
               })}
             </div>
+            {user && (
+              <button
+                type="button"
+                onClick={() => { closeMobileMenu(); void logout() }}
+                className="mt-4 flex min-h-12 w-full items-center gap-4 border-t border-curvis-hairline px-3.5 pt-3 text-left text-[15px] font-bold text-curvis-ink"
+              >
+                <LogOut className="size-5 text-curvis-slate" aria-hidden="true" />
+                Keluar
+              </button>
+            )}
           </nav>
         )}
       </header>
+
+      {mobileMenuOpen && (
+        <button
+          type="button"
+          aria-label="Tutup menu navigasi"
+          onClick={closeMobileMenu}
+          className={cn('fixed inset-0 z-20 bg-[#152942]/40', user ? 'lg:hidden' : 'md:hidden')}
+        />
+      )}
 
       {isConvexReady && user?.role === 'school_pic' && (
         <Suspense fallback={null}>

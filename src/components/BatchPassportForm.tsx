@@ -150,22 +150,18 @@ export function BatchPassportForm({
           if (prev) URL.revokeObjectURL(prev.previewUrl)
           return uploaded
         })
-        toast.success(
-          `Foto menu acuan siap (${Math.round(uploaded.meta.sizeBytes / 1024)} KB · metadata dihapus).`,
-        )
+        toast.success('Foto menu siap', { description: 'Metadata foto telah dihapus.' })
       } else {
         setSamplePhoto((prev) => {
           if (prev) URL.revokeObjectURL(prev.previewUrl)
           return uploaded
         })
-        toast.success(
-          `Foto Bank Sampel siap (${Math.round(uploaded.meta.sizeBytes / 1024)} KB · metadata dihapus).`,
-        )
+        toast.success('Foto bank sampel siap', { description: 'Metadata foto telah dihapus.' })
       }
     } catch (err) {
       const msg = getConvexErrorMessage(err, 'Gagal memproses foto yang diunggah.')
       setFormError(msg)
-      toast.error(msg)
+      toast.error('Foto gagal diunggah', { description: msg })
     } finally {
       if (target === 'reference') setUploadingRef(false)
       else setUploadingSample(false)
@@ -181,7 +177,7 @@ export function BatchPassportForm({
       setIssuedNonce({ nonce: res.nonce, expiresAt: res.expiresAt })
       setNonceInput(res.nonce)
       setNowMs(Date.now())
-      toast.success(`Kode sesi 4 digit diterbitkan: ${res.nonce} (berlaku 3 menit).`)
+      toast.success(`Kode sesi ${res.nonce}`, { description: 'Berlaku selama 3 menit.' })
     } catch (err) {
       const msg = getConvexErrorMessage(err, 'Gagal menerbitkan kode nonce sesi.')
       setFormError(msg)
@@ -272,9 +268,7 @@ export function BatchPassportForm({
         recipients,
       })
 
-      toast.success(
-        `Batch ${res.batchCode} disegel. ${res.deliveries.length} kartu QR sekolah siap dicetak.`,
-      )
+      toast.success('Batch berhasil disegel', { description: `${res.deliveries.length} kartu QR sekolah siap dicetak.` })
       setMenuName('')
       setStapleCarb('')
       setAnimalProtein('')
@@ -291,7 +285,7 @@ export function BatchPassportForm({
     } catch (err) {
       const msg = getConvexErrorMessage(err, 'Gagal menerbitkan Batch Passport.')
       setFormError(msg)
-      toast.error(msg)
+      toast.error('Batch belum disegel', { description: msg })
     } finally {
       setSubmitting(false)
     }
