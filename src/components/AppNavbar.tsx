@@ -133,12 +133,15 @@ export function AppNavbar() {
         const wasVisible = prevVisibleRef.current
         prevVisibleRef.current = false
         initializedRef.current = true
-        setNotch((prev) => ({
-          ...prev,
-          visible: false,
-          animateSlide: false,
-          instantDrop: !wasVisible,
-        }))
+        setNotch((prev) => {
+          if (isResize && !prev.visible) return prev
+          return {
+            ...prev,
+            visible: false,
+            animateSlide: false,
+            instantDrop: isResize || !wasVisible,
+          }
+        })
         return
       }
 
@@ -150,18 +153,25 @@ export function AppNavbar() {
       prevVisibleRef.current = true
       initializedRef.current = true
 
-      setNotch({
-        left,
-        width,
-        visible: true,
-        animateSlide: !isResize && !isInitialMount && wasVisible,
-        instantDrop: isResize || isInitialMount,
+      setNotch((prev) => {
+        if (isResize && prev.visible && prev.left === left && prev.width === width) {
+          return prev
+        }
+        return {
+          left,
+          width,
+          visible: true,
+          animateSlide: !isResize && !isInitialMount && wasVisible,
+          instantDrop: isResize || isInitialMount,
+        }
       })
     },
     [activePath, visibleNavItems],
   )
 
+  const measureNotchRef = useRef(measureNotch)
   useLayoutEffect(() => {
+    measureNotchRef.current = measureNotch
     measureNotch(false)
   }, [measureNotch])
 
@@ -187,7 +197,7 @@ export function AppNavbar() {
     let rafId: number | undefined
     const handleResize = () => {
       if (rafId !== undefined) window.cancelAnimationFrame(rafId)
-      rafId = window.requestAnimationFrame(() => measureNotch(true))
+      rafId = window.requestAnimationFrame(() => measureNotchRef.current(true))
     }
 
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null
@@ -196,7 +206,7 @@ export function AppNavbar() {
 
     let cancelled = false
     void document.fonts?.ready.then(() => {
-      if (!cancelled) measureNotch(true)
+      if (!cancelled) measureNotchRef.current(true)
     })
 
     return () => {
@@ -205,7 +215,7 @@ export function AppNavbar() {
       window.removeEventListener('resize', handleResize)
       if (rafId !== undefined) window.cancelAnimationFrame(rafId)
     }
-  }, [measureNotch])
+  }, [])
 
   useEffect(() => {
     if (!mobileMenuOpen && !profileOpen) return
