@@ -17,7 +17,9 @@ export type AuditEventType =
   | 'BATCH_CLEARED'
   | 'OMPRENG_SECURED_ACK'
   | 'PUBLIC_REPORT_SUBMITTED'
+  | 'PUBLIC_REPORT_UPDATED'
   | 'SPPG_CLARIFIED'
+  | 'PHOTO_VERIFIED'
 
 export interface AuditEventInput {
   readonly entityType: string

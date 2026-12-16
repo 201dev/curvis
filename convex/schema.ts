@@ -56,14 +56,22 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index('by_token_hash', ['tokenHash'])
-    .index('by_user', ['userId']),
+    .index('by_user', ['userId'])
+    .index('by_expires_at', ['expiresAt']),
+
+  verifiedPhotos: defineTable({
+    storageId: v.id('_storage'),
+    userId: v.id('users'),
+    sha256: v.string(),
+    isSandbox: v.boolean(),
+  }).index('by_storage', ['storageId']).index('by_sandbox', ['isSandbox']),
 
   // INTERNAL ONLY (UU PDP): never joined or returned in public or SPPG queries
   reporterIdentities: defineTable({
     userId: v.id('users'),
     schoolId: v.id('schools'),
     npsn: v.string(),
-    roleLabel: v.union(v.literal('PIC_MBG'), v.literal('GURU_UKS'), v.literal('KEPALA_SEKOLAH')),
+    roleLabel: v.union(v.literal('PIC_MBG'), v.literal('GURU_UKS'), v.literal('KEPALA_SEKOLAH'), v.literal('PUSKESMAS')),
     reliabilityScore: v.number(),
     requiresCosign: v.boolean(),
     isSandbox: v.boolean(),
@@ -118,7 +126,8 @@ export default defineSchema({
     isSandbox: v.boolean(),
   })
     .index('by_kitchen_nonce', ['kitchenId', 'nonce'])
-    .index('by_sandbox', ['isSandbox']),
+    .index('by_sandbox', ['isSandbox'])
+    .index('by_expires_at', ['expiresAt']),
 
   foodBatches: defineTable({
     batchCode: v.string(),
@@ -157,7 +166,8 @@ export default defineSchema({
   })
     .index('by_code', ['batchCode'])
     .index('by_kitchen', ['kitchenId'])
-    .index('by_sandbox_status', ['isSandbox', 'status']),
+    .index('by_sandbox_status', ['isSandbox', 'status'])
+    .index('by_sandbox_cooked', ['isSandbox', 'cookingFinishedAt']),
 
   // SPS-3 Dispatch Lock: binds each batch strictly to recipient schools
   batchDeliveries: defineTable({
@@ -232,6 +242,7 @@ export default defineSchema({
     .index('by_delivery', ['deliveryId'])
     .index('by_batch', ['batchId'])
     .index('by_school', ['schoolId'])
+    .index('by_kitchen', ['kitchenId'])
     .index('by_sandbox', ['isSandbox']),
 
   recallEvents: defineTable({

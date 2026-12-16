@@ -3,7 +3,7 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
-import { mutation, query } from './_generated/server'
+import { internalMutation, mutation, query, type MutationCtx } from './_generated/server'
 import {
   BGN_BUDGET_TIERS,
   computeBatchExpiryMs,
@@ -54,10 +54,26 @@ function formatWibServiceDate(epochMs: number): string {
 }
 
 function generateQrToken(npsn: string): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(4))
+  const bytes = crypto.getRandomValues(new Uint8Array(8))
   const randHex = bytesToHex(bytes).toUpperCase()
   const npsnTail = npsn.slice(-4).padStart(4, '0')
   return `CURVIS-${npsnTail}-${randHex}`
+}
+
+async function generateUniqueQrToken(ctx: MutationCtx, npsn: string): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const candidate = generateQrToken(npsn)
+    const collision = await ctx.db
+      .query('batchDeliveries')
+      .withIndex('by_qr_token', (q) => q.eq('qrToken', candidate))
+      .first()
+    if (!collision) return candidate
+  }
+  throw new ConvexError({
+    code: 'QR_TOKEN_GENERATION_FAILED',
+    message: 'Gagal membuat token QR unik. Silakan coba lagi.',
+    status: 500,
+  })
 }
 
 function requireNonEmptyText(value: string, fieldLabel: string): string {
@@ -213,9 +229,9 @@ export const createBatch = mutation({
     }
 
     // 5. Validate uploaded photos in Convex Storage + SHA-256
-    await validateStoredPhoto(ctx, args.referencePhotoId)
-    await validateStoredPhoto(ctx, args.sampleBankPhotoId)
     const referencePhotoSha256 = assertValidSha256Hex(args.referencePhotoSha256, 'menu acuan')
+    await validateStoredPhoto(ctx, args.referencePhotoId, user._id, referencePhotoSha256)
+    await validateStoredPhoto(ctx, args.sampleBankPhotoId, user._id)
 
     // 6. Validate menu & 5 Isi Piringku components
     const menuName = requireNonEmptyText(args.menuName, 'Nama menu')
@@ -369,7 +385,7 @@ export const createBatch = mutation({
     }> = []
 
     for (const recipient of resolvedRecipients) {
-      const qrToken = generateQrToken(recipient.npsn)
+      const qrToken = await generateUniqueQrToken(ctx, recipient.npsn)
       const deliveryId = await ctx.db.insert('batchDeliveries', {
         batchId,
         schoolId: recipient.schoolId,
@@ -479,17 +495,43 @@ export const listMyKitchenBatches = query({
       .order('desc')
       .take(15)
 
-    const results = []
-    for (const batch of batches) {
-      const deliveries = await ctx.db
-        .query('batchDeliveries')
-        .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
-        .take(50)
+    const deliveriesPerBatch = await Promise.all(
+      batches.map((batch) =>
+        ctx.db
+          .query('batchDeliveries')
+          .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
+          .take(50),
+      ),
+    )
 
-      const enrichedDeliveries = []
-      for (const delivery of deliveries) {
-        const school = await ctx.db.get(delivery.schoolId)
-        enrichedDeliveries.push({
+    const uniqueSchoolIds = Array.from(
+      new Set(deliveriesPerBatch.flatMap((list) => list.map((d) => d.schoolId))),
+    )
+    const [schoolDocs, photoUrls] = await Promise.all([
+      Promise.all(uniqueSchoolIds.map((id) => ctx.db.get(id))),
+      Promise.all(
+        batches.map(async (batch) => {
+          const [refUrl, sampleUrl] = await Promise.all([
+            batch.referencePhotoId
+              ? ctx.storage.getUrl(batch.referencePhotoId)
+              : Promise.resolve(batch.referencePhotoFallbackUrl ?? null),
+            batch.sampleBankPhotoId
+              ? ctx.storage.getUrl(batch.sampleBankPhotoId)
+              : Promise.resolve(batch.sampleBankPhotoFallbackUrl ?? null),
+          ])
+          return { refUrl, sampleUrl }
+        }),
+      ),
+    ])
+
+    const schoolMap = new Map(uniqueSchoolIds.map((id, idx) => [id, schoolDocs[idx] ?? null]))
+
+    const results = batches.map((batch, idx) => {
+      const deliveries = deliveriesPerBatch[idx] ?? []
+      const { refUrl, sampleUrl } = photoUrls[idx]!
+      const enrichedDeliveries = deliveries.map((delivery) => {
+        const school = schoolMap.get(delivery.schoolId)
+        return {
           _id: delivery._id,
           schoolId: delivery.schoolId,
           schoolName: school?.name ?? 'Sekolah Penerima',
@@ -498,17 +540,10 @@ export const listMyKitchenBatches = query({
           portionCount: delivery.portionCount,
           deliveryStatus: delivery.deliveryStatus,
           dispatchedAt: delivery.dispatchedAt,
-        })
-      }
+        }
+      })
 
-      const refUrl = batch.referencePhotoId
-        ? await ctx.storage.getUrl(batch.referencePhotoId)
-        : (batch.referencePhotoFallbackUrl ?? null)
-      const sampleUrl = batch.sampleBankPhotoId
-        ? await ctx.storage.getUrl(batch.sampleBankPhotoId)
-        : (batch.sampleBankPhotoFallbackUrl ?? null)
-
-      results.push({
+      return {
         _id: batch._id,
         batchCode: batch.batchCode,
         serviceDate: batch.serviceDate,
@@ -528,8 +563,8 @@ export const listMyKitchenBatches = query({
         referencePhotoUrl: refUrl,
         sampleBankPhotoUrl: sampleUrl,
         deliveries: enrichedDeliveries,
-      })
-    }
+      }
+    })
 
     return results
   },
@@ -585,6 +620,7 @@ export const getBatchByQrToken = query({
         district: v.string(),
         slhsStatus: v.string(),
         slhsNumber: v.string(),
+        slhsExpiresAt: v.number(),
       }),
       school: v.object({
         _id: v.id('schools'),
@@ -647,13 +683,24 @@ export const getBatchByQrToken = query({
       authedUser.schoolId === delivery.schoolId &&
       authedUser.isSandbox === delivery.isSandbox
 
+    const canSeeInternalStatus =
+      isAuthorizedRecipient ||
+      (authedUser !== null &&
+        authedUser.role === 'regulator_auditor' &&
+        authedUser.isSandbox === delivery.isSandbox)
+
+    const maskLocalHold = !canSeeInternalStatus && batch.status === 'LOCAL_HOLD'
+
     return {
       delivery: {
         _id: delivery._id,
         qrToken: delivery.qrToken,
         serviceDate: delivery.serviceDate,
         portionCount: delivery.portionCount,
-        deliveryStatus: delivery.deliveryStatus,
+        deliveryStatus:
+          maskLocalHold && delivery.deliveryStatus === 'ANOMALY_REPORTED'
+            ? 'IN_TRANSIT'
+            : delivery.deliveryStatus,
         dispatchedAt: delivery.dispatchedAt,
         securedAckAt: delivery.securedAckAt ?? null,
       },
@@ -675,9 +722,9 @@ export const getBatchByQrToken = query({
         expiresAt: batch.expiresAt,
         dispatchTempC: batch.dispatchTempC,
         sampleBankStored: batch.sampleBankStored,
-        status: batch.status,
+        status: maskLocalHold ? 'SEALED_SAFE' : batch.status,
         recipientCount: batch.recipientCount,
-        anomalySchoolCount: batch.anomalySchoolCount,
+        anomalySchoolCount: canSeeInternalStatus ? batch.anomalySchoolCount : 0,
       },
       kitchen: {
         _id: kitchen._id,
@@ -686,6 +733,7 @@ export const getBatchByQrToken = query({
         district: kitchen.district,
         slhsStatus: kitchen.slhsStatus,
         slhsNumber: kitchen.slhsNumber,
+        slhsExpiresAt: kitchen.slhsExpiresAt,
       },
       school: {
         _id: school._id,
@@ -695,15 +743,32 @@ export const getBatchByQrToken = query({
         educationTier: school.educationTier,
         studentCount: school.studentCount,
       },
-      existingPrecheck: precheck
-        ? {
-            _id: precheck._id,
-            decision: precheck.decision,
-            pciScore: precheck.pciScore,
-            checkedAt: precheck.checkedAt,
-          }
-        : null,
+      existingPrecheck:
+        precheck && !(maskLocalHold && precheck.decision === 'ANOMALY')
+          ? {
+              _id: precheck._id,
+              decision: precheck.decision,
+              pciScore: precheck.pciScore,
+              checkedAt: precheck.checkedAt,
+            }
+          : null,
       isAuthorizedRecipient,
     }
+  },
+})
+
+export const purgeExpiredNonces = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const now = Date.now()
+    const expired = await ctx.db
+      .query('batchNonces')
+      .withIndex('by_expires_at', (q) => q.lt('expiresAt', now))
+      .take(200)
+    for (const nonce of expired) {
+      await ctx.db.delete(nonce._id)
+    }
+    return expired.length
   },
 })

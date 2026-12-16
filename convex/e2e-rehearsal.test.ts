@@ -1,5 +1,7 @@
+import { testPhoto, testPhotoHash, verifyTestPhoto } from './testPhotos.test'
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
+import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { ConvexError, type Value } from 'convex/values'
 import { describe, expect, it } from 'vitest'
 import { api, internal } from './_generated/api'
@@ -11,8 +13,8 @@ import { DEFAULT_PCI_INPUT } from '../src/lib/pci'
 
 const modules = import.meta.glob(['./**/*.ts', '!./**/*.test.ts'])
 
-const VALID_REF_SHA256 = 'a'.repeat(64)
-const VALID_ACTUAL_SHA256 = 'b'.repeat(64)
+const VALID_REF_SHA256 = testPhotoHash
+const VALID_ACTUAL_SHA256 = testPhotoHash
 
 const ALL_PASS_SAFETY = {
   withinTimeWindow: true,
@@ -61,7 +63,7 @@ async function storeTestWebpBlob(
   bytes = 2048,
 ): Promise<Id<'_storage'>> {
   return await t.run(async (ctx) => {
-    const blob = new Blob([new Uint8Array(bytes)], { type: 'image/webp' })
+    const blob = new Blob([(bytes > 1_048_576 ? new Uint8Array(bytes) : testPhoto)], { type: 'image/webp' })
     return await ctx.storage.store(blob)
   })
 }
@@ -82,6 +84,7 @@ function assertPublicPayloadSafe(payload: unknown): void {
 describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
   it('rehearses the complete closed-loop F1-F6 preventive governance flow with zero PII and intact SHA-256 chain', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     const seedResult = await t.mutation(internal.seed.seedProduction, {})
     expect(seedResult.seeded).toBe(true)
 
@@ -114,7 +117,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
 
     // ── Step 2: Error Message Hygiene, Auth, F1 SLHS Gate & F2 Batch Passport ─────────
     const wrongPassMsg = await expectConvexErrorAndCleanUiMessage(
-      t.mutation(api.auth.login, {
+      t.action(api.auth.login, {
         email: 'sppg01@curvis.sim',
         password: 'wrong-password-2026',
         expectedRole: 'sppg_operator',
@@ -125,7 +128,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
     expect(wrongPassMsg).toBe('Email atau kata sandi tidak valid.')
 
     const wrongPinMsg = await expectConvexErrorAndCleanUiMessage(
-      t.mutation(api.auth.loginSchoolPic, {
+      t.action(api.auth.loginSchoolPic, {
         schoolId: school1._id,
         pin: '000000',
       }),
@@ -134,7 +137,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
     )
     expect(wrongPinMsg).toBe('PIN PIC Sekolah tidak cocok untuk sekolah yang dipilih.')
 
-    const regulator = await t.mutation(api.auth.login, {
+    const regulator = await t.action(api.auth.login, {
       email: 'auditor@curvis.sim',
       password: 'curvis-auditor-demo-2026',
       expectedRole: 'regulator_auditor',
@@ -143,7 +146,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
     expect(regulator.user.isSandbox).toBe(false)
 
     // Verify F1 Binary SLHS Gate blocks SUSPENDED (SPPG-SMG-05) & EXPIRED (SPPG-KSMG-06)
-    const sppg05 = await t.mutation(api.auth.login, {
+    const sppg05 = await t.action(api.auth.login, {
       email: 'sppg05@curvis.sim',
       password: 'curvis-sppg05-demo',
       expectedRole: 'sppg_operator',
@@ -158,7 +161,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
       403,
     )
 
-    const sppg06 = await t.mutation(api.auth.login, {
+    const sppg06 = await t.action(api.auth.login, {
       email: 'sppg06@curvis.sim',
       password: 'curvis-sppg06-demo',
       expectedRole: 'sppg_operator',
@@ -174,7 +177,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
     )
 
     // Valid SPPG-01 logs in, passes SLHS gate, issues 4-digit nonce, seals Batch Passport
-    const sppg01 = await t.mutation(api.auth.login, {
+    const sppg01 = await t.action(api.auth.login, {
       email: 'sppg01@curvis.sim',
       password: 'curvis-sppg01-demo',
       expectedRole: 'sppg_operator',
@@ -199,7 +202,8 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
 
     const refPhotoId = await storeTestWebpBlob(t, 4096)
     const sampleBankPhotoId = await storeTestWebpBlob(t, 4096)
-    await t.mutation(api.media.verifyUploadedPhoto, {
+    await verifyTestPhoto(t, sppg01.sessionToken, sampleBankPhotoId)
+    await t.action(api.media.verifyUploadedPhoto, {
       sessionToken: sppg01.sessionToken,
       storageId: refPhotoId,
       clientSha256: VALID_REF_SHA256,
@@ -247,19 +251,19 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
     const d3 = batch.deliveries.find((d) => d.npsn === '90330103')!
 
     // ── Step 3: F3 School PIC QR Check, SPS-3 Lock & F4 Graduated Hold ────────────────
-    const pic1 = await t.mutation(api.auth.loginSchoolPic, {
+    const pic1 = await t.action(api.auth.loginSchoolPic, {
       schoolId: school1._id,
       pin: '202601',
     })
-    const pic2 = await t.mutation(api.auth.loginSchoolPic, {
+    const pic2 = await t.action(api.auth.loginSchoolPic, {
       schoolId: school2._id,
       pin: '202602',
     })
-    const pic3 = await t.mutation(api.auth.loginSchoolPic, {
+    const pic3 = await t.action(api.auth.loginSchoolPic, {
       schoolId: school3._id,
       pin: '202603',
     })
-    const outsiderPic = await t.mutation(api.auth.loginSchoolPic, {
+    const outsiderPic = await t.action(api.auth.loginSchoolPic, {
       schoolId: outsiderSchool._id,
       pin: '202604',
     })
@@ -304,6 +308,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
 
     // School 1 submits ANOMALY -> LOCAL_HOLD (never leaked on public board)
     const school1PhotoId = await storeTestWebpBlob(t, 2048)
+    await verifyTestPhoto(t, pic1.sessionToken, school1PhotoId)
     const anomaly1 = await t.mutation(api.prechecks.submitPrecheck, {
       sessionToken: pic1.sessionToken,
       mode: 'PASSPORT',
@@ -333,6 +338,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
 
     // School 2 submits ANOMALY -> quorum Q(3)=2 reached -> PRECAUTIONARY_HOLD locks School 3
     const school2PhotoId = await storeTestWebpBlob(t, 2048)
+    await verifyTestPhoto(t, pic2.sessionToken, school2PhotoId)
     const anomaly2 = await t.mutation(api.prechecks.submitPrecheck, {
       sessionToken: pic2.sessionToken,
       mode: 'PASSPORT',
@@ -375,7 +381,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
 
     // ── Step 4: Regulator Blast-Radius Inspection, Class I Recall & Clearance ──────────
     const feedBeforeRecall = await t.query(api.killswitch.listBlastRadiusFeed, {
-      isSandbox: false,
+      sessionToken: regulator.sessionToken,
     })
     const blastItem = feedBeforeRecall.find((item) => item.batchId === batch.batchId)
     expect(blastItem).toBeDefined()
@@ -431,7 +437,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
     assertPublicPayloadSafe(finalBoard)
 
     const chainVerification = await t.query(api.auditTrail.verifyChain, {
-      isSandbox: false,
+      sessionToken: regulator.sessionToken,
       limit: 100,
     })
     expect(chainVerification.valid).toBe(true)
@@ -469,6 +475,7 @@ describe('E2E Natural Demo Rehearsal F1-F6 on seedProduction (#38)', () => {
     expect(independentCheck.valid).toBe(true)
 
     const dossier = await t.query(api.auditTrail.getIncidentDossier, {
+      sessionToken: regulator.sessionToken,
       batchId: batch.batchId,
     })
     expect(dossier).not.toBeNull()

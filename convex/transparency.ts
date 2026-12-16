@@ -1,7 +1,10 @@
 import { ConvexError, v } from 'convex/values'
+import { HOUR, RateLimiter } from '@convex-dev/rate-limiter'
+import { components } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
 import { mutation, query } from './_generated/server'
 import { computePci } from '../src/lib/pci'
+import { countIklScore, getEffectiveSlhsStatus } from '../src/lib/slhs'
 import {
   ALLOWED_PUBLIC_NOTE_CODES,
   mapBatchStatusForPublic,
@@ -13,6 +16,10 @@ import {
   requireRole,
 } from './lib/guards'
 import { validateStoredPhoto } from './media'
+
+const publicReportLimiter = new RateLimiter(components.rateLimiter, {
+  publicReport: { kind: 'token bucket', rate: 10, period: HOUR, capacity: 10 },
+})
 
 const slhsStatusValidator = v.union(
   v.literal('VALID'),
@@ -60,16 +67,6 @@ const pciBreakdownValidator = v.object({
 
 function fail(code: string, message: string, status = 400): never {
   throw new ConvexError({ code, message, status })
-}
-
-function countIklScore(checklist: Doc<'sppgKitchens'>['iklChecklist']): number {
-  return [
-    checklist.kitchenHygiene,
-    checklist.rawCookedSeparation,
-    checklist.tempControlReady,
-    checklist.cleanWaterVerified,
-    checklist.handlerCertified,
-  ].filter(Boolean).length
 }
 
 function parseLatestAuditReason(payloadJson: string): string | null {
@@ -239,18 +236,18 @@ export const getPublicBoard = query({
     ),
   }),
   handler: async (ctx, args) => {
+    const now = Date.now()
     const statusFilter = args.slhsStatus
+    const allKitchens = await ctx.db
+      .query('sppgKitchens')
+      .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', args.isSandbox))
+      .take(500)
+
     const rawKitchens = statusFilter
-      ? await ctx.db
-          .query('sppgKitchens')
-          .withIndex('by_sandbox_status', (q) =>
-            q.eq('isSandbox', args.isSandbox).eq('slhsStatus', statusFilter),
-          )
-          .take(50)
-      : await ctx.db
-          .query('sppgKitchens')
-          .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', args.isSandbox))
-          .take(50)
+      ? allKitchens.filter(
+          (k) => getEffectiveSlhsStatus(k.slhsStatus, k.slhsExpiresAt, now) === statusFilter,
+        )
+      : allKitchens
 
     const districtNeedle = args.district?.trim().toLowerCase()
     const filteredKitchens = (
@@ -261,26 +258,21 @@ export const getPublicBoard = query({
 
     const kitchenMap = new Map(filteredKitchens.map((k) => [k._id, k]))
 
-    const [allSchools, allPrechecks, allPublicReports, allClarifications] = await Promise.all([
+    const [allSchools, allPublicReports, allClarifications] = await Promise.all([
       ctx.db
         .query('schools')
         .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
-        .take(200),
-      ctx.db
-        .query('schoolPrechecks')
-        .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
-        .order('desc')
-        .take(250),
+        .take(1000),
       ctx.db
         .query('publicReports')
         .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
         .order('desc')
-        .take(100),
+        .take(500),
       ctx.db
         .query('sppgClarifications')
         .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
         .order('desc')
-        .take(100),
+        .take(500),
     ])
 
     const schoolMap = new Map(allSchools.map((s) => [s._id, s]))
@@ -290,13 +282,6 @@ export const getPublicBoard = query({
       const list = schoolsByKitchen.get(s.assignedKitchenId) ?? []
       list.push(s)
       schoolsByKitchen.set(s.assignedKitchenId, list)
-    }
-
-    const prechecksByKitchen = new Map<string, Doc<'schoolPrechecks'>[]>()
-    for (const p of allPrechecks) {
-      const list = prechecksByKitchen.get(p.kitchenId) ?? []
-      list.push(p)
-      prechecksByKitchen.set(p.kitchenId, list)
     }
 
     const reportsByKitchen = new Map<string, Doc<'publicReports'>[]>()
@@ -327,7 +312,7 @@ export const getPublicBoard = query({
     let totalSchoolsCount = 0
 
     for (const kitchen of filteredKitchens) {
-      const [kitchenBatches, latestSlhsAudit] = await Promise.all([
+      const [kitchenBatches, latestSlhsAudit, kPrechecks] = await Promise.all([
         ctx.db
           .query('foodBatches')
           .withIndex('by_kitchen', (q) => q.eq('kitchenId', kitchen._id))
@@ -340,12 +325,15 @@ export const getPublicBoard = query({
           )
           .order('desc')
           .first(),
+        ctx.db.query('schoolPrechecks')
+          .withIndex('by_kitchen', (q) => q.eq('kitchenId', kitchen._id))
+          .order('desc')
+          .take(250),
       ])
 
       const partitionBatches = kitchenBatches.filter((b) => b.isSandbox === args.isSandbox)
       candidateBatches.push(...partitionBatches)
 
-      const kPrechecks = prechecksByKitchen.get(kitchen._id) ?? []
       const avgPciScore =
         kPrechecks.length > 0
           ? Math.round(kPrechecks.reduce((acc, row) => acc + row.pciScore, 0) / kPrechecks.length)
@@ -380,7 +368,7 @@ export const getPublicBoard = query({
         district: kitchen.district,
         lat: kitchen.lat,
         lng: kitchen.lng,
-        slhsStatus: kitchen.slhsStatus,
+        slhsStatus: getEffectiveSlhsStatus(kitchen.slhsStatus, kitchen.slhsExpiresAt, now),
         slhsNumber: kitchen.slhsNumber,
         slhsExpiresAt: kitchen.slhsExpiresAt,
         dailyCapacity: kitchen.dailyCapacity,
@@ -412,120 +400,126 @@ export const getPublicBoard = query({
       .sort((a, b) => b.cookingFinishedAt - a.cookingFinishedAt)
       .slice(0, 15)
 
-    const janjiVsSajiCards = []
-    for (const batch of recentBatches) {
-      const kitchen = kitchenMap.get(batch.kitchenId)
-      if (!kitchen) continue
+    const janjiVsSajiCards = (
+      await Promise.all(
+        recentBatches.map(async (batch) => {
+          const kitchen = kitchenMap.get(batch.kitchenId)
+          if (!kitchen) return null
 
-      const [batchPrechecks, batchDeliveries, refUrl, sampleUrl] = await Promise.all([
-        ctx.db
-          .query('schoolPrechecks')
-          .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
-          .order('desc')
-          .take(25),
-        ctx.db
-          .query('batchDeliveries')
-          .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
-          .take(50),
-        batch.referencePhotoId
-          ? ctx.storage.getUrl(batch.referencePhotoId)
-          : Promise.resolve(batch.referencePhotoFallbackUrl ?? null),
-        batch.sampleBankPhotoId
-          ? ctx.storage.getUrl(batch.sampleBankPhotoId)
-          : Promise.resolve(batch.sampleBankPhotoFallbackUrl ?? null),
-      ])
+          const [batchPrechecks, batchDeliveries, refUrl, sampleUrl] = await Promise.all([
+            ctx.db
+              .query('schoolPrechecks')
+              .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
+              .order('desc')
+              .take(25),
+            ctx.db
+              .query('batchDeliveries')
+              .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
+              .take(50),
+            batch.referencePhotoId
+              ? ctx.storage.getUrl(batch.referencePhotoId)
+              : Promise.resolve(batch.referencePhotoFallbackUrl ?? null),
+            batch.sampleBankPhotoId
+              ? ctx.storage.getUrl(batch.sampleBankPhotoId)
+              : Promise.resolve(batch.sampleBankPhotoFallbackUrl ?? null),
+          ])
 
-      const deliveryMap = new Map(batchDeliveries.map((d) => [d._id, d]))
-      const deliveryIdSet = new Set(batchDeliveries.map((d) => d._id))
+          const deliveryMap = new Map(batchDeliveries.map((d) => [d._id, d]))
+          const deliveryIdSet = new Set(batchDeliveries.map((d) => d._id))
+          const batchClarificationsRaw = clarificationsByBatch.get(batch._id) ?? []
 
-      const schoolSamples = []
-      for (const precheck of batchPrechecks) {
-        const school = schoolMap.get(precheck.schoolId)
-        const delivery = precheck.deliveryId ? deliveryMap.get(precheck.deliveryId) : undefined
-        const actualUrl = precheck.actualPhotoId
-          ? await ctx.storage.getUrl(precheck.actualPhotoId)
-          : (precheck.actualPhotoFallbackUrl ?? null)
-        const pci = computePci(precheck.pciBreakdown)
+          const [schoolSamples, clarifications] = await Promise.all([
+            Promise.all(
+              batchPrechecks.map(async (precheck) => {
+                const school = schoolMap.get(precheck.schoolId)
+                const delivery = precheck.deliveryId ? deliveryMap.get(precheck.deliveryId) : undefined
+                const actualUrl = precheck.actualPhotoId
+                  ? await ctx.storage.getUrl(precheck.actualPhotoId)
+                  : (precheck.actualPhotoFallbackUrl ?? null)
+                const pci = computePci(precheck.pciBreakdown)
 
-        schoolSamples.push({
-          precheckId: precheck._id,
-          deliveryId: precheck.deliveryId ?? null,
-          schoolId: precheck.schoolId,
-          schoolName: school?.name ?? 'Sekolah Penerima',
-          npsn: school?.npsn ?? '-',
-          portionCount: delivery?.portionCount ?? null,
-          pciScore: precheck.pciScore,
-          pciBand: pci.band,
-          pciBreakdown: precheck.pciBreakdown,
-          decision: precheck.decision,
-          actualPhotoUrl: actualUrl,
-          checkedAt: precheck.checkedAt,
-          withinTimeWindow: precheck.safetyChecks.withinTimeWindow,
-        })
-      }
+                return {
+                  precheckId: precheck._id,
+                  deliveryId: precheck.deliveryId ?? null,
+                  schoolId: precheck.schoolId,
+                  schoolName: school?.name ?? 'Sekolah Penerima',
+                  npsn: school?.npsn ?? '-',
+                  portionCount: delivery?.portionCount ?? null,
+                  pciScore: precheck.pciScore,
+                  pciBand: pci.band,
+                  pciBreakdown: precheck.pciBreakdown,
+                  decision: precheck.decision,
+                  actualPhotoUrl: actualUrl,
+                  checkedAt: precheck.checkedAt,
+                  withinTimeWindow: precheck.safetyChecks.withinTimeWindow,
+                }
+              }),
+            ),
+            Promise.all(
+              batchClarificationsRaw.map(async (item) => {
+                const supportingUrl = item.supportingPhotoId
+                  ? await ctx.storage.getUrl(item.supportingPhotoId)
+                  : null
+                return {
+                  _id: item._id,
+                  sppgCode: kitchen.kitchenCode,
+                  sppgName: kitchen.name,
+                  responseText: item.responseText,
+                  supportingPhotoUrl: supportingUrl,
+                  createdAt: item.createdAt,
+                }
+              }),
+            ),
+          ])
 
-      const avgPciScore =
-        schoolSamples.length > 0
-          ? Math.round(
-              schoolSamples.reduce((acc, row) => acc + row.pciScore, 0) / schoolSamples.length,
-            )
-          : null
+          const avgPciScore =
+            schoolSamples.length > 0
+              ? Math.round(
+                  schoolSamples.reduce((acc, row) => acc + row.pciScore, 0) / schoolSamples.length,
+                )
+              : null
 
-      const batchClarificationsRaw = clarificationsByBatch.get(batch._id) ?? []
-      const clarifications = []
-      for (const item of batchClarificationsRaw) {
-        const supportingUrl = item.supportingPhotoId
-          ? await ctx.storage.getUrl(item.supportingPhotoId)
-          : null
-        clarifications.push({
-          _id: item._id,
-          sppgCode: kitchen.kitchenCode,
-          sppgName: kitchen.name,
-          responseText: item.responseText,
-          supportingPhotoUrl: supportingUrl,
-          createdAt: item.createdAt,
-        })
-      }
+          const kitchenReports = reportsByKitchen.get(kitchen._id) ?? []
+          const linkedReportsCount = kitchenReports.filter(
+            (r) => r.deliveryId && deliveryIdSet.has(r.deliveryId),
+          ).length
 
-      const kitchenReports = reportsByKitchen.get(kitchen._id) ?? []
-      const linkedReportsCount = kitchenReports.filter(
-        (r) => r.deliveryId && deliveryIdSet.has(r.deliveryId),
-      ).length
+          const publicMapped = mapBatchStatusForPublic(batch.status)
 
-      const publicMapped = mapBatchStatusForPublic(batch.status)
-
-      janjiVsSajiCards.push({
-        batchId: batch._id,
-        batchCode: batch.batchCode,
-        serviceDate: batch.serviceDate,
-        kitchenId: kitchen._id,
-        kitchenCode: kitchen.kitchenCode,
-        kitchenName: kitchen.name,
-        kitchenDistrict: kitchen.district,
-        kitchenSlhsStatus: kitchen.slhsStatus,
-        menuName: batch.menuName,
-        portionTier: batch.portionTier,
-        budgetTotalIdr: batch.budgetTotalIdr,
-        rawFoodBudgetIdr: batch.rawFoodBudgetIdr,
-        allergens: batch.allergens,
-        plannedComponents: batch.plannedComponents,
-        holdingMethod: batch.holdingMethod,
-        cookingFinishedAt: batch.cookingFinishedAt,
-        expiresAt: batch.expiresAt,
-        dispatchTempC: batch.dispatchTempC,
-        sampleBankStored: batch.sampleBankStored,
-        publicStatus: publicMapped.status,
-        publicStatusLabel: publicMapped.label,
-        publicStatusTone: publicMapped.tone,
-        referencePhotoUrl: refUrl,
-        sampleBankPhotoUrl: sampleUrl,
-        avgPciScore,
-        precheckCount: schoolSamples.length,
-        schoolSamples,
-        clarifications,
-        publicReportsCount: linkedReportsCount,
-      })
-    }
+          return {
+            batchId: batch._id,
+            batchCode: batch.batchCode,
+            serviceDate: batch.serviceDate,
+            kitchenId: kitchen._id,
+            kitchenCode: kitchen.kitchenCode,
+            kitchenName: kitchen.name,
+            kitchenDistrict: kitchen.district,
+            kitchenSlhsStatus: getEffectiveSlhsStatus(kitchen.slhsStatus, kitchen.slhsExpiresAt, now),
+            menuName: batch.menuName,
+            portionTier: batch.portionTier,
+            budgetTotalIdr: batch.budgetTotalIdr,
+            rawFoodBudgetIdr: batch.rawFoodBudgetIdr,
+            allergens: batch.allergens,
+            plannedComponents: batch.plannedComponents,
+            holdingMethod: batch.holdingMethod,
+            cookingFinishedAt: batch.cookingFinishedAt,
+            expiresAt: batch.expiresAt,
+            dispatchTempC: batch.dispatchTempC,
+            sampleBankStored: batch.sampleBankStored,
+            publicStatus: publicMapped.status,
+            publicStatusLabel: publicMapped.label,
+            publicStatusTone: publicMapped.tone,
+            referencePhotoUrl: refUrl,
+            sampleBankPhotoUrl: sampleUrl,
+            avgPciScore,
+            precheckCount: schoolSamples.length,
+            schoolSamples,
+            clarifications,
+            publicReportsCount: linkedReportsCount,
+          }
+        }),
+      )
+    ).filter((card): card is NonNullable<typeof card> => card !== null)
 
     const filteredReports = allPublicReports
       .filter((r) => kitchenMap.has(r.sppgId))
@@ -559,7 +553,9 @@ export const getPublicBoard = query({
     return {
       summary: {
         totalKitchens: filteredKitchens.length,
-        validSlhsCount: filteredKitchens.filter((k) => k.slhsStatus === 'VALID').length,
+        validSlhsCount: filteredKitchens.filter(
+          (k) => getEffectiveSlhsStatus(k.slhsStatus, k.slhsExpiresAt, now) === 'VALID',
+        ).length,
         totalSchools: totalSchoolsCount,
         avgPciScore: countPciAll > 0 ? Math.round(sumPciAll / countPciAll) : null,
         onTimeRatePct: countPciAll > 0 ? Math.round((onTimeCountAll / countPciAll) * 100) : null,
@@ -587,7 +583,6 @@ export const submitPublicReport = mutation({
     deliveryId: v.optional(v.id('batchDeliveries')),
     category: publicReportCategoryValidator,
     noteCode: v.string(),
-    photoId: v.optional(v.id('_storage')),
     isSandbox: v.boolean(),
   },
   returns: v.object({
@@ -596,6 +591,11 @@ export const submitPublicReport = mutation({
     createdAt: v.number(),
   }),
   handler: async (ctx, args) => {
+    const allowed = await publicReportLimiter.limit(ctx, 'publicReport', { key: args.schoolId })
+    if (!allowed.ok) {
+      fail('RATE_LIMITED', 'Terlalu banyak laporan dalam waktu singkat. Coba lagi nanti.', 429)
+    }
+
     const noteCode = args.noteCode.trim()
     if (!ALLOWED_PUBLIC_NOTE_CODES.has(noteCode)) {
       fail(
@@ -635,10 +635,6 @@ export const submitPublicReport = mutation({
       }
     }
 
-    if (args.photoId !== undefined) {
-      await validateStoredPhoto(ctx, args.photoId)
-    }
-
     const now = Date.now()
     const reportId = await ctx.db.insert('publicReports', {
       deliveryId: args.deliveryId,
@@ -646,7 +642,6 @@ export const submitPublicReport = mutation({
       schoolId: school._id,
       category: args.category,
       noteCode,
-      photoId: args.photoId,
       status: 'DILAPORKAN',
       createdAt: now,
       isSandbox: args.isSandbox,
@@ -672,6 +667,66 @@ export const submitPublicReport = mutation({
       reportId,
       status: 'DILAPORKAN' as const,
       createdAt: now,
+    }
+  },
+})
+
+/**
+ * Transitions a citizen observation report through verification and follow-up.
+ * Restricted to `regulator_auditor` or the `school_pic` bound to that report's school.
+ */
+export const updatePublicReportStatus = mutation({
+  args: {
+    sessionToken: v.string(),
+    reportId: v.id('publicReports'),
+    status: v.union(v.literal('DIVERIFIKASI'), v.literal('DITINDAKLANJUTI')),
+  },
+  returns: v.object({
+    reportId: v.id('publicReports'),
+    status: v.union(v.literal('DIVERIFIKASI'), v.literal('DITINDAKLANJUTI')),
+    auditLogId: v.id('auditLogs'),
+  }),
+  handler: async (ctx, args) => {
+    const user = await requireRole(ctx, args.sessionToken, ['regulator_auditor', 'school_pic'])
+    const report = await ctx.db.get(args.reportId)
+    if (!report) {
+      fail('NOT_FOUND', 'Laporan warga tidak ditemukan.', 404)
+    }
+    requirePartitionMatch(user, report.isSandbox)
+
+    if (user.role === 'school_pic' && user.schoolId !== report.schoolId) {
+      fail('FORBIDDEN', 'PIC sekolah hanya dapat menindaklanjuti laporan untuk sekolahnya sendiri.', 403)
+    }
+
+    if (report.status === 'DITINDAKLANJUTI') {
+      fail('INVALID_STATE_TRANSITION', 'Laporan ini sudah berstatus ditindaklanjuti.', 409)
+    }
+
+    await ctx.db.patch(report._id, { status: args.status })
+
+    const [kitchen, school] = await Promise.all([
+      ctx.db.get(report.sppgId),
+      ctx.db.get(report.schoolId),
+    ])
+
+    const auditLogId = await recordAuditEvent(ctx, {
+      entityType: 'publicReports',
+      entityId: report._id,
+      eventType: 'PUBLIC_REPORT_UPDATED',
+      actorRole: user.role,
+      payload: {
+        kitchenCode: kitchen?.kitchenCode ?? '-',
+        schoolNpsn: school?.npsn ?? '-',
+        previousStatus: report.status,
+        nextStatus: args.status,
+      },
+      isSandbox: report.isSandbox,
+    })
+
+    return {
+      reportId: report._id,
+      status: args.status,
+      auditLogId,
     }
   },
 })
@@ -736,7 +791,7 @@ export const submitSppgClarification = mutation({
     }
 
     if (args.supportingPhotoId !== undefined) {
-      await validateStoredPhoto(ctx, args.supportingPhotoId)
+      await validateStoredPhoto(ctx, args.supportingPhotoId, user._id)
     }
 
     const now = Date.now()

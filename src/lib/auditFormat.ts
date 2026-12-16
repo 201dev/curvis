@@ -60,6 +60,16 @@ export const AUDIT_EVENT_META: Record<string, AuditEventDisplayMeta> = {
     category: 'CITIZEN',
     tone: 'caution',
   },
+  PUBLIC_REPORT_UPDATED: {
+    label: 'Pembaruan Tindak Lanjut Laporan Warga',
+    category: 'CITIZEN',
+    tone: 'safe',
+  },
+  PHOTO_VERIFIED: {
+    label: 'Verifikasi Privasi Foto (Bebas EXIF)',
+    category: 'BATCH',
+    tone: 'safe',
+  },
 }
 
 export const ACTOR_ROLE_LABELS: Record<string, string> = {

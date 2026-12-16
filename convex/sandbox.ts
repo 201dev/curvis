@@ -1,5 +1,5 @@
 import { v } from 'convex/values'
-import { mutation } from './_generated/server'
+import { internalMutation } from './_generated/server'
 import {
   populateSemarangPartition,
   seedCountsValidator,
@@ -7,12 +7,11 @@ import {
 } from './lib/seedData'
 
 /**
- * F7 Isolated Judge Sandbox 1-click transactional reset (Issue #5).
+ * F7 Isolated Judge Sandbox 1-click transactional reset (CLI/internal only).
  * Wipes ONLY rows strictly filtered by `isSandbox === true` and re-seeds the
- * curated Kota & Kabupaten Semarang sandbox dataset (including 1 active batch
- * linked to 3 schools for Kill-Switch simulation) within a single Convex transaction.
+ * curated Kota & Kabupaten Semarang sandbox dataset within a single Convex transaction.
  */
-export const resetSandbox = mutation({
+export const resetSandbox = internalMutation({
   args: {},
   returns: v.object({
     deletedCount: v.number(),

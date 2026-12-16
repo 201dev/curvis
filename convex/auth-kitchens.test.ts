@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
+import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { ConvexError, type Value } from 'convex/values'
 import { describe, expect, it } from 'vitest'
 import { api, internal } from './_generated/api'
@@ -30,8 +31,40 @@ async function expectConvexErrorCode(
 }
 
 describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11-#12)', () => {
+  it('limits repeated school PIN guesses even when login fails', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+    const schools = await t.query(api.auth.listLoginSchools, { isSandbox: false })
+    const school = schools.find((s) => s.npsn === '90330101')!
+    for (let i = 0; i < 5; i++) {
+      await expectConvexErrorCode(t.action(api.auth.loginSchoolPic, { schoolId: school._id, pin: '000000' }), 'INVALID_CREDENTIALS', 401)
+    }
+    await expectConvexErrorCode(t.action(api.auth.loginSchoolPic, { schoolId: school._id, pin: '202601' }), 'RATE_LIMITED', 429)
+  })
+
+  it('finds a school beyond the initial list by NPSN without crossing partitions', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+    await t.run(async (ctx) => {
+      const school = (await ctx.db.query('schools').first())!
+      for (let i = 0; i < 51; i++) {
+        const { _id, _creationTime, ...data } = school
+        void _id
+        void _creationTime
+        await ctx.db.insert('schools', { ...data, npsn: `extra-${i}` })
+      }
+    })
+    const results = await t.query(api.auth.listLoginSchools, { isSandbox: false, npsn: 'extra-50' })
+    expect(results).toHaveLength(1)
+    expect(results[0].npsn).toBe('extra-50')
+    expect(await t.query(api.auth.listLoginSchools, { isSandbox: true, npsn: 'extra-50' })).toHaveLength(0)
+  })
+
   it('authenticates all 3 operational roles with PBKDF2 hashes, keeps public queries unauthenticated, and isolates sandbox role switch', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedAll, {})
 
     // Public endpoints work without any auth token
@@ -41,7 +74,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
     expect(publicSchools).toHaveLength(18)
 
     // 1. sppg_operator email + password login
-    const sppgSession = await t.mutation(api.auth.login, {
+    const sppgSession = await t.action(api.auth.login, {
       email: 'sppg01@curvis.sim',
       password: 'curvis-sppg01-demo',
       expectedRole: 'sppg_operator',
@@ -53,7 +86,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
 
     // Mismatched role tab rejected with 403 FORBIDDEN
     await expectConvexErrorCode(
-      t.mutation(api.auth.login, {
+      t.action(api.auth.login, {
         email: 'sppg01@curvis.sim',
         password: 'curvis-sppg01-demo',
         expectedRole: 'regulator_auditor',
@@ -64,7 +97,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
 
     // Wrong password rejected with 401 INVALID_CREDENTIALS
     await expectConvexErrorCode(
-      t.mutation(api.auth.login, {
+      t.action(api.auth.login, {
         email: 'sppg01@curvis.sim',
         password: 'wrong-password',
       }),
@@ -74,7 +107,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
 
     // 2. school_pic login with school selector + hashed PIN
     const firstSchool = publicSchools.find((s) => s.npsn === '90330101')!
-    const picSession = await t.mutation(api.auth.loginSchoolPic, {
+    const picSession = await t.action(api.auth.loginSchoolPic, {
       schoolId: firstSchool._id,
       pin: '202601',
     })
@@ -82,7 +115,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
     expect(picSession.user.schoolId).toBe(firstSchool._id)
 
     await expectConvexErrorCode(
-      t.mutation(api.auth.loginSchoolPic, {
+      t.action(api.auth.loginSchoolPic, {
         schoolId: firstSchool._id,
         pin: '999999',
       }),
@@ -91,7 +124,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
     )
 
     // 3. regulator_auditor login + logout revokes session
-    const regSession = await t.mutation(api.auth.login, {
+    const regSession = await t.action(api.auth.login, {
       email: 'auditor@curvis.sim',
       password: 'curvis-auditor-demo-2026',
       expectedRole: 'regulator_auditor',
@@ -114,7 +147,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
     expect(afterLogout).toBeNull()
 
     // 4. Sandbox role switcher strictly stays within isSandbox === true
-    const sbxReg = await t.mutation(api.auth.switchSandboxRole, {
+    const sbxReg = await t.mutation(internal.auth.switchSandboxRole, {
       role: 'regulator_auditor',
     })
     expect(sbxReg.user.isSandbox).toBe(true)
@@ -123,6 +156,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
 
   it('enforces server-side RBAC, kitchen ownership, partition isolation, and HTTP 403 SLHS hard-lock with SHA-256 audit logging', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedAll, {})
 
     const kitchens = await t.query(api.kitchens.listKitchens, { isSandbox: false })
@@ -131,19 +165,19 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
     const gunungpati = kitchens.find((k) => k.kitchenCode === 'SPPG-SMG-05')!
     const ungaran = kitchens.find((k) => k.kitchenCode === 'SPPG-KSMG-06')!
 
-    const regSession = await t.mutation(api.auth.login, {
+    const regSession = await t.action(api.auth.login, {
       email: 'auditor@curvis.sim',
       password: 'curvis-auditor-demo-2026',
     })
-    const sppg1Session = await t.mutation(api.auth.login, {
+    const sppg1Session = await t.action(api.auth.login, {
       email: 'sppg01@curvis.sim',
       password: 'curvis-sppg01-demo',
     })
-    const sppg5Session = await t.mutation(api.auth.login, {
+    const sppg5Session = await t.action(api.auth.login, {
       email: 'sppg05@curvis.sim',
       password: 'curvis-sppg05-demo',
     })
-    const sppg6Session = await t.mutation(api.auth.login, {
+    const sppg6Session = await t.action(api.auth.login, {
       email: 'sppg06@curvis.sim',
       password: 'curvis-sppg06-demo',
     })
@@ -173,7 +207,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
     )
 
     // Cross-partition attack: Sandbox regulator cannot mutate production kitchen (403 FORBIDDEN)
-    const sbxRegSession = await t.mutation(api.auth.switchSandboxRole, {
+    const sbxRegSession = await t.mutation(internal.auth.switchSandboxRole, {
       role: 'regulator_auditor',
     })
     await expectConvexErrorCode(
@@ -308,5 +342,53 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
         reason: null,
       })
     })
+  })
+
+  it('treats VALID kitchens past slhsExpiresAt as EXPIRED in listKitchens and purges expired sessions', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+
+    const kitchens = await t.query(api.kitchens.listKitchens, { isSandbox: false })
+    const sppg01 = kitchens.find((k) => k.kitchenCode === 'SPPG-SMG-01')!
+    await t.run(async (ctx) => {
+      await ctx.db.patch(sppg01._id, {
+        slhsStatus: 'VALID',
+        slhsExpiresAt: Date.now() - 60_000,
+      })
+    })
+
+    const validOnly = await t.query(api.kitchens.listKitchens, {
+      isSandbox: false,
+      slhsStatus: 'VALID',
+    })
+    expect(validOnly.some((k) => k._id === sppg01._id)).toBe(false)
+
+    const expiredOnly = await t.query(api.kitchens.listKitchens, {
+      isSandbox: false,
+      slhsStatus: 'EXPIRED',
+    })
+    const expiredMatch = expiredOnly.find((k) => k._id === sppg01._id)
+    expect(expiredMatch).toBeDefined()
+    expect(expiredMatch!.slhsStatus).toBe('EXPIRED')
+
+    // Expired sessions are purged while active sessions survive
+    const session = await t.action(api.auth.login, {
+      email: 'sppg01@curvis.sim',
+      password: 'curvis-sppg01-demo',
+    })
+    await t.run(async (ctx) => {
+      await ctx.db.insert('sessions', {
+        userId: session.user.userId,
+        tokenHash: 'expired-token-hash-test',
+        expiresAt: Date.now() - 10_000,
+        createdAt: Date.now() - 20_000,
+      })
+    })
+    const purged = await t.mutation(internal.auth.purgeExpiredSessions, {})
+    expect(purged).toBe(1)
+
+    const me = await t.query(api.auth.currentUser, { sessionToken: session.sessionToken })
+    expect(me?.userId).toBe(session.user.userId)
   })
 })

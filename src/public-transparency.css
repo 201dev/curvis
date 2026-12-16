@@ -1,0 +1,266 @@
+.public-board,
+.public-footer {
+  --public-ground: #f0f8fe;
+  --public-line: #c9e0f3;
+  --curvis-container-max: 80.5rem;
+  --curvis-container-pad: clamp(1rem, 3vw, 2rem);
+}
+
+.public-board {
+  --background: var(--public-ground);
+  --border: var(--public-line);
+  --portal-shadow: 0 4px 0 #d7e9f7;
+  flex: 1;
+  background: var(--public-ground);
+}
+
+.public-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 21.0625rem;
+  background: #e3f4fe;
+}
+
+.public-hero-art {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 9.25rem);
+  height: 12.75rem;
+  width: 97.2rem;
+  max-width: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.portal-scenic-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 18.5rem;
+  background: #e3f4fe;
+}
+
+.portal-scenic-hero-art {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 7rem);
+  height: 11.5rem;
+  width: 110.4rem;
+  max-width: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.about-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 28rem;
+  background: #e3f4fe;
+}
+
+.about-hero-art {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 9.75rem);
+  height: 11.75rem;
+  width: 95.0625rem;
+  max-width: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.about-hero-title {
+  font-size: clamp(1.625rem, 7.2vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.faq-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 21.5rem;
+  background: #e3f4fe;
+}
+
+.faq-hero-art {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 9.05rem);
+  height: 10.75rem;
+  width: 111rem;
+  max-width: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.public-hero-title {
+  font-size: clamp(1.625rem, 8.1vw, 2rem);
+  line-height: 1.13;
+  letter-spacing: -0.035em;
+}
+
+.public-board .public-controls {
+  display: grid;
+  gap: 1rem;
+}
+
+.public-board .public-tablist {
+  background: #dcecfb;
+}
+
+.public-board .public-tablist > a {
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 0.25rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.public-board :is(.public-input, .public-select select) {
+  width: 100%;
+  border-color: #b9d4ec;
+}
+
+.public-select select {
+  appearance: none;
+  padding: 0.5rem 2rem 0.5rem 2.625rem;
+}
+
+.public-select svg {
+  pointer-events: none;
+}
+
+.public-map-canvas {
+  height: 23.125rem;
+}
+
+.public-map-canvas:fullscreen {
+  height: 100%;
+}
+
+.public-map-canvas .leaflet-control.leaflet-control-zoom a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  color: var(--curvis-ink);
+}
+
+.public-map-canvas .leaflet-control.leaflet-control-zoom {
+  overflow: hidden;
+  border: 0;
+  border-radius: 0.75rem;
+  box-shadow: 0 3px 0 #d7e9f7;
+}
+
+@media (width < 768px) {
+  .public-date-select select {
+    padding-left: 0.75rem;
+  }
+
+  .public-metrics::before {
+    position: absolute;
+    inset-inline: 1rem;
+    top: 50%;
+    border-top: 1px solid var(--public-line);
+    content: '';
+  }
+}
+
+.public-footer .footer-swim,
+.public-footer .footer-swim img {
+  animation-delay: calc(var(--swim-cycle) / -4);
+}
+
+.public-footer .footer-swim {
+  --swimmer-width: clamp(6.75rem, 11vw, 10rem);
+}
+
+@media (width >= 768px) {
+  .public-hero {
+    min-height: 23.625rem;
+  }
+
+  .public-hero-art {
+    left: 50%;
+    height: 23.625rem;
+    width: 180rem;
+  }
+
+  .portal-scenic-hero {
+    min-height: 18.75rem;
+  }
+
+  .portal-scenic-hero-art {
+    left: 50%;
+    height: 18.75rem;
+    width: 180rem;
+  }
+
+  .about-hero {
+    min-height: 24.5rem;
+  }
+
+  .about-hero-art {
+    left: 50%;
+    height: 17.5rem;
+    width: 141.573rem;
+  }
+
+  .about-hero-title {
+    font-size: clamp(2.125rem, 3.8vw, 3.375rem);
+    line-height: 1.12;
+    letter-spacing: -0.035em;
+  }
+
+  .faq-hero {
+    min-height: 18.75rem;
+  }
+
+  .faq-hero-art {
+    left: 50%;
+    height: 17.4375rem;
+    width: 180rem;
+  }
+
+  .public-hero-title {
+    font-size: clamp(2.125rem, 4vw, 3.5rem);
+  }
+
+  .public-board .public-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .public-controls .public-filters {
+    grid-column: 1 / -1;
+  }
+
+  .public-board .public-tablist > a {
+    min-height: 49px;
+    padding-inline: 0.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .public-map-canvas {
+    height: clamp(23.125rem, 40vw, 33rem);
+  }
+}
+
+@media (width >= 1024px) {
+  .about-hero {
+    min-height: 29.0625rem;
+  }
+
+  .about-hero-art {
+    height: 22.25rem;
+    width: 180rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-footer .footer-swim {
+    left: calc(50% - var(--swimmer-width) / 2);
+  }
+}

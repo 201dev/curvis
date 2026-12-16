@@ -1,24 +1,38 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { LogOut, Menu, X } from 'lucide-react'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { formatRoleLabel, useAuth } from '@/app/authContext'
+import { useAuth } from '@/app/authContext'
+import { AppNavbar } from '@/components/AppNavbar'
 import { useNearViewport } from '@/components/landing/useScrollMotion'
 import { cn } from '@/lib/utils'
 import '@/portal.css'
+import '@/public-transparency.css'
 
 const SchoolHoldOverlay = lazy(() =>
   import('@/components/SchoolHoldOverlay').then((m) => ({ default: m.SchoolHoldOverlay })),
 )
 
-function ScenicFooterScene() {
+function ScenicFooterScene({ publicBoard }: { publicBoard: boolean }) {
   const { ref, near } = useNearViewport<HTMLDivElement>('320px 0px')
 
   return (
     <div
       ref={ref}
-      className="relative h-[15rem] w-full overflow-hidden bg-[#e7f4fd] sm:h-[18rem] md:aspect-[1440/467] md:h-auto"
+      className={publicBoard
+        ? 'relative h-[9.25rem] overflow-hidden bg-[#f0f8fe] md:h-[clamp(10rem,14.3vw,14rem)]'
+        : 'relative h-[15rem] w-full overflow-hidden bg-[#e7f4fd] sm:h-[18rem] md:aspect-[1440/467] md:h-auto'}
     >
-      {near && (
+      {publicBoard ? (
+        <picture>
+          <source media="(min-width: 768px)" srcSet="/illustrations/public-footer-desktop.svg" />
+          <img
+            src="/illustrations/public-footer-mobile.svg"
+            alt=""
+            className="absolute inset-0 size-full object-fill"
+            loading="lazy"
+          />
+        </picture>
+      ) : near && (
         <img
           src="/illustrations/cta-school-scene.webp"
           width={1440}
@@ -37,13 +51,6 @@ function ScenicFooterScene() {
     </div>
   )
 }
-
-const NAV_ITEMS = [
-  { to: '/transparansi', label: 'Publik' },
-  { to: '/dapur', label: 'Dapur SPPG' },
-  { to: '/sekolah', label: 'Sekolah' },
-  { to: '/pengawas', label: 'Pengawas' },
-] as const
 
 const FOOTER_COLUMNS = [
   {
@@ -65,10 +72,11 @@ const FOOTER_COLUMNS = [
     ],
   },
   {
-    title: 'Kepatuhan',
+    title: 'Informasi',
     links: [
+      { to: '/tentang', label: 'Tentang Curvis' },
+      { to: '/faq', label: 'Pertanyaan Umum (FAQ)' },
       { to: '/transparansi#observasi', label: 'Privasi Anak' },
-      { to: '/transparansi#komparator', label: 'Hak Jawab SPPG' },
       { to: '/masuk', label: 'Masuk Portal' },
     ],
   },
@@ -76,30 +84,19 @@ const FOOTER_COLUMNS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
-  const { user, logout, isConvexReady } = useAuth()
-  const [openMenuPath, setOpenMenuPath] = useState<string | null>(null)
-  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const { user, isConvexReady } = useAuth()
 
   const isLanding = pathname === '/'
   const isLogin = pathname === '/masuk'
-  const activePath = pathname.startsWith('/scan/') ? '/sekolah' : pathname
-  const isCompactFooter = pathname.startsWith('/scan/') || (isLogin && !isConvexReady)
-  const mobileMenuOpen = openMenuPath === pathname
-  const closeMobileMenu = () => setOpenMenuPath(null)
-  const toggleMobileMenu = () =>
-    setOpenMenuPath((prev) => (prev === pathname ? null : pathname))
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpenMenuPath(null)
-        menuButtonRef.current?.focus()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [mobileMenuOpen])
+  const isPublicBoard =
+    pathname === '/transparansi' ||
+    pathname === '/dapur' ||
+    pathname === '/sekolah' ||
+    pathname === '/pengawas' ||
+    pathname === '/tentang' ||
+    pathname === '/faq' ||
+    pathname.startsWith('/scan/')
+  const isCompactFooter = pathname.startsWith('/scan/')
 
   return (
     <div
@@ -115,153 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         Lewati ke konten utama
       </a>
 
-      <header className="sticky top-0 z-30 bg-curvis-surface shadow-[0_1px_0_var(--curvis-hairline)]">
-        <div className="landing-container flex h-[4.25rem] items-center gap-3 pr-[15px] pl-[26px] md:h-[5.25rem] md:px-7">
-          <Link
-            to="/"
-            onClick={closeMobileMenu}
-            className="mr-auto inline-flex min-h-11 shrink-0 items-center gap-3 rounded-lg max-md:-translate-y-px"
-            aria-label="Beranda Curvis"
-          >
-            <picture>
-              <source media="(min-width: 768px)" srcSet="/brand/curvis-logo-color.svg" />
-              <img
-                src="/brand/curvis-nav-icon.svg"
-                width={22}
-                height={24}
-                alt=""
-                className="block md:h-8 md:w-[121px]"
-              />
-            </picture>
-            <span className="text-[1.1875rem] leading-6 font-bold text-curvis-ink md:hidden">
-              Curvis
-            </span>
-          </Link>
-
-          <nav
-            aria-label="Navigasi utama"
-            className={cn(
-              'hidden w-[24.75rem] shrink-0 items-center justify-between',
-              user ? 'lg:flex' : 'md:flex',
-            )}
-          >
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                aria-current={activePath === item.to ? 'page' : undefined}
-                className="inline-flex min-h-11 items-center rounded-md pb-px text-[0.9375rem] leading-[19px] font-bold text-curvis-slate transition-colors hover:text-curvis-ink"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          {user ? (
-            <div className="flex min-w-0 items-center gap-3 lg:ml-6">
-              <div className="hidden min-w-0 text-right lg:block">
-                <span className="tabular-data block truncate text-xs font-bold text-curvis-ink">
-                  {user.entityCode}
-                </span>
-                <span className="block text-[0.6875rem] font-medium text-curvis-muted">
-                  {formatRoleLabel(user.role)}
-                </span>
-              </div>
-              <button
-                type="button"
-                aria-label="Keluar dari sesi"
-                onClick={() => {
-                  closeMobileMenu()
-                  void logout()
-                }}
-                className="btn-tactile-secondary min-h-11 shrink-0 rounded-xl px-3 text-[0.8125rem]"
-              >
-                <LogOut className="size-4" aria-hidden="true" />
-                Keluar
-              </button>
-            </div>
-          ) : (
-            <Link
-              to="/masuk"
-              aria-current={isLogin ? 'page' : undefined}
-              onClick={(event) => {
-                closeMobileMenu()
-                if (isLogin) event.preventDefault()
-              }}
-              className="flex min-h-11 shrink-0 items-center rounded-xl max-md:-translate-y-px md:ml-[26px] md:mr-px"
-            >
-              <span className="btn-tactile-primary h-9 w-[86px] rounded-[10px] text-[0.8125rem] md:hidden">
-                Masuk
-              </span>
-              <span className="btn-tactile-primary hidden h-10 w-[110px] rounded-xl text-sm md:inline-flex">
-                Masuk
-              </span>
-            </Link>
-          )}
-
-          <button
-            ref={menuButtonRef}
-            type="button"
-            aria-expanded={mobileMenuOpen}
-            aria-controls="mobile-nav-panel"
-            aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-            onClick={toggleMobileMenu}
-            className={cn(
-              '-ml-[5px] grid size-11 shrink-0 -translate-y-px place-items-center rounded-xl text-curvis-ink',
-              user ? 'lg:hidden' : 'md:hidden',
-            )}
-          >
-            <span className="grid size-[34px] place-items-center rounded-[10px] bg-curvis-sky-mid transition-colors hover:bg-curvis-sky-end">
-              {mobileMenuOpen ? (
-                <X className="size-5" aria-hidden="true" />
-              ) : (
-                <Menu className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
-              )}
-            </span>
-          </button>
-        </div>
-
-        {mobileMenuOpen && (
-          <nav
-            id="mobile-nav-panel"
-            aria-label="Navigasi seluler"
-            className={cn(
-              'absolute inset-x-0 top-full max-h-[calc(100dvh-5.25rem)] overflow-y-auto border-t border-curvis-hairline bg-curvis-surface px-4 py-3 shadow-sm',
-              user ? 'lg:hidden' : 'md:hidden',
-            )}
-          >
-            {user && (
-              <div className="mb-2.5 flex items-center justify-between rounded-xl border border-curvis-secondary-lip bg-curvis-sky-mid px-3.5 py-2 text-xs">
-                <span className="font-semibold text-curvis-muted">
-                  {formatRoleLabel(user.role)}
-                </span>
-                <span className="tabular-data font-bold text-curvis-ink">{user.entityCode}</span>
-              </div>
-            )}
-            <div className="grid gap-1">
-              {NAV_ITEMS.map((item) => {
-                const active = activePath === item.to
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={closeMobileMenu}
-                    className={cn(
-                      'flex min-h-11 items-center rounded-xl px-3.5 text-sm font-bold transition-colors',
-                      active
-                        ? 'bg-curvis-sky-end text-curvis-blue-deep'
-                        : 'text-curvis-slate hover:bg-curvis-sky-mid hover:text-curvis-ink',
-                    )}
-                  >
-                    {item.label}
-                  </Link>
-                )
-              })}
-            </div>
-          </nav>
-        )}
-      </header>
+      <AppNavbar />
 
       {isConvexReady && user?.role === 'school_pic' && (
         <Suspense fallback={null}>
@@ -273,17 +124,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      {isLogin && isConvexReady ? null : !isCompactFooter ? (
-        <footer className={cn('text-curvis-footer-ink', !isLanding && 'mt-8')}>
-          {!isLanding && (
+      {isLogin ? null : !isCompactFooter ? (
+        <footer className={cn('text-curvis-footer-ink', isPublicBoard ? 'public-footer' : !isLanding && 'mt-8')}>
+          {!isLanding && !isPublicBoard && (
             <div
               aria-hidden="true"
               className="h-14 w-full bg-[linear-gradient(180deg,transparent_0%,#e7f4fd_100%)]"
             />
           )}
-          <ScenicFooterScene />
-          <div className="curvis-footer-below-fold landing-footer-surface">
-            <div aria-hidden="true" className="w-full overflow-hidden">
+          <ScenicFooterScene publicBoard={isPublicBoard} />
+          <div className={cn('curvis-footer-below-fold', isPublicBoard ? 'bg-[#97dbfa] md:bg-[#86d2f7]' : 'landing-footer-surface')}>
+            {!isPublicBoard && <div aria-hidden="true" className="w-full overflow-hidden">
               <div className="curvis-anim-footer-wave">
                 <img
                   src="/illustrations/footer-wave.svg"
@@ -302,11 +153,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   loading="lazy"
                 />
               </div>
-            </div>
+            </div>}
 
-            <div className="landing-container pt-10 pb-9 md:pt-12 md:pb-10">
-              <div className="mx-auto max-w-[68rem]">
-                <div className="grid gap-10 md:grid-cols-12 md:gap-8">
+            <div className={cn('landing-container', isPublicBoard ? 'px-5 pt-1 pb-6' : 'pt-10 pb-9 md:pt-12 md:pb-10')}>
+              <div className={cn('mx-auto', !isPublicBoard && 'max-w-[68rem]')}>
+                <div className={cn('grid md:grid-cols-12 md:gap-8', isPublicBoard ? 'gap-1' : 'gap-10')}>
                   <div className="md:col-span-5">
                     <Link
                       to="/"
@@ -318,37 +169,53 @@ export function AppShell({ children }: { children: ReactNode }) {
                         width={187}
                         height={49}
                         alt="Curvis"
-                        className="block h-10 w-auto sm:h-[3.0625rem]"
+                        className={cn('block w-auto', isPublicBoard ? 'h-8 md:h-10' : 'h-10 sm:h-[3.0625rem]')}
                         loading="lazy"
                       />
                     </Link>
-                    <p className="mt-4 text-[0.9375rem] font-bold leading-snug text-curvis-footer-ink">
+                    <p className={cn('mt-4 text-[0.9375rem] font-bold leading-snug text-curvis-footer-ink', isPublicBoard && 'hidden max-w-52 md:block')}>
                       Tahan sebelum dimakan, transparan setiap hari.
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7 md:pt-2">
-                    {FOOTER_COLUMNS.map((col) => (
-                      <div key={col.title}>
-                        <h2 className="text-sm font-bold text-curvis-footer-ink">{col.title}</h2>
-                        <ul className="mt-3.5 space-y-2.5 text-sm text-curvis-footer-ink">
+                  <div className={cn('grid md:col-span-7 md:grid-cols-3', isPublicBoard ? 'md:gap-8' : 'grid-cols-2 gap-8 sm:grid-cols-3 md:pt-2')}>
+                    {FOOTER_COLUMNS.map((col) => {
+                      const links = (
+                        <ul className={cn('text-sm text-curvis-footer-ink', isPublicBoard ? 'space-y-1' : 'mt-3.5 space-y-2.5')}>
                           {col.links.map((item) => (
                             <li key={item.label}>
                               <Link
                                 to={item.to}
-                                className="inline-block rounded-sm py-0.5 transition-opacity hover:underline hover:opacity-80"
+                                className={cn('rounded-sm transition-opacity hover:underline hover:opacity-80', isPublicBoard ? 'inline-flex min-h-11 items-center md:min-h-7' : 'inline-block py-0.5')}
                               >
                                 {item.label}
                               </Link>
                             </li>
                           ))}
                         </ul>
-                      </div>
-                    ))}
+                      )
+                      return (
+                        <div key={col.title}>
+                          {isPublicBoard && (
+                            <details className="group md:hidden">
+                              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-bold [&::-webkit-details-marker]:hidden">
+                                {col.title}
+                                <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
+                              </summary>
+                              {links}
+                            </details>
+                          )}
+                          <div className={isPublicBoard ? 'hidden md:block' : undefined}>
+                            <h2 className="text-sm font-bold text-curvis-footer-ink">{col.title}</h2>
+                            {links}
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
                 </div>
 
-                <div className="mt-11 border-t border-[var(--curvis-footer-divider)] pt-5 text-[0.8125rem] text-curvis-footer-ink">
+                <div className={cn('border-t border-[var(--curvis-footer-divider)] pt-5 text-[0.8125rem] text-curvis-footer-ink', isPublicBoard ? 'mt-3 font-semibold max-md:text-center md:mt-5' : 'mt-11')}>
                   <p>© 2026 Curvis</p>
                 </div>
               </div>

@@ -2,6 +2,35 @@ import type { PciInput } from '@/lib/pci'
 import type { CosignerRole, ReportType } from '@/lib/quorum'
 
 export const OFFLINE_PRECHECK_OUTBOX_KEY = 'curvis_precheck_outbox_v1'
+export const MAX_OFFLINE_PRECHECK_QUEUE = 50
+
+const PERMANENT_SYNC_ERROR_CODES = new Set([
+  'DUPLICATE_PRECHECK',
+  'BATCH_LOCKED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'INVALID_ARGUMENT',
+  'MEDIA_NOT_VERIFIED',
+  'MEDIA_NOT_FOUND',
+  'INVALID_MEDIA_HASH',
+  'COSIGN_REQUIRED',
+  'LEGAL_ATTESTATION_REQUIRED',
+  'SAMPLE_REQUIRED',
+])
+
+export function isPermanentSyncError(parsed: { code?: string; status?: number }): boolean {
+  if (parsed.code && PERMANENT_SYNC_ERROR_CODES.has(parsed.code)) return true
+  if (
+    typeof parsed.status === 'number' &&
+    parsed.status >= 400 &&
+    parsed.status < 500 &&
+    parsed.status !== 408 &&
+    parsed.status !== 429
+  ) {
+    return true
+  }
+  return false
+}
 
 export interface StorageLike {
   getItem(key: string): string | null
@@ -92,7 +121,7 @@ export function enqueueOfflinePrecheck(
       ? existing.filter((entry) => entry.deliveryId !== item.deliveryId)
       : existing.filter((entry) => entry.id !== item.id)
 
-  const next = [...filtered, item]
+  const next = [...filtered, item].slice(-MAX_OFFLINE_PRECHECK_QUEUE)
   saveOfflinePrecheckQueue(next, storage)
   return next
 }
@@ -105,4 +134,62 @@ export function removeOfflinePrecheck(
   const next = existing.filter((entry) => entry.id !== itemId)
   saveOfflinePrecheckQueue(next, storage)
   return next
+}
+
+export function clearOfflinePrecheckQueue(
+  storage: StorageLike | null = getDefaultStorage(),
+): QueuedPrecheckItem[] {
+  saveOfflinePrecheckQueue([], storage)
+  return []
+}
+
+export interface OfflineFlushResult {
+  syncedCount: number
+  droppedItems: Array<{ item: QueuedPrecheckItem; reason: string }>
+  stoppedByTransientError: string | null
+  remaining: QueuedPrecheckItem[]
+}
+
+/**
+ * Flushes queued offline prechecks in FIFO order.
+ * Permanent 4xx/server rejections drop the stuck draft and continue processing
+ * subsequent items; transient network/5xx errors pause flushing for retry.
+ */
+export async function flushOfflinePrecheckQueue<TRes>(
+  sendItem: (item: QueuedPrecheckItem) => Promise<TRes>,
+  options: {
+    storage?: StorageLike | null
+    classifyError: (err: unknown) => { code?: string; status?: number; message: string }
+    onItemSynced?: (item: QueuedPrecheckItem, res: TRes) => void
+    onQueueChange?: (remaining: QueuedPrecheckItem[]) => void
+  },
+): Promise<OfflineFlushResult> {
+  const storage = options.storage === undefined ? getDefaultStorage() : options.storage
+  const pending = loadOfflinePrecheckQueue(storage)
+  let remaining = pending
+  let syncedCount = 0
+  const droppedItems: Array<{ item: QueuedPrecheckItem; reason: string }> = []
+  let stoppedByTransientError: string | null = null
+
+  for (const item of pending) {
+    try {
+      const res = await sendItem(item)
+      remaining = removeOfflinePrecheck(item.id, storage)
+      options.onQueueChange?.(remaining)
+      options.onItemSynced?.(item, res)
+      syncedCount += 1
+    } catch (err) {
+      const parsed = options.classifyError(err)
+      if (isPermanentSyncError(parsed)) {
+        remaining = removeOfflinePrecheck(item.id, storage)
+        options.onQueueChange?.(remaining)
+        droppedItems.push({ item, reason: parsed.message })
+        continue
+      }
+      stoppedByTransientError = parsed.message
+      break
+    }
+  }
+
+  return { syncedCount, droppedItems, stoppedByTransientError, remaining }
 }

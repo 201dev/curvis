@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
+import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { describe, expect, it } from 'vitest'
 import { api, internal } from './_generated/api'
 import schema from './schema'
@@ -10,6 +11,7 @@ const modules = import.meta.glob(['./**/*.ts', '!./**/*.test.ts'])
 describe('S2-E4 Backend Health Monitoring & Realtime Hold Latency (<2s) (Issues #41-#42)', () => {
   it('reports health readiness accurately before and after production seeding', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
 
     const before = await t.query(api.health.status, {})
     expect(before.ok).toBe(false)
@@ -27,6 +29,7 @@ describe('S2-E4 Backend Health Monitoring & Realtime Hold Latency (<2s) (Issues 
 
   it('propagates PRECAUTIONARY_HOLD to sibling school alerts and Blast-Radius feed well under 2000ms', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedProduction, {})
 
     const activeBatch = await t.run(async (ctx) => {
@@ -47,9 +50,9 @@ describe('S2-E4 Backend Health Monitoring & Realtime Hold Latency (<2s) (Issues 
 
     const [d0, d1, d2] = deliveries
     const [pic0, pic1, pic2] = await Promise.all([
-      t.mutation(api.auth.loginSchoolPic, { schoolId: d0!.schoolId, pin: '202601' }),
-      t.mutation(api.auth.loginSchoolPic, { schoolId: d1!.schoolId, pin: '202602' }),
-      t.mutation(api.auth.loginSchoolPic, { schoolId: d2!.schoolId, pin: '202603' }),
+      t.action(api.auth.loginSchoolPic, { schoolId: d0!.schoolId, pin: '202601' }),
+      t.action(api.auth.loginSchoolPic, { schoolId: d1!.schoolId, pin: '202602' }),
+      t.action(api.auth.loginSchoolPic, { schoolId: d2!.schoolId, pin: '202603' }),
     ])
 
     const anomalySafety = {
@@ -87,9 +90,15 @@ describe('S2-E4 Backend Health Monitoring & Realtime Hold Latency (<2s) (Issues 
       legalAttested: true,
     })
 
+    const regulator = await t.action(api.auth.login, {
+      email: 'auditor@curvis.sim',
+      password: 'curvis-auditor-demo-2026',
+      expectedRole: 'regulator_auditor',
+    })
+
     const [school3Alerts, blastFeed, health] = await Promise.all([
       t.query(api.prechecks.getSchoolActiveAlerts, { sessionToken: pic2.sessionToken }),
-      t.query(api.killswitch.listBlastRadiusFeed, { isSandbox: false }),
+      t.query(api.killswitch.listBlastRadiusFeed, { sessionToken: regulator.sessionToken }),
       t.query(api.health.status, { isSandbox: false }),
     ])
     const elapsedMs = performance.now() - startedAt

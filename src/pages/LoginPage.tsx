@@ -1,7 +1,20 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { useQuery } from 'convex/react'
-import { ArrowRight, Eye, EyeOff, KeyRound, Mail, School, ShieldUser, Utensils } from 'lucide-react'
+import {
+  ArrowRight,
+  Check,
+  ChefHat,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  Globe,
+  Lock,
+  Mail,
+  School,
+  Search,
+  ShieldCheck,
+} from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
@@ -12,37 +25,30 @@ import {
   useAuth,
   type UserRole,
 } from '@/app/authContext'
-import { TouchButton } from '@/components/ui'
 
 type LoginTab = 'sppg' | 'school' | 'regulator'
 
-const roles = {
+const ROLES = {
   sppg: {
     label: 'Operator SPPG',
-    title: 'Portal Dapur SPPG',
-    description: 'Siapkan menu, terbitkan paspor pangan, dan pantau pengiriman ke sekolah.',
-    icon: Utensils,
-    mascot: 'vico-present',
-    mascotWidth: 378,
-    mascotHeight: 386,
+    mobileLabel: 'Dapur',
+    icon: ChefHat,
+    mascotSrc: '/illustrations/login-vico-sppg.svg',
+    mascotAlt: 'Maskot Vico koki melambaikan tangan sambil membawa nampan makanan bergizi',
   },
   school: {
     label: 'PIC Sekolah',
-    title: 'Portal Sekolah',
-    description: 'Pindai kode QR dan periksa makanan sebelum dibagikan kepada siswa.',
+    mobileLabel: 'Sekolah',
     icon: School,
-    mascot: 'vico-thumb',
-    mascotWidth: 339,
-    mascotHeight: 386,
+    mascotSrc: '/illustrations/login-vico-sekolah.svg',
+    mascotAlt: 'Maskot Vico sekolah berseragam khaki mengenakan peci dan kacamata sambil memeluk buku',
   },
   regulator: {
     label: 'Pengawas',
-    title: 'Pusat Pengawasan',
-    description: 'Tinjau sertifikat dapur, pantau distribusi, dan periksa riwayat audit.',
-    icon: ShieldUser,
-    mascot: 'vico-think',
-    mascotWidth: 330,
-    mascotHeight: 386,
+    mobileLabel: 'Pengawas',
+    icon: ShieldCheck,
+    mascotSrc: '/illustrations/login-vico-pengawas.svg',
+    mascotAlt: 'Maskot Vico pengawas membawa kaca pembesar dan papan pemeriksaan',
   },
 } as const
 
@@ -58,19 +64,28 @@ export function LoginPage() {
   const { isConvexReady, user, isSandbox, login, loginSchoolPic, logout } = useAuth()
 
   const activeTab = normalizeTab(searchParams.get('tab'))
-  const role = roles[activeTab]
+  const role = ROLES[activeTab]
   const [visibleTab, setVisibleTab] = useState<LoginTab | null>(null)
   const revealed = visibleTab === activeTab
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>('')
+  const [showNpsnFilter, setShowNpsnFilter] = useState(false)
+  const [schoolNpsn, setSchoolNpsn] = useState('')
   const [schoolPin, setSchoolPin] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
+  useEffect(() => {
+    for (const item of Object.values(ROLES)) {
+      const img = new Image()
+      img.src = item.mascotSrc
+    }
+  }, [])
+
   const schools = useQuery(
     api.auth.listLoginSchools,
-    isConvexReady ? { isSandbox } : 'skip',
+    isConvexReady ? { isSandbox, npsn: schoolNpsn.trim() || undefined } : 'skip',
   )
 
   const effectiveSchoolId = useMemo(() => {
@@ -84,9 +99,9 @@ export function LoginPage() {
     setSearchParams({ tab: nextTab }, { replace: true })
   }
 
-  function routeForRole(role: UserRole): string {
-    if (role === 'sppg_operator') return '/dapur'
-    if (role === 'school_pic') return '/sekolah'
+  function routeForRole(userRole: UserRole): string {
+    if (userRole === 'sppg_operator') return '/dapur'
+    if (userRole === 'school_pic') return '/sekolah'
     return '/pengawas'
   }
 
@@ -125,9 +140,12 @@ export function LoginPage() {
       })
       toast.success(`Berhasil masuk untuk ${authed.schoolName ?? authed.entityCode}.`)
       const token = state?.qrToken
-      navigate(typeof token === 'string' && token ? `/scan/${encodeURIComponent(token)}` : '/sekolah', {
-        replace: true,
-      })
+      navigate(
+        typeof token === 'string' && token
+          ? `/scan/${encodeURIComponent(token)}`
+          : '/sekolah',
+        { replace: true },
+      )
     } catch (err) {
       const msg = getConvexErrorMessage(err, 'PIN PIC Sekolah tidak cocok.')
       setErrorMessage(msg)
@@ -141,204 +159,321 @@ export function LoginPage() {
   const secretLabel = isSchool ? 'PIN sekolah' : 'Kata sandi'
 
   return (
-    <div className="relative flex flex-1 flex-col justify-between overflow-x-clip bg-[linear-gradient(180deg,#f3faff_0%,#e7f4fd_52%,#e7f4fd_100%)]">
-      {/* Uncropped full-bleed scenic school & SPPG backdrop anchored cleanly to the horizon */}
+    <div className="relative flex flex-1 flex-col justify-between overflow-x-clip bg-[#8dd4f9] lg:bg-[linear-gradient(180deg,#e4f5ff_0%,#e4f5ff_60%,#8dd4f9_100%)]">
+      {/* Animated full-bleed scenic pond & Semarang school horizon */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-0 flex flex-col select-none"
+        className="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none"
       >
-        <div className="w-full overflow-hidden">
-          <img
-            src="/illustrations/cta-school-scene.webp"
-            width={1440}
-            height={467}
-            alt=""
-            className="mx-auto block h-auto w-full min-w-[44rem] sm:min-w-0"
-            decoding="async"
-          />
-        </div>
-        <div className="landing-footer-surface">
-          <div className="w-full overflow-hidden">
-            <div className="curvis-anim-footer-wave">
-              <img
-                src="/illustrations/footer-wave.svg"
-                width={1513}
-                height={8}
-                alt=""
-                className="block h-2 w-[1513px] shrink-0"
-                decoding="async"
-              />
-              <img
-                src="/illustrations/footer-wave.svg"
-                width={1513}
-                height={8}
-                alt=""
-                className="block h-2 w-[1513px] shrink-0"
-                decoding="async"
-              />
-            </div>
-          </div>
-          <div className="h-11 sm:h-10" />
-        </div>
+        <img
+          src="/illustrations/login-scene-mobile.svg"
+          width={390}
+          height={365}
+          alt=""
+          className="block h-auto w-full object-cover object-top lg:hidden"
+          decoding="async"
+        />
+        <img
+          src="/illustrations/login-scene-bg.svg"
+          width={1440}
+          height={856}
+          alt=""
+          className="hidden h-full w-full object-cover object-bottom lg:block"
+          decoding="async"
+        />
       </div>
 
-      <main className="site-container relative z-10 flex flex-1 items-center justify-center py-6 sm:py-9">
-        <div className="mx-auto grid w-full max-w-[66rem] overflow-hidden rounded-[2rem] border border-white/90 bg-white/95 shadow-[0_4px_0_rgba(214,228,241,0.9),0_26px_64px_rgba(21,41,66,0.15)] backdrop-blur-md md:grid-cols-[0.92fr_1.08fr]">
-          <div className="flex items-center justify-between gap-4 border-b border-curvis-hairline bg-[linear-gradient(180deg,#f7fcff_0%,#eaf6ff_100%)] p-6 sm:p-8 md:flex-col md:justify-center md:border-r md:border-b-0 md:p-10 lg:p-12 md:text-center">
-            <div
-              aria-hidden="true"
-              className="relative order-last w-28 shrink-0 md:order-first md:mb-6 md:aspect-[1.4] md:w-full md:max-w-[20rem] lg:max-w-[22.5rem]"
-            >
-              <img
-                src="/illustrations/pond.svg"
-                width={1266}
-                height={527}
-                alt=""
-                className="absolute bottom-0 hidden w-full md:block"
-              />
-              <img
-                key={role.mascot}
-                src={`/illustrations/${role.mascot}.svg`}
-                width={role.mascotWidth}
-                height={role.mascotHeight}
-                alt=""
-                className="curvis-hero-mascot-enter relative mx-auto h-28 w-auto md:h-auto md:w-[59%]"
-              />
-            </div>
-            <div>
-              <h1 className="portal-title text-[1.85rem] md:text-[2.4rem] lg:text-[2.7rem]">
-                {role.title}
-              </h1>
-              <p className="mx-auto mt-2.5 max-w-sm text-sm leading-relaxed text-muted-foreground md:text-[0.95rem] lg:text-base">
-                {role.description}
-              </p>
-            </div>
-          </div>
+      <main className="relative z-10 mx-auto flex w-full max-w-[1260px] flex-1 flex-col items-center justify-center px-4 pt-1 pb-4 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,548px)] lg:items-center lg:gap-8 lg:px-10 lg:py-8 xl:gap-12 xl:px-14">
+        {/* Left (desktop) / Top (mobile): Continuous animated grass island + role-specific Vico mascot */}
+        <div className="relative mx-auto aspect-[644/706] w-[286px] shrink-0 sm:w-[320px] lg:mx-0 lg:w-full lg:max-w-[605px] lg:justify-self-center">
+          <img
+            src="/illustrations/login-vico-island.svg"
+            width={644}
+            height={706}
+            alt=""
+            aria-hidden="true"
+            className="block h-full w-full select-none"
+          />
+          <img
+            key={activeTab}
+            src={role.mascotSrc}
+            width={644}
+            height={706}
+            alt={role.mascotAlt}
+            className="curvis-login-vico-enter absolute inset-0 block h-full w-full select-none"
+            fetchPriority="high"
+          />
+        </div>
 
-          <section className="bg-white p-6 pb-7 sm:p-8 md:p-10 lg:p-12">
-          <h2 className="text-2xl font-extrabold tracking-tight md:text-[1.85rem] lg:text-[2rem]">Masuk ke Curvis</h2>
+        {/* Right (desktop) / Bottom (mobile): Tactile white login card */}
+        <section
+          aria-labelledby="login-heading"
+          className="login-panel relative z-10 mt-1 w-full max-w-[358px] rounded-[28px] px-[21px] pt-6 pb-6 sm:max-w-[440px] sm:px-8 sm:py-8 lg:mt-0 lg:max-w-[548px] lg:justify-self-end lg:rounded-[32px] lg:px-12 lg:pt-10 lg:pb-10"
+        >
+          <h1
+            id="login-heading"
+            className="text-center text-[1.625rem] leading-[1.2] font-extrabold tracking-[-0.025em] text-curvis-ink lg:text-[2.25rem]"
+          >
+            Masuk ke Curvis
+          </h1>
+          <p className="mt-1.5 text-center text-[0.8125rem] leading-normal font-normal text-[#526981] lg:mt-2 lg:text-base">
+            Pilih peran untuk masuk ke portal.
+          </p>
+
           {user && (
-            <div className="mt-4 rounded-2xl bg-curvis-sky-mid p-3 text-sm">
-              <p className="font-semibold">{formatRoleLabel(user.role)} · {user.entityCode}</p>
-              <div className="flex flex-wrap gap-4 font-bold text-curvis-blue-deep">
-                <Link to={routeForRole(user.role)} className="inline-flex min-h-11 items-center gap-1">
-                  Buka portal <ArrowRight size={16} />
+            <div className="mt-4 rounded-2xl border border-[#d2e7f8] bg-[#eaf6ff] px-3.5 py-2.5 text-sm">
+              <p className="font-bold text-curvis-ink">
+                {formatRoleLabel(user.role)} ·{' '}
+                <span className="tabular-data">{user.entityCode}</span>
+              </p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-4 font-bold text-curvis-blue-deep">
+                <Link
+                  to={routeForRole(user.role)}
+                  className="inline-flex min-h-11 items-center gap-1 hover:underline"
+                >
+                  Buka portal <ArrowRight size={15} aria-hidden="true" />
                 </Link>
-                <button type="button" onClick={() => void logout()}>Ganti akun</button>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="min-h-11 text-left text-[#526981] hover:text-curvis-ink hover:underline"
+                >
+                  Ganti akun
+                </button>
               </div>
             </div>
           )}
 
           <Tabs.Root value={activeTab} onValueChange={handleTabChange}>
-            <Tabs.List aria-label="Pilih peran masuk" className="portal-tabs mt-6">
-              {Object.entries(roles).map(([id, { label, icon: Icon }]) => (
-                <Tabs.Trigger key={id} value={id} aria-label={label} disabled={submitting} className="flex-col py-2.5">
-                  <Icon size={22} aria-hidden="true" />
-                  <span className="text-xs sm:text-[0.8125rem]">
-                    <span className="sm:hidden">{id === 'sppg' ? 'Dapur' : id === 'school' ? 'Sekolah' : label}</span>
-                    <span className="hidden sm:inline">{label}</span>
-                  </span>
-                </Tabs.Trigger>
-              ))}
+            <Tabs.List
+              aria-label="Pilih peran masuk"
+              className="mt-6 grid grid-cols-3 gap-[7px] sm:gap-2.5 lg:mt-7 lg:gap-3"
+            >
+              {(Object.entries(ROLES) as Array<[LoginTab, (typeof ROLES)[LoginTab]]>).map(
+                ([id, item]) => {
+                  const Icon = item.icon
+                  const isActive = activeTab === id
+                  return (
+                    <Tabs.Trigger
+                      key={id}
+                      value={id}
+                      aria-label={item.label}
+                      disabled={submitting}
+                      className="login-role-card h-[72px] px-1.5 lg:h-[84px]"
+                    >
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-[6px] right-[6px] grid size-4 place-items-center rounded-full bg-[#3f90de] text-white"
+                        >
+                          <Check className="size-2.5" strokeWidth={3} />
+                        </span>
+                      )}
+                      <Icon
+                        className="size-5 shrink-0 lg:size-6"
+                        strokeWidth={1.9}
+                        aria-hidden="true"
+                      />
+                      <span className="text-[0.75rem] leading-tight font-bold lg:text-[0.84375rem]">
+                        <span className="sm:hidden">{item.mobileLabel}</span>
+                        <span className="hidden sm:inline">{item.label}</span>
+                      </span>
+                    </Tabs.Trigger>
+                  )
+                },
+              )}
             </Tabs.List>
-            <Tabs.Content key={activeTab} value={activeTab} className="mt-7">
+
+            <Tabs.Content key={activeTab} value={activeTab} className="mt-6 lg:mt-7">
               <form
-                onSubmit={(e) => isSchool
-                  ? void handleSchoolPicLogin(e)
-                  : void handleEmailLogin(e, activeTab === 'sppg' ? 'sppg_operator' : 'regulator_auditor')}
-                className="space-y-5 text-[0.9375rem] font-bold"
+                onSubmit={(event) =>
+                  isSchool
+                    ? void handleSchoolPicLogin(event)
+                    : void handleEmailLogin(
+                        event,
+                        activeTab === 'sppg' ? 'sppg_operator' : 'regulator_auditor',
+                      )
+                }
+                className="space-y-5 lg:space-y-6"
               >
                 {isSchool ? (
                   <div>
-                    <label htmlFor="school-select">Sekolah penerima</label>
-                    <select
-                      id="school-select"
-                      required
-                      value={effectiveSchoolId}
-                      onChange={(e) => setSelectedSchoolId(e.target.value)}
-                      className="mt-2 w-full px-3 font-medium"
-                    >
-                      {!schools?.length ? (
-                        <option value="">{schools ? 'Belum ada sekolah' : 'Memuat daftar sekolah…'}</option>
-                      ) : schools.map((school) => (
-                        <option key={school._id} value={school._id}>
-                          {school.name} · {school.district} ({school.npsn})
-                        </option>
-                      ))}
-                    </select>
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="school-select"
+                        className="text-[0.8125rem] font-bold text-curvis-ink lg:text-[0.9375rem]"
+                      >
+                        Sekolah penerima
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowNpsnFilter((prev) => {
+                            if (prev) setSchoolNpsn('')
+                            return !prev
+                          })
+                        }}
+                        className="-my-2 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-xs font-bold text-[#2e6fb6] hover:bg-[#eaf6ff]"
+                      >
+                        <Search className="size-3.5" aria-hidden="true" />
+                        {showNpsnFilter ? 'Tutup NPSN' : 'Cari NPSN'}
+                      </button>
+                    </div>
+
+                    {showNpsnFilter && (
+                      <div className="relative mt-2 mb-2.5">
+                        <Search
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#647a91]"
+                        />
+                        <input
+                          id="school-npsn"
+                          value={schoolNpsn}
+                          onChange={(e) => setSchoolNpsn(e.target.value)}
+                          inputMode="numeric"
+                          placeholder="Ketik nomor NPSN sekolah"
+                          aria-label="Filter sekolah berdasarkan NPSN"
+                          className="login-field-input h-11 w-full pr-4 pl-11 text-sm font-medium"
+                        />
+                      </div>
+                    )}
+
+                    <div className="relative mt-2">
+                      <School
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-[#647a91]"
+                      />
+                      <select
+                        id="school-select"
+                        required
+                        value={effectiveSchoolId}
+                        onChange={(e) => setSelectedSchoolId(e.target.value)}
+                        className="login-field-input h-12 w-full appearance-none pr-11 pl-12 text-base font-medium lg:h-14 lg:text-[0.9375rem]"
+                      >
+                        {!schools?.length ? (
+                          <option value="">
+                            {schools ? 'Sekolah tidak ditemukan' : 'Memuat daftar sekolah…'}
+                          </option>
+                        ) : (
+                          schools.map((school) => (
+                            <option key={school._id} value={school._id}>
+                              {school.name} · {school.district} ({school.npsn})
+                            </option>
+                          ))
+                        )}
+                      </select>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1/2 right-4 size-[18px] -translate-y-1/2 text-[#647a91]"
+                      />
+                    </div>
                   </div>
                 ) : (
                   <div>
-                    <label htmlFor={activeTab + '-email'}>
+                    <label
+                      htmlFor={`${activeTab}-email`}
+                      className="block text-[0.8125rem] font-bold text-curvis-ink lg:text-[0.9375rem]"
+                    >
                       {activeTab === 'sppg' ? 'Email SPPG' : 'Email pengawas'}
                     </label>
                     <div className="relative mt-2">
-                      <Mail aria-hidden="true" className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" size={18} />
+                      <Mail
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-[#647a91]"
+                      />
                       <input
-                        id={activeTab + '-email'}
+                        id={`${activeTab}-email`}
                         type="email"
                         required
                         autoComplete="username"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="Masukkan alamat email"
-                        className="w-full pr-3 pl-12 font-medium"
+                        className="login-field-input h-12 w-full pr-4 pl-12 text-base font-medium lg:h-14 lg:text-[0.9375rem]"
                       />
                     </div>
                   </div>
                 )}
+
                 <div>
-                  <label htmlFor={isSchool ? 'school-pin' : activeTab + '-password'}>{secretLabel}</label>
+                  <label
+                    htmlFor={isSchool ? 'school-pin' : `${activeTab}-password`}
+                    className="block text-[0.8125rem] font-bold text-curvis-ink lg:text-[0.9375rem]"
+                  >
+                    {secretLabel}
+                  </label>
                   <div className="relative mt-2">
-                    <KeyRound aria-hidden="true" className="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" size={18} />
+                    <Lock
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-[#647a91]"
+                    />
                     <input
-                      id={isSchool ? 'school-pin' : activeTab + '-password'}
+                      id={isSchool ? 'school-pin' : `${activeTab}-password`}
                       type={revealed ? 'text' : 'password'}
                       inputMode={isSchool ? 'numeric' : undefined}
                       required
                       autoComplete="current-password"
                       maxLength={isSchool ? 12 : undefined}
                       value={isSchool ? schoolPin : password}
-                      onChange={(e) => isSchool ? setSchoolPin(e.target.value) : setPassword(e.target.value)}
+                      onChange={(e) =>
+                        isSchool ? setSchoolPin(e.target.value) : setPassword(e.target.value)
+                      }
                       placeholder={isSchool ? 'Masukkan PIN sekolah' : 'Masukkan kata sandi'}
-                      className="w-full px-12 font-medium"
+                      className="login-field-input h-12 w-full px-12 text-base font-medium lg:h-14 lg:text-[0.9375rem]"
                     />
                     <button
                       type="button"
-                      aria-label={(revealed ? 'Sembunyikan ' : 'Tampilkan ') + secretLabel.toLowerCase()}
+                      aria-label={`${revealed ? 'Sembunyikan' : 'Tampilkan'} ${secretLabel.toLowerCase()}`}
                       onClick={() => setVisibleTab(revealed ? null : activeTab)}
-                      className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-xl text-muted-foreground hover:text-primary"
+                      className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-xl text-[#647a91] transition-colors hover:text-curvis-ink"
                     >
-                      {revealed ? <EyeOff size={19} /> : <Eye size={19} />}
+                      {revealed ? (
+                        <EyeOff className="size-[19px]" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-[19px]" aria-hidden="true" />
+                      )}
                     </button>
                   </div>
                 </div>
+
                 {errorMessage && (
-                  <p role="alert" className="rounded-xl bg-critical-bg p-3 font-medium text-critical">{errorMessage}</p>
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-critical-border bg-critical-bg px-3.5 py-2.5 text-sm font-semibold text-critical"
+                  >
+                    {errorMessage}
+                  </p>
                 )}
-                <TouchButton
+
+                <button
                   type="submit"
                   disabled={submitting || !isConvexReady || (isSchool && !effectiveSchoolId)}
-                  className="mt-2 min-h-[3.25rem] w-full text-base"
+                  className="btn-tactile-primary btn-tactile-sheen mt-1 h-[50px] w-full rounded-[14px] px-5 text-[0.9375rem] font-bold disabled:pointer-events-none disabled:opacity-55 lg:h-[56px] lg:text-base"
                 >
-                  {submitting ? 'Memverifikasi…' : 'Masuk sebagai ' + role.label}
-                  <ArrowRight size={18} />
-                </TouchButton>
+                  <span>{submitting ? 'Memverifikasi…' : `Masuk sebagai ${role.label}`}</span>
+                  <ArrowRight className="size-[18px]" aria-hidden="true" />
+                </button>
               </form>
             </Tabs.Content>
           </Tabs.Root>
-            <div className="mt-6 border-t border-border pt-2 text-center text-sm">
-              <Link to="/transparansi" className="inline-flex min-h-11 items-center gap-2 font-bold text-curvis-blue-deep hover:underline">
-                Lihat papan publik tanpa masuk <ArrowRight size={16} />
-              </Link>
-            </div>
-          </section>
-        </div>
+
+          <div className="mt-6 border-t-[1.4px] border-[#dfeaf3] pt-4 text-center lg:mt-7 lg:pt-5">
+            <Link
+              to="/transparansi"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 text-[0.8125rem] font-bold text-[#2e6fb6] transition-colors hover:text-curvis-ink hover:underline lg:text-[0.9375rem]"
+            >
+              <Globe className="size-[17px] shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Lihat papan publik tanpa masuk</span>
+            </Link>
+          </div>
+        </section>
       </main>
 
-      <p className="site-container relative z-10 py-3 text-center text-xs font-medium text-curvis-footer-ink">
-        © 2026 Curvis
-      </p>
+      <footer className="relative z-10 pt-1 pb-5 text-center lg:pb-6">
+        <p className="text-[0.8125rem] font-semibold text-curvis-ink lg:text-sm">
+          © 2026 Curvis
+        </p>
+      </footer>
     </div>
   )
 }

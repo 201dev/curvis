@@ -1,32 +1,29 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { useMutation } from 'convex/react'
+import { useAction, useMutation } from 'convex/react'
 import {
   AlertTriangle,
   Camera,
+  Check,
   CheckCircle2,
+  ChefHat,
+  ChevronDown,
+  ClipboardCheck,
   CloudUpload,
   Eraser,
   ShieldAlert,
-  ShieldCheck,
   WifiOff,
-  XCircle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { TouchButton } from '@/components/ui'
-import { getConvexErrorMessage } from '@/app/authContext'
+import { extractConvexError, getConvexErrorMessage, useAuth } from '@/app/authContext'
 import { stripExifAndCompressPhoto, type SanitizedPhotoResult } from '@/lib/imagePrivacy'
-
-const PrivacyPhotoBlurEditor = lazy(() =>
-  import('@/components/PrivacyPhotoBlurEditor').then((m) => ({
-    default: m.PrivacyPhotoBlurEditor,
-  })),
-)
+import { useVerifiedPhotoUpload } from '@/lib/useVerifiedPhotoUpload'
 import {
+  clearOfflinePrecheckQueue,
   enqueueOfflinePrecheck,
+  flushOfflinePrecheckQueue,
   loadOfflinePrecheckQueue,
-  removeOfflinePrecheck,
   type QueuedPrecheckItem,
 } from '@/lib/offlinePrecheckQueue'
 import {
@@ -39,6 +36,12 @@ import {
 } from '@/lib/pci'
 import type { CosignerRole, ReportType } from '@/lib/quorum'
 import { cn } from '@/lib/utils'
+
+const PrivacyPhotoBlurEditor = lazy(() =>
+  import('@/components/PrivacyPhotoBlurEditor').then((m) => ({
+    default: m.PrivacyPhotoBlurEditor,
+  })),
+)
 
 interface SafetyChecksState {
   withinTimeWindow: boolean
@@ -68,41 +71,41 @@ const SAFETY_ITEMS: Array<{
 }> = [
   {
     key: 'withinTimeWindow',
-    title: '1. Batas Waktu Aman (≤4 Jam / Label SE 16/2026)',
-    detail: 'Sesuai jendela konsumsi aman sejak selesai masak.',
+    title: 'Batas waktu konsumsi',
+    detail: 'Masih dalam batas waktu pada label.',
   },
   {
     key: 'containerIntactClean',
-    title: '2. Integritas & Kebersihan Wadah Ompreng',
-    detail: 'Wadah utuh, bersih, bebas bocor, benda asing, dan serangga.',
+    title: 'Kondisi wadah',
+    detail: 'Utuh, bersih, dan bebas kebocoran.',
   },
   {
     key: 'colorNormal',
-    title: '3. Warna & Penampilan Normal',
-    detail: 'Tidak kusam, tidak berubah warna, dan tidak berjamur.',
+    title: 'Warna dan tampilan',
+    detail: 'Warna normal dan tidak berjamur.',
   },
   {
     key: 'odorFresh',
-    title: '4. Bau / Aroma Segar',
-    detail: 'Bebas aroma asam, basi, menyengat, atau tengik.',
+    title: 'Aroma',
+    detail: 'Tidak berbau asam, basi, atau tengik.',
   },
   {
     key: 'textureCookedNormal',
-    title: '5. Tekstur & Kematangan Normal',
-    detail: 'Matang merata, tidak berlendir, dan tidak berbusa.',
+    title: 'Tekstur dan kematangan',
+    detail: 'Matang merata dan tidak berlendir.',
   },
   {
     key: 'tasteCheckPassed',
-    title: '6. Uji Cicip Guru (Ken-shoku)',
-    detail: 'Hanya dilakukan setelah indikator #1–#5 lulus pemeriksaan.',
+    title: 'Uji cicip guru',
+    detail: 'Hanya jika lima pemeriksaan awal sesuai.',
   },
 ]
 
 const PROTEIN_OPTIONS: Array<{ value: ProteinLevel; label: string }> = [
-  { value: 'FULL', label: 'Utuh (25)' },
-  { value: 'MINIMAL', label: 'Minim (12)' },
-  { value: 'MISSING', label: 'Kosong (0)' },
-  { value: 'UPF_SUBSTITUTED', label: 'UPF (0)' },
+  { value: 'FULL', label: 'Utuh' },
+  { value: 'MINIMAL', label: 'Minim' },
+  { value: 'MISSING', label: 'Kosong' },
+  { value: 'UPF_SUBSTITUTED', label: 'Olahan (UPF)' },
 ]
 
 const TRI_OPTIONS: Array<{ value: TriComponentLevel; label: string }> = [
@@ -112,9 +115,9 @@ const TRI_OPTIONS: Array<{ value: TriComponentLevel; label: string }> = [
 ]
 
 const FRUIT_OPTIONS: Array<{ value: FruitLevel; label: string }> = [
-  { value: 'FULL', label: 'Buah Segar (10)' },
-  { value: 'MISSING', label: 'Kosong (0)' },
-  { value: 'UPF_SUBSTITUTED', label: 'UPF/Kemasan (0)' },
+  { value: 'FULL', label: 'Segar' },
+  { value: 'MISSING', label: 'Kosong' },
+  { value: 'UPF_SUBSTITUTED', label: 'Kemasan (UPF)' },
 ]
 
 function loadDraft(storageKey: string): DraftPayload | null {
@@ -132,7 +135,8 @@ export function SchoolPrecheckForm({
   mode,
   deliveryId,
   kitchenId,
-  kitchenOptions,
+  kitchenName,
+  recipientCount,
   isTimeExpired = false,
   isBatchLocked = false,
   onSubmitted,
@@ -141,7 +145,9 @@ export function SchoolPrecheckForm({
   mode: 'PASSPORT' | 'UNILATERAL'
   deliveryId?: Id<'batchDeliveries'>
   kitchenId?: Id<'sppgKitchens'>
-  kitchenOptions?: Array<{ _id: Id<'sppgKitchens'>; kitchenCode: string; name: string }>
+  /** Display only: the server pins a self-check to the school's assigned kitchen. */
+  kitchenName?: string
+  recipientCount?: number
   isTimeExpired?: boolean
   isBatchLocked?: boolean
   onSubmitted?: (result: {
@@ -151,16 +157,15 @@ export function SchoolPrecheckForm({
     batchStatus: string | null
   }) => void
 }) {
-  const generateUploadUrl = useMutation(api.media.generateUploadUrl)
-  const verifyUploadedPhoto = useMutation(api.media.verifyUploadedPhoto)
+  const { uploadSanitized } = useVerifiedPhotoUpload()
   const submitPrecheck = useMutation(api.prechecks.submitPrecheck)
+  const loginCosigner = useAction(api.auth.loginSchoolPic)
+  const logoutCosigner = useMutation(api.auth.logout)
+  const { user } = useAuth()
 
   const draftKey = `curvis_precheck_draft_v1:${mode}:${deliveryId ?? kitchenId ?? 'unilateral'}`
   const [initialDraft] = useState<DraftPayload | null>(() => loadDraft(draftKey))
 
-  const [selectedKitchenId, setSelectedKitchenId] = useState<Id<'sppgKitchens'> | ''>(
-    kitchenId ?? kitchenOptions?.[0]?._id ?? '',
-  )
 
   const [safetyChecks, setSafetyChecks] = useState<SafetyChecksState>(() => {
     if (initialDraft) {
@@ -191,9 +196,8 @@ export function SchoolPrecheckForm({
   const [affectedCount, setAffectedCount] = useState<string>(
     () => initialDraft?.affectedCount ?? '',
   )
-  const [cosignedByRole, setCosignedByRole] = useState<'' | CosignerRole>(
-    () => initialDraft?.cosignedByRole ?? '',
-  )
+  const [cosignedByRole, setCosignedByRole] = useState<'' | CosignerRole>('')
+  const [cosignerPin, setCosignerPin] = useState('')
   const [sampleSecured, setSampleSecured] = useState<boolean>(
     () => initialDraft?.sampleSecured ?? false,
   )
@@ -225,17 +229,15 @@ export function SchoolPrecheckForm({
 
   const flushOfflineQueue = useCallback(async () => {
     if (flushingRef.current) return
-    const pending = loadOfflinePrecheckQueue()
-    if (pending.length === 0) return
+    if (loadOfflinePrecheckQueue().length === 0) return
 
     flushingRef.current = true
     setSyncingQueue(true)
-    let syncedCount = 0
 
     try {
-      for (const item of pending) {
-        try {
-          const res = await submitPrecheck({
+      const result = await flushOfflinePrecheckQueue(
+        (item) =>
+          submitPrecheck({
             sessionToken,
             mode: item.mode,
             deliveryId: item.deliveryId as Id<'batchDeliveries'> | undefined,
@@ -248,40 +250,76 @@ export function SchoolPrecheckForm({
             actualPhotoId: item.actualPhotoId as Id<'_storage'> | undefined,
             photoSha256: item.photoSha256,
             sampleSecured: item.sampleSecured,
-            cosignedByRole: item.cosignedByRole,
+            cosignedByRole: undefined,
             legalAttested: item.legalAttested,
-          })
-          const nextQueue = removeOfflinePrecheck(item.id)
-          setQueuedItems(nextQueue)
+          }),
+        {
+          classifyError: (err) =>
+            extractConvexError(err, 'Sebagian draf luring belum dapat dikirim.'),
+          onQueueChange: setQueuedItems,
+          onItemSynced: (item, res) => {
+            try {
+              window.localStorage.removeItem(item.draftKey)
+            } catch {
+              // Ignore cleanup failure
+            }
+            if (item.deliveryId === deliveryId) {
+              onSubmitted?.({
+                decision: res.decision,
+                pciScore: res.pciScore,
+                holdStage: res.holdStage,
+                batchStatus: res.batchStatus,
+              })
+            }
+          },
+        },
+      )
+
+      if (result.droppedItems.length > 0) {
+        for (const dropped of result.droppedItems) {
           try {
-            window.localStorage.removeItem(item.draftKey)
+            window.localStorage.removeItem(dropped.item.draftKey)
           } catch {
             // Ignore cleanup failure
           }
-          syncedCount += 1
-          if (item.deliveryId === deliveryId) {
-            onSubmitted?.({
-              decision: res.decision,
-              pciScore: res.pciScore,
-              holdStage: res.holdStage,
-              batchStatus: res.batchStatus,
-            })
-          }
-        } catch (err) {
-          const msg = getConvexErrorMessage(err, 'Sebagian draf luring belum dapat dikirim.')
-          toast.error(msg)
-          break
         }
+        toast.warning('Draf luring kedaluwarsa dilewati', {
+          description:
+            result.droppedItems.length === 1
+              ? result.droppedItems[0]!.reason
+              : `${result.droppedItems.length} draf ditolak server dan dihapus dari antrean agar draf lain tetap terkirim.`,
+        })
       }
 
-      if (syncedCount > 0) {
-        toast.success(`${syncedCount} draf pemeriksaan luring berhasil dikirim otomatis.`)
+      if (result.stoppedByTransientError) {
+        toast.error('Sinkronisasi tertunda', { description: result.stoppedByTransientError })
+      }
+
+      if (result.syncedCount > 0) {
+        toast.success('Draf luring tersinkronisasi', {
+          description: `${result.syncedCount} pemeriksaan berhasil dikirim otomatis.`,
+        })
       }
     } finally {
       flushingRef.current = false
       setSyncingQueue(false)
     }
   }, [deliveryId, onSubmitted, sessionToken, submitPrecheck])
+
+  const handleClearOfflineQueue = useCallback(() => {
+    const items = loadOfflinePrecheckQueue()
+    for (const item of items) {
+      try {
+        window.localStorage.removeItem(item.draftKey)
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
+    setQueuedItems(clearOfflinePrecheckQueue())
+    toast.info('Antrean luring dibersihkan', {
+      description: 'Draf pemeriksaan yang menunggu sinkronisasi telah dibuang.',
+    })
+  }, [])
 
   useEffect(() => {
     const onOnline = () => {
@@ -312,7 +350,6 @@ export function SchoolPrecheckForm({
     }
   }, [flushOfflineQueue])
 
-  // Persist form draft locally for offline resilience
   useEffect(() => {
     const payload: DraftPayload = {
       safetyChecks,
@@ -357,6 +394,15 @@ export function SchoolPrecheckForm({
     effectiveSafety.textureCookedNormal
 
   const allSixPassed = priorFivePassed && effectiveSafety.tasteCheckPassed
+  const passedCount = [
+    effectiveSafety.withinTimeWindow,
+    effectiveSafety.containerIntactClean,
+    effectiveSafety.colorNormal,
+    effectiveSafety.odorFresh,
+    effectiveSafety.textureCookedNormal,
+    priorFivePassed && effectiveSafety.tasteCheckPassed,
+  ].filter(Boolean).length
+
   const pci = computePci(pciBreakdown)
 
   const derivedDecision: 'PASS' | 'WARN' | 'ANOMALY' =
@@ -385,7 +431,6 @@ export function SchoolPrecheckForm({
     setSafetyChecks((prev) => {
       const nextVal = !prev[key]
       const next = { ...prev, [key]: nextVal }
-      // Auto-disable Ken-shoku taste check if any of #1-#5 fails
       if (
         !next.withinTimeWindow ||
         !next.containerIntactClean ||
@@ -400,36 +445,15 @@ export function SchoolPrecheckForm({
   }
 
   async function uploadSanitizedResult(meta: SanitizedPhotoResult) {
-    const uploadUrl = await generateUploadUrl({ sessionToken })
-    const res = await fetch(uploadUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': meta.contentType },
-      body: meta.blob,
-    })
-    if (!res.ok) throw new Error('Gagal mengunggah foto porsi ke server.')
-    const data = (await res.json()) as { storageId?: Id<'_storage'> }
-    if (!data.storageId) throw new Error('ID penyimpanan foto tidak tersedia.')
-
-    await verifyUploadedPhoto({
-      sessionToken,
-      storageId: data.storageId,
-      clientSha256: meta.sha256Hex,
-      exifStripped: meta.exifStripped,
-      width: meta.width,
-      height: meta.height,
-    })
+    const uploaded = await uploadSanitized(meta, sessionToken)
 
     setPhoto((prev) => {
       if (prev) URL.revokeObjectURL(prev.previewUrl)
-      return {
-        storageId: data.storageId!,
-        previewUrl: URL.createObjectURL(meta.blob),
-        meta,
-      }
+      return uploaded
     })
-    toast.success(
-      `Foto ompreng siap (${Math.round(meta.sizeBytes / 1024)} KB · metadata dihapus).`,
-    )
+    toast.success('Foto porsi siap', {
+      description: `${Math.round(meta.sizeBytes / 1024)} KB · Metadata lokasi dihapus.`,
+    })
   }
 
   async function handlePhotoUpload(event: ChangeEvent<HTMLInputElement>) {
@@ -444,7 +468,7 @@ export function SchoolPrecheckForm({
     } catch (err) {
       const msg = getConvexErrorMessage(err, 'Gagal memproses foto porsi.')
       setFormError(msg)
-      toast.error(msg)
+      toast.error('Gagal mengunggah foto', { description: msg })
     } finally {
       setUploadingPhoto(false)
       event.target.value = ''
@@ -467,13 +491,13 @@ export function SchoolPrecheckForm({
 
     if (photo && !noChildFaceConfirmed) {
       setFormError(
-        'Konfirmasi bahwa foto hanya menampilkan ompreng tanpa wajah atau identitas siswa (UU PDP).',
+        'Konfirmasi bahwa foto hanya menampilkan ompreng tanpa wajah atau identitas siswa.',
       )
       return
     }
 
     if (!legalAttested) {
-      setFormError('Centang pernyataan pemeriksaan beritikad baik sebelum mengirim laporan.')
+      setFormError('Centang pernyataan pemeriksaan objektif sebelum menyimpan hasil.')
       return
     }
 
@@ -493,6 +517,10 @@ export function SchoolPrecheckForm({
     }
 
     if (!isOnline) {
+      if (cosignedByRole) {
+        setFormError('Persetujuan pendamping memerlukan koneksi internet.')
+        return
+      }
       const nextQueue = enqueueOfflinePrecheck({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         queuedAt: Date.now(),
@@ -500,7 +528,7 @@ export function SchoolPrecheckForm({
         mode,
         deliveryId: mode === 'PASSPORT' ? deliveryId : undefined,
         kitchenId:
-          mode === 'UNILATERAL' ? ((selectedKitchenId || kitchenId) ?? undefined) : undefined,
+          mode === 'UNILATERAL' ? kitchenId : undefined,
         safetyChecks: normalizedSafety,
         pciBreakdown,
         decision: derivedDecision,
@@ -513,21 +541,28 @@ export function SchoolPrecheckForm({
         legalAttested,
       })
       setQueuedItems(nextQueue)
-      toast.info(
-        'Laporan disimpan di antrean luring dan akan dikirim otomatis saat koneksi kembali.',
-      )
+      toast.info('Disimpan di antrean luring', {
+        description: 'Laporan akan terkirim otomatis saat koneksi kembali.',
+      })
       return
     }
 
     setSubmitting(true)
+    let cosignerSessionToken: string | undefined
     try {
+      if (cosignedByRole) {
+        if (!user?.schoolId || !cosignerPin) throw new Error('Masukkan PIN pendamping.')
+        cosignerSessionToken = (
+          await loginCosigner({ schoolId: user.schoolId, pin: cosignerPin })
+        ).sessionToken
+      }
       const res = await submitPrecheck({
         sessionToken,
         mode,
         deliveryId: mode === 'PASSPORT' ? deliveryId : undefined,
         kitchenId:
           mode === 'UNILATERAL'
-            ? ((selectedKitchenId || kitchenId) as Id<'sppgKitchens'> | undefined)
+            ? kitchenId
             : undefined,
         safetyChecks: normalizedSafety,
         pciBreakdown,
@@ -538,6 +573,7 @@ export function SchoolPrecheckForm({
         photoSha256: photo?.meta.sha256Hex,
         sampleSecured,
         cosignedByRole: cosignedByRole || undefined,
+        cosignerSessionToken,
         legalAttested,
       })
 
@@ -548,15 +584,17 @@ export function SchoolPrecheckForm({
       }
 
       if (res.holdStage === 'PRECAUTIONARY_HOLD') {
-        toast.error(
-          'Penundaan Distribusi Sementara aktif untuk seluruh sekolah penerima batch ini.',
-        )
+        toast.error('Penundaan distribusi aktif', {
+          description: 'Seluruh sekolah penerima batch ini menerima peringatan tahan ompreng.',
+        })
       } else if (res.holdStage === 'LOCAL_HOLD') {
-        toast.warning(
-          'Penahanan lokal tercatat. Amankan 1 ompreng sampel; notifikasi internal dikirim ke sekolah serumpun.',
-        )
+        toast.warning('Penahanan lokal tercatat', {
+          description: 'Amankan 1 ompreng sampel; notifikasi internal dikirim ke sekolah serumpun.',
+        })
       } else {
-        toast.success(`Pemeriksaan tersimpan (Skor PCI ${res.pciScore}/100).`)
+        toast.success('Hasil SajiCheck tersimpan', {
+          description: `Skor kelengkapan porsi PCI ${res.pciScore}/100.`,
+        })
       }
 
       onSubmitted?.({
@@ -568,8 +606,12 @@ export function SchoolPrecheckForm({
     } catch (err) {
       const msg = getConvexErrorMessage(err, 'Gagal mengirim hasil pemeriksaan.')
       setFormError(msg)
-      toast.error(msg)
+      toast.error('Gagal menyimpan pemeriksaan', { description: msg })
     } finally {
+      if (cosignerSessionToken) {
+        await logoutCosigner({ sessionToken: cosignerSessionToken }).catch(() => {})
+      }
+      setCosignerPin('')
       setSubmitting(false)
     }
   }
@@ -579,12 +621,12 @@ export function SchoolPrecheckForm({
       {!isOnline && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-caution-border bg-caution-bg p-3.5 text-xs text-caution"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#f4deb1] bg-[#fff8eb] px-4 py-3.5 text-xs font-medium text-[#9a550c]"
         >
-          <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
+          <WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            Perangkat sedang luring. Anda tetap dapat menekan kirim — laporan akan masuk ke antrean
-            lokal dan terkirim otomatis begitu koneksi kembali.
+            Perangkat sedang luring. Laporan tetap bisa disimpan ke antrean lokal dan terkirim
+            otomatis saat koneksi kembali.
           </span>
         </div>
       )}
@@ -592,171 +634,132 @@ export function SchoolPrecheckForm({
       {queuedItems.length > 0 && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-safe-border bg-safe-bg p-3.5 text-xs text-safe"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#cdebd8] bg-[#edf9f2] px-4 py-3.5 text-xs font-semibold text-[#147a55]"
         >
-          <span className="inline-flex items-center gap-2 font-semibold">
-            <CloudUpload className="h-4 w-4 shrink-0" />
+          <span className="inline-flex items-center gap-2">
+            <CloudUpload className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               {queuedItems.length} laporan pemeriksaan menunggu sinkronisasi luring
-              {syncingQueue ? ' (sedang mengirim...)' : '.'}
+              {syncingQueue ? ' (sedang mengirim…)' : '.'}
             </span>
           </span>
-          {isOnline && (
+          <div className="flex flex-wrap items-center gap-2">
+            {isOnline && (
+              <button
+                type="button"
+                disabled={syncingQueue}
+                onClick={() => void flushOfflineQueue()}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#148a60] px-3.5 font-bold text-white hover:opacity-95 disabled:opacity-50"
+              >
+                <span>{syncingQueue ? 'Menyinkronkan…' : 'Kirim sekarang'}</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={syncingQueue}
-              onClick={() => void flushOfflineQueue()}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-safe px-3 font-bold text-white hover:opacity-95 disabled:opacity-50"
+              onClick={handleClearOfflineQueue}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#b7dfc8] bg-white px-3 font-bold text-[#147a55] hover:bg-[#f6fcf8] disabled:opacity-50"
             >
-              <span>{syncingQueue ? 'Menyinkronkan...' : 'Kirim Sekarang'}</span>
+              <span>Buang antrean</span>
             </button>
-          )}
+          </div>
         </div>
       )}
 
+      {/* Top Origin Card (UNILATERAL / Cek mandiri) */}
       {mode === 'UNILATERAL' && (
-        <div className="portal-panel space-y-3 p-4 sm:p-6">
-          {kitchenOptions && kitchenOptions.length > 0 && (
-            <div>
-              <label htmlFor="unilateral-kitchen" className="block text-xs font-bold text-primary">
-                Dapur pengirim
-              </label>
-              <select
-                id="unilateral-kitchen"
-                value={selectedKitchenId}
-                onChange={(e) => setSelectedKitchenId(e.target.value as Id<'sppgKitchens'>)}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm"
-              >
-                {kitchenOptions.map((k) => (
-                  <option key={k._id} value={k._id}>
-                    {k.kitchenCode} · {k.name}
-                  </option>
-                ))}
-              </select>
+        <section className="portal-panel grid gap-4 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-0 lg:divide-x lg:divide-[#e6eff7]">
+          <div className="lg:pr-7">
+            <p className="block text-xs font-extrabold text-curvis-ink">Dapur pengirim</p>
+            <div className="relative mt-2">
+              <ChefHat
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#429be8]"
+                aria-hidden="true"
+              />
+              <p className="flex min-h-12 items-center rounded-[0.875rem] border border-[#d6e4f1] bg-[#f5faff] pr-3 pl-10 text-sm font-bold text-curvis-ink">
+                {kitchenName ?? 'Dapur yang melayani sekolah ini'}
+              </p>
             </div>
-          )}
+          </div>
 
-          <label className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border border-caution-border bg-caution-bg/70 p-3 text-xs text-foreground">
-            <input
-              type="checkbox"
-              checked={noTimeLabel}
-              onChange={(e) => handleToggleNoTimeLabel(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-primary"
-            />
-            <span>
-              <strong className="text-caution">Tanpa Label Waktu SE BGN 16/2026:</strong> Centang
-              bila wadah ompreng tidak mencantumkan jam selesai masak / batas konsumsi fisik. Sistem
-              otomatis menandai ketidaksesuaian batas waktu dan kelengkapan label.
-            </span>
-          </label>
-        </div>
+          <div className="lg:pl-7">
+            <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed font-medium text-[#4a627a]">
+              <input
+                type="checkbox"
+                checked={noTimeLabel}
+                onChange={(e) => handleToggleNoTimeLabel(e.target.checked)}
+                className="mt-1 h-5 w-5 shrink-0 rounded-md border-[#c5d7e8] accent-[#216fc5]"
+              />
+              <span>
+                Wadah tidak mencantumkan jam selesai masak atau batas konsumsi.
+              </span>
+            </label>
+          </div>
+        </section>
       )}
 
-      {/* Instrumen 1: SajiCheck 15 Detik (Exception-First, Default PASS) */}
-      <section className="portal-panel p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-safe">
-              01 · SajiCheck
-            </p>
-            <h3 className="mt-1 text-lg font-extrabold text-primary">
+      {/* 2-Column Middle Grid: Keamanan makanan + Kelengkapan porsi */}
+      <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+        {/* Card Left: Keamanan makanan */}
+        <section className="portal-panel p-5 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-lg font-extrabold tracking-tight text-curvis-ink">
               Keamanan makanan
             </h3>
+            <span
+              className={cn(
+                'tabular-data rounded-full px-3 py-1 text-xs font-extrabold',
+                allSixPassed
+                  ? 'bg-[#e8f8ef] text-[#147a55]'
+                  : 'bg-[#fef0f0] text-[#c93636]',
+              )}
+            >
+              {passedCount}/6 sesuai
+            </span>
           </div>
-          <span
-            className={cn(
-              'rounded-full px-3 py-1 text-xs font-bold',
-              allSixPassed
-                ? 'border border-safe-border bg-safe-bg text-safe'
-                : 'border border-critical-border bg-critical-bg text-critical',
-            )}
+
+          {/* Segmented control: Pemeriksaan fisik / Keluhan siswa */}
+          <div
+            role="group"
+            aria-label="Jenis laporan"
+            className="mt-4 grid grid-cols-2 gap-1.5 rounded-2xl bg-[#eaf4fd] p-1.5"
           >
-            {allSixPassed ? '6/6 Indikator Aman' : 'Indikasi Anomali Terdeteksi'}
-          </span>
-        </div>
-
-        <p className="mt-1 text-xs text-muted-foreground">
-          Periksa keenam indikator. Ketuk yang tidak sesuai untuk menandai anomali.
-        </p>
-
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {SAFETY_ITEMS.map((item) => {
-            const passed =
-              item.key === 'tasteCheckPassed'
-                ? priorFivePassed && effectiveSafety.tasteCheckPassed
-                : effectiveSafety[item.key]
-            const disabled =
-              (item.key === 'withinTimeWindow' && effectiveTimeExpired) ||
-              (item.key === 'tasteCheckPassed' && !priorFivePassed)
-
-            return (
-              <button
-                key={item.key}
-                type="button"
-                role="switch"
-                aria-checked={passed}
-                disabled={disabled}
-                onClick={() => toggleSafetyItem(item.key)}
-                className={cn(
-                  'flex min-h-14 w-full items-start gap-3 rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-70',
-                  passed
-                    ? 'border-safe-border bg-safe-bg/60'
-                    : 'border-critical-border bg-critical-bg/80',
-                )}
-              >
-                {passed ? (
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-safe" />
-                ) : (
-                  <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-critical" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-primary sm:text-sm">{item.title}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{item.detail}</p>
-                </div>
-                <span
+            {(
+              [
+                { value: 'ORGANOLEPTIC', label: 'Pemeriksaan fisik' },
+                { value: 'SYMPTOMATIC', label: 'Keluhan siswa' },
+              ] as const
+            ).map((opt) => {
+              const active = reportType === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setReportType(opt.value)}
                   className={cn(
-                    'shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold',
-                    passed ? 'bg-safe text-white' : 'bg-critical text-white',
+                    'min-h-11 rounded-xl px-3 text-xs font-extrabold transition-all sm:text-sm',
+                    active
+                      ? opt.value === 'SYMPTOMATIC'
+                        ? 'bg-white text-[#c93636] shadow-[0_2px_0_#f2cccc]'
+                        : 'bg-white text-[#216fc5] shadow-[0_2px_0_#c6e1f7]'
+                      : 'text-[#4e647c] hover:text-curvis-ink',
                   )}
                 >
-                  {passed ? 'AMAN' : 'ANOMALI'}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Anomaly / Clinical Override panel */}
-        <div className="mt-4 space-y-3 rounded-xl border border-border bg-background p-3.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-primary">Jenis Laporan:</span>
-            {(['ORGANOLEPTIC', 'SYMPTOMATIC'] as const).map((type) => (
-              <button
-                key={type}
-                type="button"
-                aria-pressed={reportType === type}
-                onClick={() => setReportType(type)}
-                className={cn(
-                  'min-h-10 rounded-lg border px-3 text-xs font-semibold transition',
-                  reportType === type
-                    ? type === 'SYMPTOMATIC'
-                      ? 'border-critical bg-critical-bg text-critical'
-                      : 'portal-choice-active'
-                    : 'border-border bg-card text-muted-foreground',
-                )}
-              >
-                {type === 'ORGANOLEPTIC'
-                  ? 'Pemeriksaan Fisik / Organoleptik'
-                  : 'Keluhan Gejala Klinis Siswa'}
-              </button>
-            ))}
+                  {opt.label}
+                </button>
+              )
+            })}
           </div>
 
-          {reportType === 'SYMPTOMATIC' && (
-            <div className="grid gap-3 rounded-xl border border-critical-border bg-critical-bg/60 p-3 sm:grid-cols-2">
+          {/* Clinical override inputs when SYMPTOMATIC */}
+          {(reportType === 'SYMPTOMATIC' ||
+            (derivedDecision === 'ANOMALY' && recipientCount === 1)) && (
+            <div className="mt-4 grid gap-3 rounded-2xl border border-[#f5cccc] bg-[#fef4f4] p-4 sm:grid-cols-2">
+              {reportType === 'SYMPTOMATIC' && (
               <div>
-                <label htmlFor="affected-count" className="block text-xs font-bold text-critical">
-                  Jumlah Agregat Siswa Bergejala (Tanpa Nama/NISN) *
+                <label htmlFor="affected-count" className="block text-xs font-extrabold text-[#b91c1c]">
+                  Jumlah siswa bergejala *
                 </label>
                 <input
                   id="affected-count"
@@ -766,37 +769,105 @@ export function SchoolPrecheckForm({
                   value={affectedCount}
                   onChange={(e) => setAffectedCount(e.target.value)}
                   placeholder="Contoh: 2"
-                  className="tabular-data mt-1 min-h-11 w-full rounded-xl border border-critical-border bg-card px-3 text-sm font-bold"
+                  className="tabular-data mt-1.5 min-h-11 w-full px-3 text-sm font-bold"
                 />
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Sesuai UU PDP, hanya angka agregat yang dicatat — dilarang mengisi identitas anak.
+                <p className="mt-1 text-[11px] font-medium text-[#7f4646]">
+                  Isi angka agregat saja, tanpa nama atau NISN.
                 </p>
               </div>
-              <div>
-                <label htmlFor="cosign-role" className="block text-xs font-bold text-critical">
-                  Verifikasi Ganda (Permenkes No. 2/2013)
+              )}
+              <div className={reportType === 'SYMPTOMATIC' ? undefined : 'sm:col-span-2'}>
+                <label htmlFor="cosign-role" className="block text-xs font-extrabold text-[#b91c1c]">
+                  Verifikasi ganda (opsional)
                 </label>
                 <select
                   id="cosign-role"
                   value={cosignedByRole}
                   onChange={(e) => setCosignedByRole(e.target.value as '' | CosignerRole)}
-                  className="mt-1 min-h-11 w-full rounded-xl border border-critical-border bg-card px-3 text-sm"
+                  className="mt-1.5 min-h-11 w-full px-3 text-sm"
                 >
                   <option value="">Belum ada persetujuan ganda</option>
                   <option value="KEPALA_SEKOLAH">Disetujui Kepala Sekolah</option>
                   <option value="PUSKESMAS">Disetujui Petugas Puskesmas</option>
                 </select>
+                {cosignedByRole && (
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={cosignerPin}
+                    onChange={(e) => setCosignerPin(e.target.value)}
+                    placeholder="PIN pendamping"
+                    aria-label="PIN pendamping"
+                    className="mt-2 min-h-11 w-full px-3 text-sm"
+                  />
+                )}
               </div>
             </div>
           )}
 
+          <p className="mt-4 text-xs font-medium text-[#647a91]">
+            Matikan indikator yang tidak sesuai.
+          </p>
+
+          {/* 6 Switch Rows */}
+          <div className="mt-2 divide-y divide-[#eaf1f8]">
+            {SAFETY_ITEMS.map((item) => {
+              const passed =
+                item.key === 'tasteCheckPassed'
+                  ? priorFivePassed && effectiveSafety.tasteCheckPassed
+                  : effectiveSafety[item.key]
+              const disabled =
+                (item.key === 'withinTimeWindow' && effectiveTimeExpired) ||
+                (item.key === 'tasteCheckPassed' && !priorFivePassed)
+
+              return (
+                <div
+                  key={item.key}
+                  className="flex items-center justify-between gap-4 py-3.5 first:pt-2 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-curvis-ink">{item.title}</p>
+                    <p className="mt-0.5 text-xs font-medium text-[#647a91]">{item.detail}</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={passed}
+                    aria-label={item.title}
+                    disabled={disabled}
+                    onClick={() => toggleSafetyItem(item.key)}
+                    className={cn(
+                      'relative inline-flex !min-h-8 h-8 w-[3.25rem] shrink-0 items-center rounded-full p-1 transition-colors disabled:cursor-not-allowed disabled:opacity-55',
+                      passed ? 'bg-[#13986b]' : 'bg-[#d94b4b]',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-xs transition-transform',
+                        passed ? 'translate-x-5 text-[#13986b]' : 'translate-x-0 text-[#d94b4b]',
+                      )}
+                    >
+                      {passed ? (
+                        <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
+                      ) : (
+                        <span className="h-2 w-2 rounded-full bg-current" aria-hidden="true" />
+                      )}
+                    </span>
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+
           {derivedDecision === 'ANOMALY' && (
-            <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-xs font-medium text-foreground">
+            <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[#f5cccc] bg-[#fef4f4] p-3.5 text-xs leading-relaxed font-semibold text-[#9b2c2c]">
               <input
                 type="checkbox"
                 checked={sampleSecured}
                 onChange={(e) => setSampleSecured(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-primary"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#c93636]"
               />
               <span>
                 1 ompreng sampel telah dipisahkan dan diamankan di sekolah untuk verifikasi
@@ -804,305 +875,444 @@ export function SchoolPrecheckForm({
               </span>
             </label>
           )}
-        </div>
-      </section>
+        </section>
 
-      {/* Instrumen 2: Portion Compliance Index (PCI 0-100%) */}
-      <section className="portal-panel p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-primary">
-              02 · Skor PCI
-            </p>
-            <h3 className="mt-1 text-lg font-extrabold text-primary">
-              Kelengkapan lima komponen porsi
+        {/* Card Right: Kelengkapan porsi (PCI 0-100) */}
+        <section className="portal-panel p-5 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-lg font-extrabold tracking-tight text-curvis-ink">
+              Kelengkapan porsi
             </h3>
-          </div>
-          <div
-            className={cn(
-              'tabular-data rounded-xl border px-3 py-1.5 text-right',
-              pci.band === 'COMPLIANT'
-                ? 'border-safe-border bg-safe-bg text-safe'
-                : pci.band === 'NEEDS_REVIEW'
-                  ? 'border-caution-border bg-caution-bg text-caution'
-                  : 'border-critical-border bg-critical-bg text-critical',
-            )}
-          >
-            <p className="font-mono text-lg font-bold leading-none">{pci.score}/100</p>
-            <p className="mt-0.5 text-[10px] font-bold">{pci.label}</p>
-          </div>
-        </div>
-
-        <div className="mt-4 space-y-3.5">
-          <div>
-            <p className="text-xs font-bold text-primary">1. Lauk Hewani (Bobot 25)</p>
-            <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {PROTEIN_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={pciBreakdown.animalProtein === opt.value}
-                  onClick={() => setPciBreakdown((p) => ({ ...p, animalProtein: opt.value }))}
-                  className={cn(
-                    'min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition',
-                    pciBreakdown.animalProtein === opt.value
-                      ? 'portal-choice-active'
-                      : 'border-border bg-background text-foreground hover:bg-secondary',
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <span
+              className={cn(
+                'tabular-data rounded-full px-3 py-1 text-xs font-extrabold',
+                pci.band === 'COMPLIANT'
+                  ? 'bg-[#e8f8ef] text-[#147a55]'
+                  : pci.band === 'NEEDS_REVIEW'
+                    ? 'bg-[#fff6e5] text-[#b45309]'
+                    : 'bg-[#fef0f0] text-[#c93636]',
+              )}
+            >
+              PCI {pci.score}/100
+            </span>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            {(
-              [
-                { key: 'staple', label: '2. Makanan Pokok (15)' },
-                { key: 'vegetable', label: '3. Sayur (15)' },
-                { key: 'plantProtein', label: '4. Lauk Nabati (10)' },
-              ] as const
-            ).map(({ key, label }) => (
-              <div key={key}>
-                <p className="text-xs font-bold text-primary">{label}</p>
-                <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-                  {TRI_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      aria-pressed={pciBreakdown[key] === opt.value}
-                      onClick={() => setPciBreakdown((p) => ({ ...p, [key]: opt.value }))}
-                      className={cn(
-                        'min-h-11 rounded-xl border px-2 text-xs font-semibold transition',
-                        pciBreakdown[key] === opt.value
-                          ? 'portal-choice-active'
-                          : 'border-border bg-background text-foreground hover:bg-secondary',
-                      )}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+          <div className="mt-4 space-y-3.5">
+            {/* 1. Lauk hewani */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#fff4ee]">
+                  <img
+                    src="/illustrations/food-animal-protein.svg"
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="h-8 w-8 object-contain"
+                  />
+                </span>
+                <label htmlFor="pci-animal" className="text-sm font-extrabold text-curvis-ink">
+                  Lauk hewani
+                </label>
               </div>
-            ))}
-          </div>
-
-          <div>
-            <p className="text-xs font-bold text-primary">5. Buah Segar Non-UPF (Bobot 10)</p>
-            <div className="mt-1.5 grid grid-cols-3 gap-2">
-              {FRUIT_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={pciBreakdown.fruit === opt.value}
-                  onClick={() => setPciBreakdown((p) => ({ ...p, fruit: opt.value }))}
-                  className={cn(
-                    'min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition',
-                    pciBreakdown.fruit === opt.value
-                      ? 'portal-choice-active'
-                      : 'border-border bg-background text-foreground hover:bg-secondary',
-                  )}
+              <div className="relative w-36 shrink-0 sm:w-44">
+                <select
+                  id="pci-animal"
+                  value={pciBreakdown.animalProtein}
+                  onChange={(e) =>
+                    setPciBreakdown((p) => ({
+                      ...p,
+                      animalProtein: e.target.value as ProteinLevel,
+                    }))
+                  }
+                  className="min-h-11 w-full appearance-none pr-9 pl-3.5 text-sm font-bold text-curvis-ink"
                 >
-                  {opt.label}
-                </button>
-              ))}
+                  {PROTEIN_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#5c748d]"
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
+
+            {/* 2. Makanan pokok */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#eef7ff]">
+                  <img
+                    src="/illustrations/food-staple-carb.svg"
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="h-8 w-8 object-contain"
+                  />
+                </span>
+                <label htmlFor="pci-staple" className="text-sm font-extrabold text-curvis-ink">
+                  Makanan pokok
+                </label>
+              </div>
+              <div className="relative w-36 shrink-0 sm:w-44">
+                <select
+                  id="pci-staple"
+                  value={pciBreakdown.staple}
+                  onChange={(e) =>
+                    setPciBreakdown((p) => ({
+                      ...p,
+                      staple: e.target.value as TriComponentLevel,
+                    }))
+                  }
+                  className="min-h-11 w-full appearance-none pr-9 pl-3.5 text-sm font-bold text-curvis-ink"
+                >
+                  {TRI_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#5c748d]"
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
+
+            {/* 3. Sayur */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#eef9f0]">
+                  <img
+                    src="/illustrations/food-vegetable.svg"
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="h-8 w-8 object-contain"
+                  />
+                </span>
+                <label htmlFor="pci-veg" className="text-sm font-extrabold text-curvis-ink">
+                  Sayur
+                </label>
+              </div>
+              <div className="relative w-36 shrink-0 sm:w-44">
+                <select
+                  id="pci-veg"
+                  value={pciBreakdown.vegetable}
+                  onChange={(e) =>
+                    setPciBreakdown((p) => ({
+                      ...p,
+                      vegetable: e.target.value as TriComponentLevel,
+                    }))
+                  }
+                  className="min-h-11 w-full appearance-none pr-9 pl-3.5 text-sm font-bold text-curvis-ink"
+                >
+                  {TRI_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#5c748d]"
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
+
+            {/* 4. Lauk nabati */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#fff8e8]">
+                  <img
+                    src="/illustrations/food-plant-protein.svg"
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="h-8 w-8 object-contain"
+                  />
+                </span>
+                <label htmlFor="pci-plant" className="text-sm font-extrabold text-curvis-ink">
+                  Lauk nabati
+                </label>
+              </div>
+              <div className="relative w-36 shrink-0 sm:w-44">
+                <select
+                  id="pci-plant"
+                  value={pciBreakdown.plantProtein}
+                  onChange={(e) =>
+                    setPciBreakdown((p) => ({
+                      ...p,
+                      plantProtein: e.target.value as TriComponentLevel,
+                    }))
+                  }
+                  className="min-h-11 w-full appearance-none pr-9 pl-3.5 text-sm font-bold text-curvis-ink"
+                >
+                  {TRI_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#5c748d]"
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
+
+            {/* 5. Buah */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#fff3ec]">
+                  <img
+                    src="/illustrations/food-fruit.svg"
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="h-8 w-8 object-contain"
+                  />
+                </span>
+                <label htmlFor="pci-fruit" className="text-sm font-extrabold text-curvis-ink">
+                  Buah
+                </label>
+              </div>
+              <div className="relative w-36 shrink-0 sm:w-44">
+                <select
+                  id="pci-fruit"
+                  value={pciBreakdown.fruit}
+                  onChange={(e) =>
+                    setPciBreakdown((p) => ({
+                      ...p,
+                      fruit: e.target.value as FruitLevel,
+                    }))
+                  }
+                  className="min-h-11 w-full appearance-none pr-9 pl-3.5 text-sm font-bold text-curvis-ink"
+                >
+                  {FRUIT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#5c748d]"
+                  aria-hidden="true"
+                />
+              </div>
             </div>
           </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <label className="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background p-3 text-xs font-semibold text-primary">
+          <div className="mt-6 space-y-3 border-t border-[#eaf1f8] pt-5">
+            <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-curvis-ink">
               <input
                 type="checkbox"
                 checked={pciBreakdown.menuMatchesPlan}
                 onChange={(e) =>
                   setPciBreakdown((p) => ({ ...p, menuMatchesPlan: e.target.checked }))
                 }
-                className="h-4 w-4 accent-primary"
+                className="h-5 w-5 shrink-0 rounded-md border-[#c5d7e8] accent-[#216fc5]"
               />
-              <span>Menu riil sesuai rencana Janji vs. Saji (15 poin)</span>
+              <span>Menu sesuai rencana.</span>
             </label>
-            <label className="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background p-3 text-xs font-semibold text-primary">
+            <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-curvis-ink">
               <input
                 type="checkbox"
                 checked={pciBreakdown.quotaAndLabelComplete}
                 onChange={(e) =>
                   setPciBreakdown((p) => ({ ...p, quotaAndLabelComplete: e.target.checked }))
                 }
-                className="h-4 w-4 accent-primary"
+                className="h-5 w-5 shrink-0 rounded-md border-[#c5d7e8] accent-[#216fc5]"
               />
-              <span>Kuota porsi &amp; label waktu/alergen lengkap (10 poin)</span>
+              <span>Jumlah porsi sesuai. Label waktu dan alergen lengkap.</span>
             </label>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
-      {/* Foto Bukti Ompreng (WebP <= 300KB, EXIF Strip 100%, Privasi Anak UU PDP) */}
-      <section className="portal-panel p-4 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-safe">
-              03 · Dokumentasi
-            </p>
-            <h3 className="mt-1 text-lg font-extrabold text-primary">
-              Foto porsi yang diterima (opsional)
-            </h3>
+      {/* Bottom Split Card: Foto porsi + Pernyataan & Submit */}
+      <section className="portal-panel grid gap-5 p-5 sm:p-7 lg:grid-cols-2 lg:items-center lg:gap-0 lg:divide-x lg:divide-[#e6eff7]">
+        {/* Left: Foto porsi (opsional) */}
+        <div className="lg:pr-8">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-sm font-extrabold text-curvis-ink">Foto porsi</span>
+            <span className="text-xs font-medium text-[#6e849b]">(opsional)</span>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-safe-border bg-safe-bg px-2.5 py-1 text-[11px] font-bold text-safe">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Metadata dihapus otomatis</span>
-          </span>
-        </div>
 
-        <div className="mt-3 rounded-xl border border-caution-border bg-caution-bg p-3 text-xs text-caution">
-          <p className="font-bold">Foto hanya makanan di dalam ompreng</p>
-          <p className="mt-0.5">
-            Hindari wajah, nama pada seragam, atau identitas siswa lainnya. Informasi lokasi dan
-            perangkat dihapus sebelum foto diunggah.
-          </p>
-        </div>
-
-        <label className="mt-3 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 bg-background px-4 text-xs font-semibold text-primary hover:bg-secondary">
-          <Camera className="h-4 w-4" />
-          <span>
-            {uploadingPhoto
-              ? 'Menyiapkan foto…'
-              : photo
-                ? 'Ambil Ulang Foto Ompreng'
-                : 'Ambil / Unggah Foto Ompreng'}
-          </span>
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            disabled={uploadingPhoto}
-            onChange={(e) => void handlePhotoUpload(e)}
-            className="sr-only"
-          />
-        </label>
-
-        {photo && (
-          <div className="mt-3 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-safe-border bg-safe-bg p-2.5">
+          <label
+            className={cn(
+              'mt-3 flex cursor-pointer items-center gap-4 rounded-2xl border px-4 py-4 transition-colors',
+              photo
+                ? 'border-[#b9e6cb] bg-[#f1fbf5]'
+                : 'border-dashed border-[#c2d8ec] bg-[#f7fbff] hover:border-[#429be8] hover:bg-[#eff7ff]',
+            )}
+          >
+            {photo ? (
               <img
                 src={photo.previewUrl}
                 alt="Pratinjau foto porsi ompreng"
-                className="h-16 w-16 rounded-lg object-cover"
+                className="h-16 w-20 shrink-0 rounded-xl border border-[#d6efe0] bg-white object-cover"
               />
-              <div className="min-w-0 flex-1 text-xs text-safe">
-                <p className="font-bold">Foto siap diunggah</p>
-                <p className="tabular-data text-[11px]">
-                  {Math.round(photo.meta.sizeBytes / 1024)} KB · {photo.meta.width}×
-                  {photo.meta.height}px · WebP
-                </p>
-                <p className="tabular-data truncate font-mono text-[10px] opacity-80">
-                  SHA-256: {photo.meta.sha256Hex.slice(0, 24)}…
-                </p>
-              </div>
+            ) : (
+              <img
+                src="/illustrations/dapur-ompreng-tray.svg"
+                alt=""
+                width={84}
+                height={50}
+                className="h-12 w-20 shrink-0 object-contain"
+              />
+            )}
+
+            <div className="min-w-0 flex-1">
+              {uploadingPhoto ? (
+                <p className="text-sm font-bold text-[#216fc5]">Menyiapkan foto…</p>
+              ) : photo ? (
+                <>
+                  <p className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#147a55]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Foto siap · Metadata dihapus</span>
+                  </p>
+                  <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-[#216fc5]">
+                    <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Ganti foto</span>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#216fc5]">
+                    <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Ambil atau unggah foto</span>
+                  </p>
+                  <p className="mt-0.5 text-xs font-medium text-[#647a91]">
+                    Hindari wajah dan identitas siswa dalam foto.
+                  </p>
+                </>
+              )}
+            </div>
+
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              disabled={uploadingPhoto}
+              onChange={(e) => void handlePhotoUpload(e)}
+              className="sr-only"
+            />
+          </label>
+
+          {photo && (
+            <div className="mt-3 space-y-2.5">
               {rawPhotoFile && (
                 <button
                   type="button"
                   disabled={uploadingPhoto}
                   onClick={() => setBlurEditorOpen(true)}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-safe-border bg-card px-3 text-xs font-bold text-primary hover:bg-secondary disabled:opacity-50"
+                  className="btn-tactile-secondary min-h-10 px-3.5 text-xs font-bold text-curvis-ink disabled:opacity-50"
                 >
-                  <Eraser className="h-3.5 w-3.5 text-safe" />
-                  <span>Kuas Blur Privasi</span>
+                  <Eraser className="h-3.5 w-3.5 text-[#147a55]" aria-hidden="true" />
+                  <span>Kuas blur privasi</span>
                 </button>
               )}
+
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed font-medium text-[#4a627a]">
+                <input
+                  type="checkbox"
+                  checked={noChildFaceConfirmed}
+                  onChange={(e) => setNoChildFaceConfirmed(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#216fc5]"
+                />
+                <span>
+                  Saya memastikan foto hanya menampilkan makanan dan tanpa wajah atau identitas
+                  siswa.
+                </span>
+              </label>
             </div>
+          )}
 
-            <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-xs font-medium text-foreground">
-              <input
-                type="checkbox"
-                checked={noChildFaceConfirmed}
-                onChange={(e) => setNoChildFaceConfirmed(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-primary"
+          {blurEditorOpen && rawPhotoFile && (
+            <Suspense fallback={null}>
+              <PrivacyPhotoBlurEditor
+                file={rawPhotoFile}
+                open={blurEditorOpen}
+                onOpenChange={setBlurEditorOpen}
+                onConfirmSanitized={handleBlurConfirm}
               />
-              <span>
-                Saya memastikan foto di atas hanya menampilkan ompreng makanan dan tidak memuat
-                wajah atau data pribadi siswa.
-              </span>
-            </label>
-          </div>
-        )}
+            </Suspense>
+          )}
+        </div>
 
-        {blurEditorOpen && rawPhotoFile && (
-          <Suspense fallback={null}>
-            <PrivacyPhotoBlurEditor
-              file={rawPhotoFile}
-              open={blurEditorOpen}
-              onOpenChange={setBlurEditorOpen}
-              onConfirmSanitized={handleBlurConfirm}
+        {/* Right: Attestation, Derived Status, Submit */}
+        <div className="space-y-3.5 lg:pl-8">
+          <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed font-semibold text-curvis-ink">
+            <input
+              type="checkbox"
+              checked={legalAttested}
+              onChange={(e) => setLegalAttested(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 rounded-md border-[#c5d7e8] accent-[#216fc5]"
             />
-          </Suspense>
-        )}
-      </section>
+            <span>Saya sudah memeriksa makanan secara objektif sesuai prosedur sekolah.</span>
+          </label>
 
-      {/* Legal Attestation & Submit */}
-      <section className="portal-panel p-4 sm:p-6">
-        <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-xs text-foreground">
-          <input
-            type="checkbox"
-            checked={legalAttested}
-            onChange={(e) => setLegalAttested(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-primary"
-          />
-          <span>
-            Laporan pemeriksaan ini diisi secara objektif dan beritikad baik untuk keselamatan
-            penerima manfaat MBG sesuai prosedur sekolah.
-          </span>
-        </label>
-
-        {formError && (
           <div
-            role="alert"
-            className="mt-3 flex items-start gap-2 rounded-xl border border-critical-border bg-critical-bg p-3 text-xs font-medium text-critical"
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{formError}</span>
-          </div>
-        )}
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs">
-            <span className="text-muted-foreground">Keputusan otomatis: </span>
-            <strong
-              className={cn(
-                derivedDecision === 'PASS'
-                  ? 'text-safe'
-                  : derivedDecision === 'WARN'
-                    ? 'text-caution'
-                    : 'text-critical',
-              )}
-            >
-              {derivedDecision === 'PASS'
-                ? 'LOLOS & SIAP DISAJIKAN'
+            className={cn(
+              'flex items-center gap-2 text-sm font-extrabold',
+              derivedDecision === 'PASS'
+                ? 'text-[#147a55]'
                 : derivedDecision === 'WARN'
-                  ? 'CATATAN DEVIASI PORSI'
-                  : 'TAHAN & LAPOR ANOMALI'}
-            </strong>
+                  ? 'text-[#b45309]'
+                  : 'text-[#c93636]',
+            )}
+          >
+            {derivedDecision === 'PASS' ? (
+              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+            ) : derivedDecision === 'WARN' ? (
+              <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden="true" />
+            ) : (
+              <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {derivedDecision === 'PASS'
+                ? 'Lolos dan siap disajikan'
+                : derivedDecision === 'WARN'
+                  ? 'Catatan deviasi porsi'
+                  : 'Tahan dan lapor anomali'}
+            </span>
           </div>
 
-          <TouchButton
+          {formError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-[#f5c8c8] bg-[#fef2f2] p-3 text-xs font-semibold text-[#b91c1c]"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <button
             type="submit"
             disabled={submitting || uploadingPhoto}
-            variant={derivedDecision === 'ANOMALY' ? 'critical' : 'primary'}
-            className="w-full sm:w-auto"
+            className={cn(
+              'min-h-12 w-full px-5 text-sm disabled:opacity-50',
+              derivedDecision === 'ANOMALY'
+                ? 'inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 border-[#9f1d1d] bg-[#dc2626] font-extrabold text-white shadow-xs transition-all hover:bg-[#c81e1e] active:translate-y-0.5'
+                : 'btn-tactile-primary',
+            )}
           >
             {derivedDecision === 'ANOMALY' ? (
-              <ShieldAlert className="h-4 w-4" />
+              <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="h-4 w-4" />
+              <ClipboardCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
             <span>
               {submitting
-                ? 'Menyimpan Pemeriksaan...'
+                ? 'Menyimpan pemeriksaan…'
                 : derivedDecision === 'ANOMALY'
-                  ? 'Kirim Laporan Anomali & Tahan Lokal'
-                  : 'Simpan Hasil SajiCheck'}
+                  ? 'Kirim laporan anomali & tahan lokal'
+                  : 'Simpan hasil SajiCheck'}
             </span>
-          </TouchButton>
+          </button>
         </div>
       </section>
     </form>

@@ -7,6 +7,7 @@ import { evaluateHoldEscalation } from '../src/lib/quorum'
 import { recordAuditEvent } from './lib/audit'
 import {
   requireBatchRecipient,
+  requireAuth,
   requirePartitionMatch,
   requireRole,
   requireSchoolOwnership,
@@ -180,6 +181,7 @@ export const submitPrecheck = mutation({
     photoSha256: v.optional(v.string()),
     sampleSecured: v.boolean(),
     cosignedByRole: v.optional(cosignerValidator),
+    cosignerSessionToken: v.optional(v.string()),
     legalAttested: v.boolean(),
   },
   returns: v.object({
@@ -209,6 +211,18 @@ export const submitPrecheck = mutation({
     }
     const schoolId = user.schoolId
     requireSchoolOwnership(user, schoolId)
+
+    if (args.cosignedByRole || args.cosignerSessionToken) {
+      const cosigner = await requireAuth(ctx, args.cosignerSessionToken)
+      const identity = await ctx.db.query('reporterIdentities')
+        .withIndex('by_user', (q) => q.eq('userId', cosigner._id)).unique()
+      if (cosigner._id === user._id || cosigner.schoolId !== schoolId ||
+          cosigner.isSandbox !== user.isSandbox || identity?.schoolId !== schoolId ||
+          identity.roleLabel !== args.cosignedByRole ||
+          (identity.roleLabel !== 'KEPALA_SEKOLAH' && identity.roleLabel !== 'PUSKESMAS')) {
+        fail('FORBIDDEN', 'Persetujuan harus diberikan oleh akun pendamping yang berbeda dan berwenang.', 403)
+      }
+    }
 
     const school = await ctx.db.get(schoolId)
     if (!school) {
@@ -244,11 +258,11 @@ export const submitPrecheck = mutation({
 
     let normalizedPhotoSha256: string | undefined
     if (args.actualPhotoId !== undefined) {
-      await validateStoredPhoto(ctx, args.actualPhotoId)
       if (!args.photoSha256) {
         fail('INVALID_PHOTO_HASH', 'Checksum SHA-256 foto porsi sekolah wajib disertakan.', 400)
       }
       normalizedPhotoSha256 = assertValidSha256Hex(args.photoSha256, 'Foto porsi sekolah')
+      await validateStoredPhoto(ctx, args.actualPhotoId, user._id, normalizedPhotoSha256)
     } else if (args.photoSha256 !== undefined) {
       normalizedPhotoSha256 = assertValidSha256Hex(args.photoSha256, 'Foto porsi sekolah')
     }
@@ -257,12 +271,36 @@ export const submitPrecheck = mutation({
     const now = Date.now()
 
     if (args.mode === 'UNILATERAL') {
-      const targetKitchenId = args.kitchenId ?? school.assignedKitchenId
+      if (args.kitchenId !== undefined && args.kitchenId !== school.assignedKitchenId) {
+        fail(
+          'FORBIDDEN_SCHOOL_ASSIGNMENT',
+          'Sekolah hanya dapat mengirim pemeriksaan mandiri untuk dapur SPPG yang melayani sekolah ini.',
+          403,
+        )
+      }
+      const targetKitchenId = school.assignedKitchenId
       const kitchen = await ctx.db.get(targetKitchenId)
       if (!kitchen) {
         fail('NOT_FOUND', 'Profil dapur SPPG tujuan tidak ditemukan.', 404)
       }
       requirePartitionMatch(user, kitchen.isSandbox)
+
+      const recentSchoolChecks = await ctx.db
+        .query('schoolPrechecks')
+        .withIndex('by_school', (q) => q.eq('schoolId', school._id))
+        .order('desc')
+        .take(15)
+      const dayAgo = now - 24 * 60 * 60_000
+      const recentUnilateralCount = recentSchoolChecks.filter(
+        (row) => row.mode === 'UNILATERAL' && row.checkedAt > dayAgo,
+      ).length
+      if (recentUnilateralCount >= 5) {
+        fail(
+          'RATE_LIMITED',
+          'Batas harian pemeriksaan mandiri untuk sekolah ini telah tercapai (maksimal 5 per 24 jam).',
+          429,
+        )
+      }
 
       const precheckId = await ctx.db.insert('schoolPrechecks', {
         kitchenId: kitchen._id,
@@ -371,7 +409,7 @@ export const submitPrecheck = mutation({
       batch.status === 'OFFICIAL_RECALL_CLASS_I' ||
       haccp.zone === 'EXPIRED'
 
-    if (args.decision === 'PASS' && isBatchLocked) {
+    if ((args.decision === 'PASS' || args.decision === 'WARN') && isBatchLocked) {
       fail(
         'BATCH_HOLD_LOCKED',
         'Batch berada dalam status tahan distribusi atau telah melewati batas waktu aman HACCP sehingga tidak dapat disajikan.',
@@ -387,10 +425,10 @@ export const submitPrecheck = mutation({
       args.safetyChecks.textureCookedNormal &&
       args.safetyChecks.tasteCheckPassed
 
-    if (args.decision === 'PASS' && !allSafetyPassed) {
+    if ((args.decision === 'PASS' || args.decision === 'WARN') && !allSafetyPassed) {
       fail(
         'SAFETY_CHECK_FAILED',
-        'Status lolos tidak dapat dipilih jika terdapat indikator keamanan SajiCheck yang gagal.',
+        'Status lolos atau peringatan tidak dapat dipilih jika terdapat indikator keamanan SajiCheck yang gagal.',
         400,
       )
     }
@@ -434,6 +472,7 @@ export const submitPrecheck = mutation({
         pciBand: pci.band,
         sampleSecured: args.sampleSecured,
         affectedCount: args.affectedCount ?? 0,
+        cosignedByRole: args.cosignedByRole ?? null,
       },
       isSandbox: batch.isSandbox,
       createdAt: now,

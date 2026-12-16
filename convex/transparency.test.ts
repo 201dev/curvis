@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
+import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { ConvexError, type Value } from 'convex/values'
 import { describe, expect, it } from 'vitest'
 import { api, internal } from './_generated/api'
@@ -38,8 +39,29 @@ async function expectConvexErrorCode(
 }
 
 describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG (Issues #27-#28)', () => {
+  it('keeps each kitchen average when another kitchen has over 250 newer checks', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+    const before = await t.query(api.transparency.getPublicBoard, { isSandbox: false })
+    const kitchen = before.kitchens.find((k) => k.avgPciScore !== null)!
+    const other = before.kitchens.find((k) => k._id !== kitchen._id)!
+    await t.run(async (ctx) => {
+      const example = (await ctx.db.query('schoolPrechecks').first())!
+      const { _id, _creationTime, ...data } = example
+      void _id
+      void _creationTime
+      for (let i = 0; i < 251; i++) {
+        await ctx.db.insert('schoolPrechecks', { ...data, kitchenId: other._id })
+      }
+    })
+    const after = await t.query(api.transparency.getPublicBoard, { isSandbox: false })
+    expect(after.kitchens.find((k) => k._id === kitchen._id)?.avgPciScore).toBe(kitchen.avgPciScore)
+  })
+
   it('serves Zero-Login Zero-PII board, hides internal LOCAL_HOLD from public, and filters by district/SLHS', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedProduction, {})
 
     // Trigger a single-school LOCAL_HOLD on B-SMG-01-ACTIVE
@@ -59,7 +81,7 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     })
     expect(firstDelivery).not.toBeNull()
 
-    const pic1 = await t.mutation(api.auth.loginSchoolPic, {
+    const pic1 = await t.action(api.auth.loginSchoolPic, {
       schoolId: firstDelivery!.schoolId,
       pin: '202601',
     })
@@ -113,6 +135,7 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
 
   it('accepts Zero-PII citizen reports without altering batch status, enforces Hak Jawab ownership, and keeps SHA-256 chain unbroken', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedProduction, {})
 
     const boardBefore = await t.query(api.transparency.getPublicBoard, { isSandbox: false })
@@ -166,17 +189,17 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     expect(activeBatchAfterReport!.status).toBe('SEALED_SAFE')
 
     // 4. Hak Jawab SPPG guards: non-owner / wrong role rejected, owning sppg_operator succeeds
-    const op01 = await t.mutation(api.auth.login, {
+    const op01 = await t.action(api.auth.login, {
       email: 'sppg01@curvis.sim',
       password: 'curvis-sppg01-demo',
       expectedRole: 'sppg_operator',
     })
-    const op02 = await t.mutation(api.auth.login, {
+    const op02 = await t.action(api.auth.login, {
       email: 'sppg02@curvis.sim',
       password: 'curvis-sppg02-demo',
       expectedRole: 'sppg_operator',
     })
-    const auditor = await t.mutation(api.auth.login, {
+    const auditor = await t.action(api.auth.login, {
       email: 'auditor@curvis.sim',
       password: 'curvis-auditor-demo-2026',
       expectedRole: 'regulator_auditor',
@@ -235,6 +258,29 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     expect(activeCard!.clarifications[0]!.responseText).toContain('SPPG Tembalang 01')
     expect(boardAfter.recentPublicReports.some((r) => r._id === reportRes.reportId)).toBe(true)
 
+    // SPPG operator cannot verify citizen reports, regulator can advance status (#11)
+    await expectConvexErrorCode(
+      t.mutation(api.transparency.updatePublicReportStatus, {
+        sessionToken: op01.sessionToken,
+        reportId: reportRes.reportId,
+        status: 'DIVERIFIKASI',
+      }),
+      'FORBIDDEN',
+      403,
+    )
+    const verified = await t.mutation(api.transparency.updatePublicReportStatus, {
+      sessionToken: auditor.sessionToken,
+      reportId: reportRes.reportId,
+      status: 'DIVERIFIKASI',
+    })
+    expect(verified.status).toBe('DIVERIFIKASI')
+    const resolved = await t.mutation(api.transparency.updatePublicReportStatus, {
+      sessionToken: auditor.sessionToken,
+      reportId: reportRes.reportId,
+      status: 'DITINDAKLANJUTI',
+    })
+    expect(resolved.status).toBe('DITINDAKLANJUTI')
+
     // Verify unbroken SHA-256 audit chain across entire production partition
     const auditRows = await t.run(async (ctx) => {
       return await ctx.db
@@ -258,5 +304,31 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     expect(chainCheck.valid).toBe(true)
     expect(auditRows.some((r) => r.eventType === 'PUBLIC_REPORT_SUBMITTED')).toBe(true)
     expect(auditRows.some((r) => r.eventType === 'SPPG_CLARIFIED')).toBe(true)
+  })
+
+  it('excludes expired VALID kitchens from validSlhsCount and VALID filter on getPublicBoard', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+
+    const before = await t.query(api.transparency.getPublicBoard, { isSandbox: false })
+    const sppg01 = before.kitchens.find((k) => k.kitchenCode === 'SPPG-SMG-01')!
+
+    await t.run(async (ctx) => {
+      await ctx.db.patch(sppg01._id, {
+        slhsStatus: 'VALID',
+        slhsExpiresAt: Date.now() - 60_000,
+      })
+    })
+
+    const after = await t.query(api.transparency.getPublicBoard, { isSandbox: false })
+    expect(after.summary.validSlhsCount).toBe(before.summary.validSlhsCount - 1)
+    expect(after.kitchens.find((k) => k._id === sppg01._id)?.slhsStatus).toBe('EXPIRED')
+
+    const validFiltered = await t.query(api.transparency.getPublicBoard, {
+      isSandbox: false,
+      slhsStatus: 'VALID',
+    })
+    expect(validFiltered.kitchens.some((k) => k._id === sppg01._id)).toBe(false)
   })
 })

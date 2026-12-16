@@ -1,6 +1,8 @@
 import { ConvexError, v } from 'convex/values'
+import { HOUR, RateLimiter } from '@convex-dev/rate-limiter'
 import type { Doc } from './_generated/dataModel'
-import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
+import { action, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
+import { components, internal } from './_generated/api'
 import { resolveAuth } from './lib/guards'
 import {
   SESSION_TTL_MS,
@@ -80,16 +82,81 @@ async function issueSession(ctx: MutationCtx, user: Doc<'users'>) {
   }
 }
 
+const authLimiter = new RateLimiter(components.rateLimiter, {
+  emailLogin: { kind: 'token bucket', rate: 10, period: HOUR, capacity: 10 },
+  schoolPin: { kind: 'token bucket', rate: 5, period: HOUR, capacity: 5 },
+})
+
+export const consumeEmailLoginAttempt = internalMutation({
+  args: { emailKey: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, args) =>
+    (await authLimiter.limit(ctx, 'emailLogin', { key: args.emailKey })).ok,
+})
+
+const loginInternalResultValidator = v.union(
+  v.object({
+    ok: v.literal(true),
+    session: authSessionValidator,
+  }),
+  v.object({
+    ok: v.literal(false),
+    code: v.string(),
+    status: v.number(),
+    message: v.string(),
+  }),
+)
+
 /**
- * Multi-role email + password login for `sppg_operator` and `regulator_auditor`.
+ * Multi-role email + password login for `sppg_operator` and `regulator_auditor`
+ * with server-side rate limiting.
  */
-export const login = mutation({
+export const login = action({
   args: {
     email: v.string(),
     password: v.string(),
     expectedRole: v.optional(userRoleValidator),
   },
   returns: authSessionValidator,
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{ sessionToken: string; expiresAt: number; user: Awaited<ReturnType<typeof buildSafeUser>> }> => {
+    const emailKey = args.email.trim().toLowerCase()
+    const allowed: boolean = await ctx.runMutation(internal.auth.consumeEmailLoginAttempt, {
+      emailKey,
+    })
+    if (!allowed) {
+      throw new ConvexError({
+        code: 'RATE_LIMITED',
+        status: 429,
+        message: 'Terlalu banyak percobaan masuk. Silakan coba lagi nanti.',
+      })
+    }
+    const result:
+      | { ok: true; session: { sessionToken: string; expiresAt: number; user: Awaited<ReturnType<typeof buildSafeUser>> } }
+      | { ok: false; code: string; status: number; message: string } = await ctx.runMutation(
+      internal.auth.loginInternal,
+      args,
+    )
+    if (!result.ok) {
+      throw new ConvexError({
+        code: result.code,
+        status: result.status,
+        message: result.message,
+      })
+    }
+    return result.session
+  },
+})
+
+export const loginInternal = internalMutation({
+  args: {
+    email: v.string(),
+    password: v.string(),
+    expectedRole: v.optional(userRoleValidator),
+  },
+  returns: loginInternalResultValidator,
   handler: async (ctx, args) => {
     const normalizedEmail = args.email.trim().toLowerCase()
     const user = await ctx.db
@@ -98,27 +165,30 @@ export const login = mutation({
       .unique()
 
     if (!user || !(await verifyPassword(args.password, user.passwordHash))) {
-      throw new ConvexError({
+      return {
+        ok: false as const,
         code: 'INVALID_CREDENTIALS',
         status: 401,
         message: 'Email atau kata sandi tidak valid.',
-      })
+      }
     }
 
     if (user.status === 'suspended') {
-      throw new ConvexError({
+      return {
+        ok: false as const,
         code: 'ACCOUNT_SUSPENDED',
         status: 403,
         message: 'Akun ini sedang ditangguhkan oleh regulator.',
-      })
+      }
     }
 
     if (args.expectedRole && user.role !== args.expectedRole) {
-      throw new ConvexError({
+      return {
+        ok: false as const,
         code: 'FORBIDDEN',
         status: 403,
         message: 'Akun ini tidak cocok dengan tab peran yang dipilih.',
-      })
+      }
     }
 
     if (!isModernPasswordHash(user.passwordHash)) {
@@ -127,19 +197,40 @@ export const login = mutation({
       })
     }
 
-    return await issueSession(ctx, user)
+    return {
+      ok: true as const,
+      session: await issueSession(ctx, user),
+    }
   },
 })
 
 /**
  * Lightweight school_pic login bound to a school (NPSN) + hashed PIN (Issue #11 & #13).
  */
-export const loginSchoolPic = mutation({
+export const consumeSchoolLoginAttempt = internalMutation({
+  args: { schoolId: v.id('schools') },
+  returns: v.boolean(),
+  handler: async (ctx, args) => (await authLimiter.limit(ctx, 'schoolPin', { key: args.schoolId })).ok,
+})
+
+export const loginSchoolPic = action({
+  args: { schoolId: v.id('schools'), pin: v.string() },
+  returns: authSessionValidator,
+  handler: async (ctx, args): Promise<{ sessionToken: string; expiresAt: number; user: Awaited<ReturnType<typeof buildSafeUser>> }> => {
+    const allowed: boolean = await ctx.runMutation(internal.auth.consumeSchoolLoginAttempt, { schoolId: args.schoolId })
+    if (!allowed) throw new ConvexError({ code: 'RATE_LIMITED', status: 429, message: 'Terlalu banyak percobaan. Silakan coba lagi nanti.' })
+    const session: { sessionToken: string; expiresAt: number; user: Awaited<ReturnType<typeof buildSafeUser>> } | null = await ctx.runMutation(internal.auth.loginSchoolPicInternal, args)
+    if (!session) throw new ConvexError({ code: 'INVALID_CREDENTIALS', status: 401, message: 'PIN PIC Sekolah tidak cocok untuk sekolah yang dipilih.' })
+    return session
+  },
+})
+
+export const loginSchoolPicInternal = internalMutation({
   args: {
     schoolId: v.id('schools'),
     pin: v.string(),
   },
-  returns: authSessionValidator,
+  returns: v.union(authSessionValidator, v.null()),
   handler: async (ctx, args) => {
     const cleanedPin = args.pin.trim()
     const identities = await ctx.db
@@ -159,21 +250,7 @@ export const loginSchoolPic = mutation({
       }
     }
 
-    if (!matchedUser) {
-      throw new ConvexError({
-        code: 'INVALID_CREDENTIALS',
-        status: 401,
-        message: 'PIN PIC Sekolah tidak cocok untuk sekolah yang dipilih.',
-      })
-    }
-
-    if (matchedUser.status === 'suspended') {
-      throw new ConvexError({
-        code: 'ACCOUNT_SUSPENDED',
-        status: 403,
-        message: 'Akun PIC sekolah ini sedang ditangguhkan.',
-      })
-    }
+    if (!matchedUser || matchedUser.status === 'suspended') return null
 
     if (!isModernPasswordHash(matchedUser.passwordHash)) {
       await ctx.db.patch(matchedUser._id, {
@@ -186,10 +263,10 @@ export const loginSchoolPic = mutation({
 })
 
 /**
- * Instant role switcher strictly scoped to `isSandbox === true` accounts (F7 Judge Sandbox).
+ * Instant role switcher strictly scoped to `isSandbox === true` accounts (CLI/internal only).
  * Never issues sessions for `isSandbox === false` accounts.
  */
-export const switchSandboxRole = mutation({
+export const switchSandboxRole = internalMutation({
   args: {
     role: userRoleValidator,
     kitchenId: v.optional(v.id('sppgKitchens')),
@@ -267,6 +344,7 @@ export const currentUser = query({
 export const listLoginSchools = query({
   args: {
     isSandbox: v.boolean(),
+    npsn: v.optional(v.string()),
   },
   returns: v.array(
     v.object({
@@ -278,7 +356,11 @@ export const listLoginSchools = query({
     }),
   ),
   handler: async (ctx, args) => {
-    const schools = await ctx.db
+    const npsn = args.npsn?.trim()
+    const schools = npsn ? (await ctx.db
+      .query('schools')
+      .withIndex('by_npsn', (q) => q.eq('npsn', npsn))
+      .take(10)).filter((school) => school.isSandbox === args.isSandbox) : await ctx.db
       .query('schools')
       .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
       .take(50)
@@ -290,5 +372,21 @@ export const listLoginSchools = query({
       district: s.district,
       educationTier: s.educationTier,
     }))
+  },
+})
+
+export const purgeExpiredSessions = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const now = Date.now()
+    const expired = await ctx.db
+      .query('sessions')
+      .withIndex('by_expires_at', (q) => q.lt('expiresAt', now))
+      .take(200)
+    for (const session of expired) {
+      await ctx.db.delete(session._id)
+    }
+    return expired.length
   },
 })
