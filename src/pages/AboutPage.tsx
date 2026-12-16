@@ -1,213 +1,317 @@
-import {
-  ArrowRight,
-  Building2,
-  CheckCircle2,
-  ClipboardCheck,
-  Eye,
-  FileCheck2,
-  HelpCircle,
-  Lock,
-  Scale,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react'
+import { useState } from 'react'
+import { ArrowRight, BookOpen, ChevronDown, HelpCircle, Info } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TouchButton } from '@/components/ui'
+import { cn } from '@/lib/utils'
 
-const PILLARS = [
+interface WorkflowStep {
+  readonly id: string
+  readonly title: string
+  readonly detail: string
+  readonly image: string
+  readonly alt: string
+  readonly width: number
+  readonly height: number
+}
+
+const WORKFLOW_STEPS: readonly WorkflowStep[] = [
   {
-    icon: ShieldCheck,
-    title: 'Tahan sebelum dimakan',
-    description:
-      'Setiap kloter makanan melewati gerbang SLHS valid, kunci waktu masak server, batas aman 4 jam (atau 1 jam di atas 32°C), Bank Sampel 2×24 jam, dan SajiCheck 15 detik sebelum disajikan ke siswa.',
+    id: 'dapur',
+    title: 'Dapur menyiapkan paspor',
+    detail: 'Dapur dengan SLHS valid mencatat menu, suhu, dan waktu masak di paspor QR.',
+    image: '/illustrations/about-step-1-dapur.svg',
+    alt: 'Maskot Vico memakai topi koki menyiapkan sajian di dapur SPPG',
+    width: 148,
+    height: 160,
   },
   {
-    icon: Eye,
-    title: 'Transparan dan berimbang',
-    description:
-      'Publik dapat membandingkan foto menu acuan dapur dengan porsi yang diterima sekolah melalui skor PCI 0–100, sekaligus membaca Hak Jawab resmi dapur SPPG secara sejajar.',
+    id: 'sekolah',
+    title: 'Sekolah memeriksa sajian',
+    detail: 'Petugas memindai QR, lalu memeriksa kondisi dan porsi makanan lewat SajiCheck.',
+    image: '/illustrations/about-step-2-sekolah.svg',
+    alt: 'Maskot Vico memeriksa daftar periksa sajian di sekolah',
+    width: 148,
+    height: 150,
   },
   {
-    icon: Lock,
-    title: 'Privasi anak dan audit utuh',
+    id: 'tunda',
+    title: 'Penyajian ditunda',
+    detail: 'Jika ada tanda masalah, sekolah menunda penyajian. Penundaan bisa meluas ke sekolah lain.',
+    image: '/illustrations/about-step-3-tunda.svg',
+    alt: 'Maskot Vico menekan tombol henti untuk menunda penyajian sementara',
+    width: 163,
+    height: 150,
+  },
+  {
+    id: 'pengawas',
+    title: 'Pengawas meninjau hasil',
+    detail: 'Pengawas memutuskan penarikan atau klarifikasi berdasarkan hasil uji sampel.',
+    image: '/illustrations/about-step-4-pengawas.svg',
+    alt: 'Maskot Vico mengenakan seragam pengawas meninjau hasil uji sampel',
+    width: 148,
+    height: 155,
+  },
+]
+
+const HIGHLIGHTS = [
+  {
+    id: 'janji-vs-saji',
+    title: 'Janji vs. Saji',
     description:
-      'Tidak ada nama, NISN, atau wajah siswa yang disimpan. Metadata EXIF foto dihapus langsung di perangkat sebelum diunggah, dan setiap perubahan status tercatat pada rantai audit SHA-256.',
+      'Warga bisa membandingkan menu dapur dengan porsi yang diterima sekolah, melihat skor PCI, dan membaca hak jawab dapur.',
+    image: '/illustrations/about-janji-vs-saji.svg',
+    alt: 'Ilustrasi nampan makanan MBG terverifikasi dengan tanda centang hijau',
+    width: 126,
+    height: 114,
+  },
+  {
+    id: 'privasi-siswa',
+    title: 'Privasi siswa',
+    description:
+      'Curvis mencatat jumlah siswa tanpa menyimpan identitas mereka. Setiap perubahan status tercatat dalam riwayat audit.',
+    image: '/illustrations/about-privasi-siswa.svg',
+    alt: 'Ilustrasi gembok pelindung privasi data siswa',
+    width: 117,
+    height: 114,
   },
 ] as const
 
-const WORKFLOW_STEPS = [
+const LEGAL_REFERENCES = [
   {
-    step: '01',
-    icon: Building2,
-    title: 'Gerbang Dapur SPPG',
-    detail:
-      'Hanya dapur dengan SLHS berstatus Valid yang dapat menerbitkan Paspor Batch QR, lengkap dengan suhu keluar minimal 60°C dan bukti Bank Sampel 2×24 jam.',
+    topic: 'Porsi dan sertifikasi dapur',
+    basis: 'Perbadan BGN No. 4/2026 dan SE Kepala BGN No. 16/2026',
   },
   {
-    step: '02',
-    icon: ClipboardCheck,
-    title: 'SajiCheck 15 Detik di Sekolah',
-    detail:
-      'PIC Sekolah memindai QR pengiriman, memeriksa 6 indikator keamanan pangan dan 5 komponen porsi Isi Piringku, atau menggunakan Cek Mandiri bila dapur belum memakai QR.',
+    topic: 'Pemeriksaan dan pelaporan',
+    basis: 'Permenkes No. 2/2013 dan No. 2/2023',
   },
   {
-    step: '03',
-    icon: ShieldAlert,
-    title: 'Rem Darurat Preventif Lintas Sekolah',
-    detail:
-      'Anomali dari 1 sekolah memicu penahanan lokal internal tanpa kepanikan. Saat kuorum sekolah penerima terpenuhi atau ada verifikasi ganda klinis, penundaan sementara aktif otomatis ke seluruh sekolah serumpun.',
+    topic: 'Penarikan pangan',
+    basis: 'PerBPOM No. 22/2025',
   },
   {
-    step: '04',
-    icon: FileCheck2,
-    title: 'Pengawasan & Papan Publik',
-    detail:
-      'Pengawas memantau peta dampak distribusi, menetapkan penarikan resmi atau klarifikasi selesai, dan mengekspor dossier audit tanpa identitas anak.',
+    topic: 'Privasi dan hak jawab',
+    basis: 'UU PDP No. 27/2022 dan Putusan MK No. 105 dan 115/2024',
   },
 ] as const
 
-const LEGAL_BASES = [
-  {
-    code: 'Perbadan BGN No. 4/2026 & SE Kepala BGN No. 16/2026',
-    detail: 'Standar pagu porsi (Rp13.000 / Rp15.000), kepatuhan SLHS, serta batas waktu aman konsumsi 4 jam.',
-  },
-  {
-    code: 'Permenkes No. 2/2013 & Permenkes No. 2/2023',
-    detail: 'Pelaporan agregat KLB keracunan pangan (Formulir 1), suhu keluar makanan panas ≥60°C, dan Bank Sampel 2×24 jam.',
-  },
-  {
-    code: 'PerBPOM No. 22/2025',
-    detail: 'Eskalasi bertahap dari penundaan distribusi sementara menuju Penarikan Resmi Kelas I oleh otoritas pengawas.',
-  },
-  {
-    code: 'UU PDP No. 27/2022 & Putusan MK No. 105 & 115/2024',
-    detail: 'Perlindungan data pribadi anak (Zero-Child-PII), pencatatan kode institusi tanpa penamaan individu, serta ruang Hak Jawab terbuka.',
-  },
-] as const
+function StepConnectorArrow({ curve }: { curve: 'up' | 'down' }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 88 32"
+      fill="none"
+      className="pointer-events-none absolute top-[4.15rem] -right-[2.6rem] z-10 hidden w-[4.25rem] text-[#89bde8] lg:block"
+    >
+      {curve === 'up' ? (
+        <>
+          <path
+            d="M4 22C24 6 58 6 80 18"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeDasharray="4 5"
+          />
+          <path
+            d="M73 12L82 19L71 22"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      ) : (
+        <>
+          <path
+            d="M4 10C24 26 58 26 80 14"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeDasharray="4 5"
+          />
+          <path
+            d="M71 10L82 13L73 20"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      )}
+    </svg>
+  )
+}
 
 export function AboutPage() {
+  const [referencesOpen, setReferencesOpen] = useState(false)
+
   return (
-    <main className="site-container py-6 sm:py-10">
-      <div className="mx-auto max-w-5xl space-y-8 sm:space-y-10">
-        {/* Hero */}
-        <section className="portal-panel p-5 sm:p-8">
-          <div className="flex flex-col-reverse items-center justify-between gap-6 sm:flex-row">
-            <div className="min-w-0 flex-1 space-y-3 text-center sm:text-left">
-              <p className="inline-flex items-center gap-1.5 rounded-full bg-curvis-sky-end px-3 py-1 text-xs font-bold text-curvis-blue-deep">
-                <ShieldCheck className="size-3.5" aria-hidden="true" />
-                <span>Tentang Curvis</span>
-              </p>
-              <h1 className="portal-title">
-                Tahan sebelum dimakan, transparan setiap hari.
-              </h1>
-              <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                <strong>Curvis</strong> adalah platform keamanan pangan preventif dan transparansi
-                kesesuaian porsi untuk mendampingi pelaksanaan{' '}
-                <strong>Program Makan Bergizi Gratis (MBG)</strong>. Curvis tidak hadir sebagai
-                portal keluhan pasca-kejadian, melainkan sebagai gerbang pemeriksaan sebelum makanan
-                dibagikan ke siswa.
-              </p>
-              <div className="flex flex-wrap justify-center gap-3 pt-2 sm:justify-start">
-                <TouchButton asChild variant="primary">
-                  <Link to="/transparansi">
-                    <span>Buka Papan Publik</span>
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </Link>
-                </TouchButton>
-                <TouchButton asChild variant="secondary">
-                  <Link to="/faq">
-                    <HelpCircle className="size-4" aria-hidden="true" />
-                    <span>Baca FAQ</span>
-                  </Link>
-                </TouchButton>
-              </div>
-            </div>
-            <img
-              src="/illustrations/vico-present.svg"
-              alt="Maskot Vico memperkenalkan layanan keamanan pangan Curvis"
-              width={220}
-              height={220}
-              className="w-40 shrink-0 sm:w-52"
-            />
+    <main className="public-board pb-10 md:pb-8">
+      <div className="about-hero">
+        <img
+          src="/illustrations/tentang-hero-landscape.svg"
+          alt=""
+          width={2880}
+          height={356}
+          fetchPriority="high"
+          className="about-hero-art"
+        />
+        <div className="landing-container relative pt-6 pb-[12rem] text-center md:pt-12 md:pb-24 md:text-left">
+          <p className="inline-flex min-h-8 items-center gap-2 rounded-full bg-white px-3.5 text-xs font-bold text-[#1763ac] md:min-h-9 md:px-4 md:text-sm">
+            <Info size={16} aria-hidden="true" />
+            <span>Tentang Curvis</span>
+          </p>
+          <h1 className="about-hero-title mt-3 font-extrabold text-curvis-ink md:mt-4">
+            Tahan sebelum dimakan,
+            <br />
+            <span className="text-[#216fc5]">transparan setiap hari.</span>
+          </h1>
+          <p className="mx-auto mt-3 max-w-[20.5rem] text-sm leading-relaxed text-[#49627e] md:mx-0 md:mt-4 md:max-w-[33rem] md:text-[1.0625rem]">
+            Curvis membantu sekolah memeriksa sajian Program Makan Bergizi Gratis (MBG). Warga bisa
+            mencocokkan porsi dengan menu dapur.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 md:mt-6 md:justify-start">
+            <TouchButton
+              asChild
+              variant="primary"
+              className="px-4 text-[0.8125rem] sm:px-5 sm:text-sm"
+            >
+              <Link to="/transparansi">
+                <span>Buka Papan Publik</span>
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </TouchButton>
+            <TouchButton
+              asChild
+              variant="secondary"
+              className="px-4 text-[0.8125rem] sm:px-5 sm:text-sm"
+            >
+              <Link to="/faq">
+                <HelpCircle className="size-4" aria-hidden="true" />
+                <span>Baca FAQ</span>
+              </Link>
+            </TouchButton>
           </div>
-        </section>
+        </div>
+      </div>
 
-        {/* 3 Core Pillars */}
-        <section aria-labelledby="pillars-heading" className="space-y-4">
-          <h2 id="pillars-heading" className="text-xl font-extrabold tracking-tight text-primary sm:text-2xl">
-            Prinsip utama Curvis
+      <div className="landing-container relative -mt-5 space-y-5 md:-mt-[4.5rem] md:space-y-6">
+        <section
+          aria-labelledby="workflow-heading"
+          className="portal-panel p-5 sm:p-6 md:px-10 md:py-9"
+        >
+          <h2
+            id="workflow-heading"
+            className="text-[1.5rem] font-extrabold tracking-tight text-curvis-ink md:text-center md:text-[1.875rem]"
+          >
+            Cara kerja Curvis
           </h2>
-          <div className="grid gap-4 md:grid-cols-3">
-            {PILLARS.map((item) => (
-              <article key={item.title} className="portal-panel flex flex-col gap-3 p-5">
-                <span className="grid size-11 place-items-center rounded-xl bg-curvis-sky-end text-curvis-blue-deep">
-                  <item.icon className="size-5" aria-hidden="true" />
-                </span>
-                <h3 className="text-base font-extrabold text-primary">{item.title}</h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">{item.description}</p>
-              </article>
-            ))}
-          </div>
-        </section>
 
-        {/* Closed-loop Workflow */}
-        <section aria-labelledby="workflow-heading" className="space-y-4">
-          <div>
-            <h2 id="workflow-heading" className="text-xl font-extrabold tracking-tight text-primary sm:text-2xl">
-              Bagaimana alur kerjanya
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Menghubungkan dapur SPPG, sekolah penerima, pengawas, dan publik dalam satu alur yang
-              terukur.
-            </p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {WORKFLOW_STEPS.map((item) => (
-              <article key={item.step} className="portal-panel space-y-2.5 p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="tabular-data rounded-md bg-primary px-2.5 py-0.5 font-mono text-xs font-bold text-primary-foreground">
-                    Langkah {item.step}
-                  </span>
-                  <item.icon className="size-5 text-curvis-blue-deep" aria-hidden="true" />
-                </div>
-                <h3 className="text-base font-extrabold text-primary">{item.title}</h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">{item.detail}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        {/* Regulatory & Privacy Foundations */}
-        <section aria-labelledby="legal-heading" className="portal-panel p-5 sm:p-7">
-          <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-safe-bg text-safe">
-              <Scale className="size-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h2 id="legal-heading" className="text-lg font-extrabold text-primary sm:text-xl">
-                Rujukan standar keamanan pangan dan privasi
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Dirancang selaras dengan ketentuan keamanan pangan, tata kelola publik, dan
-                perlindungan data di Indonesia.
-              </p>
-            </div>
-          </div>
-
-          <ul className="mt-5 grid gap-3 sm:grid-cols-2">
-            {LEGAL_BASES.map((item) => (
+          <ol className="mt-5 divide-y divide-[#e4eff8] lg:mt-8 lg:grid lg:grid-cols-4 lg:gap-5 lg:divide-y-0">
+            {WORKFLOW_STEPS.map((step, idx) => (
               <li
-                key={item.code}
-                className="flex items-start gap-2.5 rounded-xl border border-border bg-background p-3.5 text-sm"
+                key={step.id}
+                className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-4 py-4 first:pt-0 last:pb-0 sm:grid-cols-[6.75rem_minmax(0,1fr)] sm:gap-5 lg:relative lg:flex lg:flex-col lg:items-center lg:gap-0 lg:py-0 lg:text-center"
               >
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-safe" aria-hidden="true" />
-                <div>
-                  <p className="font-bold text-primary">{item.code}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.detail}</p>
+                <div className="flex items-center justify-center lg:h-[10rem] lg:w-full">
+                  <img
+                    src={step.image}
+                    alt={step.alt}
+                    width={step.width}
+                    height={step.height}
+                    loading="lazy"
+                    className="h-auto w-full max-w-[5.5rem] sm:max-w-[6.75rem] lg:max-h-[9.75rem] lg:w-auto lg:max-w-[10.25rem]"
+                  />
+                </div>
+                {idx < WORKFLOW_STEPS.length - 1 && (
+                  <StepConnectorArrow curve={idx % 2 === 0 ? 'up' : 'down'} />
+                )}
+                <div className="min-w-0 lg:mt-4">
+                  <h3 className="text-base font-extrabold text-curvis-ink lg:text-[1.0625rem]">
+                    {step.title}
+                  </h3>
+                  <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-[#49627e] sm:text-sm lg:mx-auto lg:max-w-[15rem]">
+                    {step.detail}
+                  </p>
                 </div>
               </li>
             ))}
-          </ul>
+          </ol>
+        </section>
+
+        <section aria-label="Transparansi dan privasi" className="grid gap-5 md:grid-cols-2 md:gap-6">
+          {HIGHLIGHTS.map((item) => (
+            <article
+              key={item.id}
+              className="portal-panel grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-4 p-5 sm:grid-cols-[7.75rem_minmax(0,1fr)] sm:gap-6 sm:p-6 md:px-7 md:py-7"
+            >
+              <img
+                src={item.image}
+                alt={item.alt}
+                width={item.width}
+                height={item.height}
+                loading="lazy"
+                className="h-auto w-full max-w-[5.5rem] sm:max-w-[7.75rem]"
+              />
+              <div className="min-w-0">
+                <h2 className="text-lg font-extrabold text-curvis-ink sm:text-[1.25rem]">
+                  {item.title}
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-[#49627e] sm:text-[0.9375rem]">
+                  {item.description}
+                </p>
+              </div>
+            </article>
+          ))}
+        </section>
+
+        <section aria-labelledby="legal-heading" className="portal-panel overflow-hidden">
+          <h2 id="legal-heading" className="m-0">
+            <button
+              type="button"
+              aria-expanded={referencesOpen}
+              aria-controls="about-references-panel"
+              onClick={() => setReferencesOpen((prev) => !prev)}
+              className="flex min-h-[3.75rem] w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-[#f6fbff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#216fc5] sm:px-7"
+            >
+              <span className="flex items-center gap-3">
+                <BookOpen className="size-5 shrink-0 text-[#216fc5]" aria-hidden="true" />
+                <span className="text-[0.9375rem] font-extrabold text-curvis-ink sm:text-base">
+                  Rujukan keamanan dan privasi
+                </span>
+              </span>
+              <ChevronDown
+                className={cn(
+                  'size-5 shrink-0 text-[#49627e] transition-transform duration-200 motion-reduce:transition-none',
+                  referencesOpen && 'rotate-180',
+                )}
+                aria-hidden="true"
+              />
+            </button>
+          </h2>
+
+          <div
+            id="about-references-panel"
+            aria-hidden={!referencesOpen}
+            className={cn(
+              'grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none',
+              referencesOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+            )}
+          >
+            <div className="overflow-hidden">
+              <dl className="divide-y divide-[#e4eff8] border-t border-[#e4eff8] px-5 pb-2 sm:px-7">
+                {LEGAL_REFERENCES.map((item) => (
+                  <div
+                    key={item.topic}
+                    className="grid gap-1 py-3.5 md:grid-cols-[17.5rem_minmax(0,1fr)] md:items-baseline md:gap-6 md:py-4"
+                  >
+                    <dt className="text-sm font-extrabold text-curvis-ink">{item.topic}</dt>
+                    <dd className="text-sm leading-relaxed text-[#49627e]">{item.basis}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
         </section>
       </div>
     </main>
