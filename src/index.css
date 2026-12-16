@@ -27,6 +27,16 @@
   --curvis-hairline: #edf2f7;
   --curvis-sky-mid: #f4faff;
   --curvis-sky-end: #e7f4fe;
+  --curvis-nav-notch: #2872c6;
+  --curvis-nav-divider: #d8e6f3;
+  --curvis-nav-avatar-ring: #b6dcfb;
+  --curvis-nav-avatar-ring-open: #56abf4;
+  --curvis-nav-popover-border: #cfe3f6;
+  --curvis-nav-popover-lip: #d1e4f5;
+  --curvis-nav-logout-bg: #fff1f0;
+  --curvis-nav-logout-bg-hover: #ffe4e2;
+  --curvis-nav-logout-ink: #bf3a36;
+  --curvis-nav-active-ink: #2268ac;
   --curvis-footer-top: #9bd4f8;
   --curvis-footer-bottom: #53aaf1;
 
