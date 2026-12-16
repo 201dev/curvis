@@ -14,6 +14,7 @@
 .spark, .blink { transform-box: fill-box; transform-origin: center; }
 .spark { animation: twinkle 2.4s ease-in-out infinite; }
 .s1 { animation-delay: -.8s; }
+.blink { animation: blink 3.8s ease-in-out infinite; }
 @keyframes jog {
   0%, 100% { transform: translateY(-6px); }
   50% { transform: translateY(1px); }
@@ -60,11 +61,6 @@ svg { --step: .58s; --cycle: calc(2 * var(--step)); }
   .near-leg { transform: rotate(31deg); }
   .paw { transform: rotate(19deg); }
 }
-@keyframes vicoEyelidUpperBlink { 0%, 84%, 90%, 100% { transform: translateY(-72px); } 87% { transform: translateY(0); } }
-@keyframes vicoEyelidLowerBlink { 0%, 84%, 90%, 100% { transform: translateY(34px); } 87% { transform: translateY(0); } }
-.vico-eyelid-upper { transform: translateY(-72px); animation: vicoEyelidUpperBlink 3.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-.vico-eyelid-lower { transform: translateY(34px); animation: vicoEyelidLowerBlink 3.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@media (prefers-reduced-motion: reduce) { .vico-eyelid-upper, .vico-eyelid-lower { animation: none !important; } }
 </style>
 <g transform="translate(-240 -859)">
 <path d="M411.64 1165.48C489.578 1165.48 552.76 1102.3 552.76 1024.36C552.76 946.422 489.578 883.24 411.64 883.24C333.702 883.24 270.52 946.422 270.52 1024.36C270.52 1102.3 333.702 1165.48 411.64 1165.48Z" fill="#EEF7FF"/>
@@ -116,16 +112,6 @@ svg { --step: .58s; --cycle: calc(2 * var(--step)); }
 <path d="M392.482 969.278C386.941 968.631 382.358 972.286 381.3 977.67C380.702 980.724 381.356 983.89 383.117 986.457C384.688 988.761 387.109 990.347 389.85 990.866C392.731 991.383 395.162 990.59 397.503 988.954C399.59 987.286 401.003 984.921 401.482 982.293C402.127 978.775 401.168 975.906 399.174 973.052C399.463 974.515 399.57 975.807 398.579 977.061C397.993 977.792 397.136 978.257 396.203 978.35C395.13 978.456 394.059 978.123 393.236 977.428C391.564 976.024 391.388 973.453 392.848 971.759C393.709 970.759 395.022 970.612 396.277 970.557C394.761 969.811 394.138 969.565 392.482 969.278Z" fill="#143052"/>
 <path d="M438.835 965.634C433.741 965.306 430.032 969.764 429.641 974.535C429.385 977.484 430.322 980.411 432.244 982.662C435.775 986.741 441.042 986.963 445.099 983.399C446.826 981.652 447.868 979.342 448.034 976.891C448.237 974.218 447.476 971.222 445.727 969.162L445.537 969.18C445.638 970.304 445.878 971.631 445.017 972.542C440.071 977.772 434.927 967.249 442.656 966.561C441.154 965.971 440.432 965.781 438.835 965.634Z" fill="#143052"/>
 </g>
-<clipPath id="eyelid-clip-0"><ellipse cx="388" cy="978.1" rx="18.8" ry="18.4" /></clipPath>
-<g clip-path="url(#eyelid-clip-0)"><g transform="translate(388 979.5) scale(0.4444 0.4359)">
-<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#428BD6" /></g>
-<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#428BD6" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#143052" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
-</g></g>
-<clipPath id="eyelid-clip-1"><ellipse cx="442" cy="973.6" rx="16.8" ry="17.9" /></clipPath>
-<g clip-path="url(#eyelid-clip-1)"><g transform="translate(442 975) scale(0.3889 0.4231)">
-<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#428BD6" /></g>
-<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#428BD6" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#143052" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
-</g></g>
 <path d="M424.493 988.406C422.399 988.217 420.195 988.343 418.15 988.779C409.764 990.568 411.773 995.905 417.765 999.111C418.59 999.427 419.209 999.654 420.089 999.835C424.318 1000.76 428.643 997.061 429.321 992.977C429.88 989.611 427.142 988.741 424.493 988.406Z" fill="#143052"/>
 <path d="M341.749 959.063C337.836 957.75 334.144 957.545 330.34 959.425C327.099 961.058 324.643 963.914 323.512 967.362C322.377 970.777 322.668 974.506 324.32 977.703C326.038 981.046 328.78 983.327 332.273 984.554C332.827 984.749 333.843 985.037 334.132 985.415C334.133 985.413 334.694 979.606 334.664 979.426C335.017 978.671 335.508 974.93 335.823 973.808C336.635 970.911 337.552 968.232 338.625 965.424C339.569 963.623 340.851 960.959 341.749 959.063Z" fill="#2B6DB6"/>
 <path d="M338.625 965.424C336.253 965.355 334.41 965.539 332.533 967.283C331.108 968.615 330.274 970.463 330.219 972.413C330.153 974.413 330.904 976.354 332.298 977.789C333.049 978.559 333.7 978.984 334.664 979.426C335.017 978.671 335.508 974.93 335.823 973.808C336.635 970.911 337.552 968.232 338.625 965.424Z" fill="#E5F0FC"/>

@@ -77,6 +77,8 @@ svg { --cycle: 2.6s; }
 .strike { transform-origin: 410px 2003px; animation: strike var(--cycle) ease-in-out infinite; }
 .button { animation: press var(--cycle) ease-in-out infinite; }
 .head { transform-origin: 379px 1984px; animation: focus var(--cycle) ease-in-out infinite; }
+.eyes { transform-origin: 401px 1935px; animation: squint var(--cycle) ease-in-out infinite; }
+.lids { opacity: 0; animation: blink var(--cycle) ease-in-out infinite; }
 .brows { animation: furrow var(--cycle) ease-in-out infinite; }
 .mouth { transform-origin: 397px 1970px; animation: call var(--cycle) ease-in-out infinite; }
 .tail { transform-origin: 302px 2061px; animation: swish 1.3s ease-in-out infinite alternate; }
@@ -84,11 +86,6 @@ svg { --cycle: 2.6s; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; }
 }
-@keyframes vicoEyelidUpperBlink { 0%, 33%, 45%, 100% { transform: translateY(-72px); } 37%, 40% { transform: translateY(0); } }
-@keyframes vicoEyelidLowerBlink { 0%, 33%, 45%, 100% { transform: translateY(34px); } 37%, 40% { transform: translateY(0); } }
-.vico-eyelid-upper { transform: translateY(-72px); animation: vicoEyelidUpperBlink var(--cycle) cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-.vico-eyelid-lower { transform: translateY(34px); animation: vicoEyelidLowerBlink var(--cycle) cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@media (prefers-reduced-motion: reduce) { .vico-eyelid-upper, .vico-eyelid-lower { animation: none !important; } }
 </style>
 <g transform="translate(-178 -1808)">
 <path d="M398 2114C506.248 2114 594 2050.87 594 1973C594 1895.13 506.248 1832 398 1832C289.752 1832 202 1895.13 202 1973C202 2050.87 289.752 2114 398 2114Z" fill="#EEF7FF"/>
@@ -162,16 +159,8 @@ svg { --cycle: 2.6s; }
 <path d="M382.864 1927.67C386.641 1927.91 386.999 1931.91 383.912 1933.8C380.005 1933.78 379.479 1929.13 382.864 1927.67Z" fill="#FBFBFC"/>
 <path d="M428.654 1929.43C431.793 1929.67 432.225 1933.19 429.633 1934.98C426.412 1934.97 426.141 1931.29 428.654 1929.43Z" fill="#FBFBFC"/>
 </g>
-<clipPath id="eyelid-clip-0"><ellipse cx="374" cy="1932.8" rx="19.4" ry="16.2" /></clipPath>
-<g clip-path="url(#eyelid-clip-0)"><g transform="translate(374 1934) scale(0.4722 0.3846)">
-<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#448CD8" /></g>
-<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#448CD8" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#1C3B5E" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
-</g></g>
-<clipPath id="eyelid-clip-1"><ellipse cx="428" cy="1932.8" rx="15.4" ry="15.2" /></clipPath>
-<g clip-path="url(#eyelid-clip-1)"><g transform="translate(428 1934) scale(0.3611 0.359)">
-<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#448CD8" /></g>
-<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#448CD8" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#1C3B5E" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
-</g></g>
+<path class="lids" d="M359 1937Q371 1932 387 1938M419 1939Q429 1935 438 1938"
+  stroke="#1C3B5E" stroke-width="3.5" stroke-linecap="round"/>
 <g class="brows">
 <path fill="#448CD8" d="M357 1912L395 1931V1908H357ZM412 1932L440 1917V1910H412Z"/>
 <path stroke="#1C3B5E" stroke-width="3.5" stroke-linecap="round" d="M362 1915L388 1928Q392 1930 393 1926M415 1927Q415 1931 419 1929L437 1919"/>

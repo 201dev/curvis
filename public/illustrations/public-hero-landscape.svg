@@ -74,7 +74,8 @@ svg { --cycle: 3.6s; }
 .scarf-ends { transform-origin: 1035px 2476px; animation: sway var(--cycle) ease-in-out infinite; }
 .neck { transform-origin: 1000px 2454px; animation: tilt var(--cycle) ease-in-out infinite; }
 .pupil { animation: glance var(--cycle) ease-in-out infinite; }
-.lid { opacity: 0; }
+.wink { transform-origin: 972px 2399px; animation: wink var(--cycle) ease-in-out infinite; }
+.lid { transform-origin: 972px 2399px; animation: eyelid var(--cycle) ease-in-out infinite; }
 .smile { transform-origin: 1005px 2431px; animation: smile var(--cycle) ease-in-out infinite; }
 .cheeks { animation: blush var(--cycle) ease-in-out infinite; }
 
@@ -113,13 +114,7 @@ svg { --cycle: 3.6s; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; }
   .wink { opacity: 0; }
-  .lid { opacity: 1; }
 }
-@keyframes vicoEyelidUpperBlink { 0%, 44%, 75%, 100% { transform: translateY(-72px); } 46.5%, 72.5% { transform: translateY(0); } }
-@keyframes vicoEyelidLowerBlink { 0%, 44%, 75%, 100% { transform: translateY(34px); } 46.5%, 72.5% { transform: translateY(0); } }
-.vico-eyelid-upper { transform: translateY(-72px); animation: vicoEyelidUpperBlink var(--cycle) cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-.vico-eyelid-lower { transform: translateY(34px); animation: vicoEyelidLowerBlink var(--cycle) cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@media (prefers-reduced-motion: reduce) { .vico-eyelid-upper, .vico-eyelid-lower { animation: none !important; } }
 </style>
   <g id="Panorama-Semarang">
     <circle class="sun-halo" cx="836" cy="80" r="43" fill="#FFE596" />
@@ -463,11 +458,6 @@ svg { --cycle: 3.6s; }
               <g class="wink">
                 <use href="#eye" transform="translate(-61 5)" />
               </g>
-<clipPath id="eyelid-clip-0"><ellipse cx="973.69" cy="2398.46" rx="18.23" ry="18.72" /></clipPath>
-<g clip-path="url(#eyelid-clip-0)"><g transform="translate(973.69 2399.06) scale(0.4731 0.4646)">
-<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#408AD7" /></g>
-<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#408AD7" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#182F4D" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
-</g></g>
               <g class="lid">
                 <path d="M970.431 2392.36C976.872 2391.64 982.549 2395.36 986.164 2400.57C987.822 2402.96 987.341 2405.64 983.935 2405.07C982.839 2404.88 980.175 2400.7 978.68 2399.69C976.532 2398.25 975.652 2397.84 973.005 2397.33C963.559 2396.99 962.402 2405.24 959.452 2406C958.794 2406.17 958.135 2405.94 957.562 2405.61C957.049 2405.32 956.686 2404.91 956.566 2404.32C956.261 2402.83 957.382 2401.15 958.216 2399.99C961.253 2395.78 965.318 2393.19 970.431 2392.36Z" fill="#182F4D" />
               </g>
