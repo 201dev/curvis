@@ -17,6 +17,7 @@ export const status = query({
     batchesCount: v.number(),
     auditEntriesChecked: v.number(),
     auditChainValid: v.boolean(),
+    verifiedFromGenesis: v.boolean(),
   }),
   handler: async (ctx, args) => {
     const isSandbox = args.isSandbox ?? false
@@ -72,6 +73,7 @@ export const status = query({
       batchesCount: batches.length,
       auditEntriesChecked: chain.checkedCount,
       auditChainValid: chain.valid,
+      verifiedFromGenesis: !hasAnchor,
     }
   },
 })
