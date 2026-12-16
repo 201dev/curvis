@@ -6,11 +6,17 @@ import { EditorialCard } from '@/components/ui/EditorialCard'
 import { SkeletonCard } from '@/components/ui/EmptyState'
 import { LandingPage } from '@/pages/LandingPage'
 
+const AboutPage = lazy(() =>
+  import('@/pages/AboutPage').then((m) => ({ default: m.AboutPage })),
+)
 const BatchScanPage = lazy(() =>
   import('@/pages/BatchScanPage').then((m) => ({ default: m.BatchScanPage })),
 )
 const CommandCenterPage = lazy(() =>
   import('@/pages/CommandCenterPage').then((m) => ({ default: m.CommandCenterPage })),
+)
+const FaqPage = lazy(() =>
+  import('@/pages/FaqPage').then((m) => ({ default: m.FaqPage })),
 )
 const KitchenPortalPage = lazy(() =>
   import('@/pages/KitchenPortalPage').then((m) => ({ default: m.KitchenPortalPage })),
@@ -142,6 +148,9 @@ export default function App() {
           <Suspense fallback={<RouteFallback />}>
             <Routes>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/tentang" element={<AboutPage />} />
+            <Route path="/about" element={<Navigate to="/tentang" replace />} />
+            <Route path="/faq" element={<FaqPage />} />
             <Route
               path="/masuk"
               element={
