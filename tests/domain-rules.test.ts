@@ -33,6 +33,7 @@ import {
   clearOfflinePrecheckQueue,
   enqueueOfflinePrecheck,
   flushOfflinePrecheckQueue,
+  isPermanentSyncError,
   loadOfflinePrecheckQueue,
   MAX_OFFLINE_PRECHECK_QUEUE,
   OFFLINE_PRECHECK_OUTBOX_KEY,
@@ -444,6 +445,31 @@ describe('Offline Pre-Check Outbox Queue (Issue #21)', () => {
     expect(result.syncedCount).toBe(1)
     expect(result.stoppedByTransientError).toBe('Koneksi terputus.')
     expect(result.remaining.map((i) => i.id)).toEqual(['after-transient'])
+
+    // 401 session expiry must pause flushing and preserve queued drafts instead of dropping them
+    expect(isPermanentSyncError({ code: 'SESSION_EXPIRED', status: 401 })).toBe(false)
+    expect(isPermanentSyncError({ code: 'AUTH_REQUIRED', status: 401 })).toBe(false)
+    expect(isPermanentSyncError({ status: 401 })).toBe(false)
+    expect(isPermanentSyncError({ code: 'FORBIDDEN_NOT_BATCH_RECIPIENT', status: 403 })).toBe(true)
+
+    const authPaused = await flushOfflinePrecheckQueue(
+      async () => {
+        throw {
+          code: 'SESSION_EXPIRED',
+          status: 401,
+          message: 'Sesi telah berakhir. Silakan masuk kembali.',
+        }
+      },
+      {
+        storage: memoryStorage,
+        classifyError: (err) => err as { code?: string; status?: number; message: string },
+      },
+    )
+    expect(authPaused.droppedItems).toHaveLength(0)
+    expect(authPaused.syncedCount).toBe(0)
+    expect(authPaused.stoppedByTransientError).toBe('Sesi telah berakhir. Silakan masuk kembali.')
+    expect(authPaused.remaining.map((i) => i.id)).toEqual(['after-transient'])
+    expect(loadOfflinePrecheckQueue(memoryStorage).map((i) => i.id)).toEqual(['after-transient'])
   })
 })
 
