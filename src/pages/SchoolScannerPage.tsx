@@ -84,14 +84,14 @@ export function SchoolScannerPage() {
   return (
     <main className="public-board pb-10 md:pb-8">
       {/* Scenic Sky Hero */}
-      <div className="relative overflow-hidden bg-[#e3f4fe] min-h-[17rem] md:min-h-[18.125rem]">
+      <div className="portal-scenic-hero">
         <img
           src="/illustrations/sekolah-hero-landscape.svg"
           alt=""
-          width={1440}
-          height={274}
+          width={2880}
+          height={296}
           fetchPriority="high"
-          className="pointer-events-none absolute bottom-0 left-[calc(50%-6.5rem)] w-[48rem] max-w-none -translate-x-1/2 select-none md:left-1/2 md:w-[max(100%,86rem)]"
+          className="portal-scenic-hero-art"
         />
         <div className="landing-container relative pt-6 pb-14 md:pt-10 md:pb-16">
           <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#d6e6f5] bg-white px-3.5 text-xs font-extrabold text-[#216fc5] shadow-[0_2px_0_rgba(21,41,66,0.05)] md:min-h-9 md:text-sm">

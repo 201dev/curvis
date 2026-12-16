@@ -287,14 +287,14 @@ export function KitchenPortalPage() {
   return (
     <main className="public-board pb-10 md:pb-8">
       {/* Scenic Sky Hero */}
-      <div className="print-hide relative overflow-hidden bg-[#e3f4fe] min-h-[17rem] md:min-h-[18.125rem]">
+      <div className="print-hide portal-scenic-hero">
         <img
           src="/illustrations/dapur-hero-landscape.svg"
           alt=""
-          width={1440}
-          height={278}
+          width={2880}
+          height={300}
           fetchPriority="high"
-          className="pointer-events-none absolute bottom-0 left-[calc(50%-6.5rem)] w-[48rem] max-w-none -translate-x-1/2 select-none md:left-1/2 md:w-[max(100%,86rem)]"
+          className="portal-scenic-hero-art"
         />
         <div className="landing-container relative pt-6 pb-14 md:pt-10 md:pb-16">
           <span

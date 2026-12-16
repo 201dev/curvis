@@ -163,7 +163,7 @@ export function PublicTransparencyPage() {
         <img
           src="/illustrations/public-hero-landscape.svg"
           alt=""
-          width={1440}
+          width={2880}
           height={378}
           fetchPriority="high"
           className="public-hero-art"

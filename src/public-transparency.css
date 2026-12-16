@@ -25,9 +25,31 @@
   position: absolute;
   bottom: 0;
   left: calc(50% - 9.25rem);
-  width: 48.6rem;
+  height: 12.75rem;
+  width: 97.2rem;
   max-width: none;
   transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.portal-scenic-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 18.5rem;
+  background: #e3f4fe;
+}
+
+.portal-scenic-hero-art {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 7rem);
+  height: 11.5rem;
+  width: 110.4rem;
+  max-width: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
 }
 
 .public-hero-title {
@@ -119,7 +141,18 @@
 
   .public-hero-art {
     left: 50%;
-    width: max(100%, 85.75rem);
+    height: 23.625rem;
+    width: 180rem;
+  }
+
+  .portal-scenic-hero {
+    min-height: 18.75rem;
+  }
+
+  .portal-scenic-hero-art {
+    left: 50%;
+    height: 18.75rem;
+    width: 180rem;
   }
 
   .public-hero-title {
