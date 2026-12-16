@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { LogOut, Menu, X } from 'lucide-react'
+import { ChevronDown, LogOut, Menu, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { formatRoleLabel, useAuth } from '@/app/authContext'
 import { useNearViewport } from '@/components/landing/useScrollMotion'
@@ -10,15 +10,27 @@ const SchoolHoldOverlay = lazy(() =>
   import('@/components/SchoolHoldOverlay').then((m) => ({ default: m.SchoolHoldOverlay })),
 )
 
-function ScenicFooterScene() {
+function ScenicFooterScene({ publicBoard }: { publicBoard: boolean }) {
   const { ref, near } = useNearViewport<HTMLDivElement>('320px 0px')
 
   return (
     <div
       ref={ref}
-      className="relative h-[15rem] w-full overflow-hidden bg-[#e7f4fd] sm:h-[18rem] md:aspect-[1440/467] md:h-auto"
+      className={publicBoard
+        ? 'relative h-[9.25rem] overflow-hidden bg-[#f0f8fe] md:h-[clamp(10rem,14.3vw,14rem)]'
+        : 'relative h-[15rem] w-full overflow-hidden bg-[#e7f4fd] sm:h-[18rem] md:aspect-[1440/467] md:h-auto'}
     >
-      {near && (
+      {publicBoard ? (
+        <picture>
+          <source media="(min-width: 768px)" srcSet="/illustrations/public-footer-desktop.svg" />
+          <img
+            src="/illustrations/public-footer-mobile.svg"
+            alt=""
+            className="absolute inset-0 size-full object-fill"
+            loading="lazy"
+          />
+        </picture>
+      ) : near && (
         <img
           src="/illustrations/cta-school-scene.webp"
           width={1440}
@@ -82,6 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const isLanding = pathname === '/'
   const isLogin = pathname === '/masuk'
+  const isPublicBoard = pathname === '/transparansi'
   const activePath = pathname.startsWith('/scan/') ? '/sekolah' : pathname
   const isCompactFooter = pathname.startsWith('/scan/')
   const mobileMenuOpen = openMenuPath === pathname
@@ -268,16 +281,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       {isLogin ? null : !isCompactFooter ? (
-        <footer className={cn('text-curvis-footer-ink', !isLanding && 'mt-8')}>
-          {!isLanding && (
+        <footer className={cn('text-curvis-footer-ink', isPublicBoard ? 'public-footer' : !isLanding && 'mt-8')}>
+          {!isLanding && !isPublicBoard && (
             <div
               aria-hidden="true"
               className="h-14 w-full bg-[linear-gradient(180deg,transparent_0%,#e7f4fd_100%)]"
             />
           )}
-          <ScenicFooterScene />
-          <div className="curvis-footer-below-fold landing-footer-surface">
-            <div aria-hidden="true" className="w-full overflow-hidden">
+          <ScenicFooterScene publicBoard={isPublicBoard} />
+          <div className={cn('curvis-footer-below-fold', isPublicBoard ? 'bg-[#97dbfa] md:bg-[#86d2f7]' : 'landing-footer-surface')}>
+            {!isPublicBoard && <div aria-hidden="true" className="w-full overflow-hidden">
               <div className="curvis-anim-footer-wave">
                 <img
                   src="/illustrations/footer-wave.svg"
@@ -296,11 +309,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   loading="lazy"
                 />
               </div>
-            </div>
+            </div>}
 
-            <div className="landing-container pt-10 pb-9 md:pt-12 md:pb-10">
-              <div className="mx-auto max-w-[68rem]">
-                <div className="grid gap-10 md:grid-cols-12 md:gap-8">
+            <div className={cn('landing-container', isPublicBoard ? 'px-5 pt-1 pb-6' : 'pt-10 pb-9 md:pt-12 md:pb-10')}>
+              <div className={cn('mx-auto', !isPublicBoard && 'max-w-[68rem]')}>
+                <div className={cn('grid md:grid-cols-12 md:gap-8', isPublicBoard ? 'gap-1' : 'gap-10')}>
                   <div className="md:col-span-5">
                     <Link
                       to="/"
@@ -312,37 +325,53 @@ export function AppShell({ children }: { children: ReactNode }) {
                         width={187}
                         height={49}
                         alt="Curvis"
-                        className="block h-10 w-auto sm:h-[3.0625rem]"
+                        className={cn('block w-auto', isPublicBoard ? 'h-8 md:h-10' : 'h-10 sm:h-[3.0625rem]')}
                         loading="lazy"
                       />
                     </Link>
-                    <p className="mt-4 text-[0.9375rem] font-bold leading-snug text-curvis-footer-ink">
+                    <p className={cn('mt-4 text-[0.9375rem] font-bold leading-snug text-curvis-footer-ink', isPublicBoard && 'hidden max-w-52 md:block')}>
                       Tahan sebelum dimakan, transparan setiap hari.
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7 md:pt-2">
-                    {FOOTER_COLUMNS.map((col) => (
-                      <div key={col.title}>
-                        <h2 className="text-sm font-bold text-curvis-footer-ink">{col.title}</h2>
-                        <ul className="mt-3.5 space-y-2.5 text-sm text-curvis-footer-ink">
+                  <div className={cn('grid md:col-span-7 md:grid-cols-3', isPublicBoard ? 'md:gap-8' : 'grid-cols-2 gap-8 sm:grid-cols-3 md:pt-2')}>
+                    {FOOTER_COLUMNS.map((col) => {
+                      const links = (
+                        <ul className={cn('text-sm text-curvis-footer-ink', isPublicBoard ? 'space-y-1' : 'mt-3.5 space-y-2.5')}>
                           {col.links.map((item) => (
                             <li key={item.label}>
                               <Link
                                 to={item.to}
-                                className="inline-block rounded-sm py-0.5 transition-opacity hover:underline hover:opacity-80"
+                                className={cn('rounded-sm transition-opacity hover:underline hover:opacity-80', isPublicBoard ? 'inline-flex min-h-11 items-center md:min-h-7' : 'inline-block py-0.5')}
                               >
                                 {item.label}
                               </Link>
                             </li>
                           ))}
                         </ul>
-                      </div>
-                    ))}
+                      )
+                      return (
+                        <div key={col.title}>
+                          {isPublicBoard && (
+                            <details className="group md:hidden">
+                              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-bold [&::-webkit-details-marker]:hidden">
+                                {col.title}
+                                <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
+                              </summary>
+                              {links}
+                            </details>
+                          )}
+                          <div className={isPublicBoard ? 'hidden md:block' : undefined}>
+                            <h2 className="text-sm font-bold text-curvis-footer-ink">{col.title}</h2>
+                            {links}
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
                 </div>
 
-                <div className="mt-11 border-t border-[var(--curvis-footer-divider)] pt-5 text-[0.8125rem] text-curvis-footer-ink">
+                <div className={cn('border-t border-[var(--curvis-footer-divider)] pt-5 text-[0.8125rem] text-curvis-footer-ink', isPublicBoard ? 'mt-3 font-semibold max-md:text-center md:mt-5' : 'mt-11')}>
                   <p>© 2026 Curvis</p>
                 </div>
               </div>

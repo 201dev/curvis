@@ -22,12 +22,43 @@ import {
   mapBatchStatusForPublic,
 } from '../src/lib/transparency'
 import { getAuditEventMeta, summarizeAuditPayload } from '../src/lib/auditFormat'
+import { getPublicComparison } from '../src/lib/publicComparison'
 import {
   enqueueOfflinePrecheck,
   loadOfflinePrecheckQueue,
   removeOfflinePrecheck,
   type StorageLike,
 } from '../src/lib/offlinePrecheckQueue'
+
+describe('Public comparison selection', () => {
+  const schoolOne = { schoolId: 'one', schoolName: 'Sekolah Satu' }
+  const schoolTwo = { schoolId: 'two', schoolName: 'Sekolah Dua' }
+  const batches = [
+    { kitchenId: 'a', kitchenName: 'Dapur A', serviceDate: '2026-12-14', schoolSamples: [schoolOne] },
+    { kitchenId: 'a', kitchenName: 'Dapur A', serviceDate: '2026-12-16', schoolSamples: [schoolTwo] },
+    { kitchenId: 'a', kitchenName: 'Dapur A', serviceDate: '2026-12-16', schoolSamples: [schoolOne] },
+    { kitchenId: 'b', kitchenName: 'Dapur B', serviceDate: '2026-12-15', schoolSamples: [] },
+  ]
+
+  test('selects the latest eligible date when a kitchen, school or date becomes unavailable', () => {
+    const selection = getPublicComparison(batches, { kitchen: 'missing', school: 'missing', date: '2026-12-13' })
+    expect(selection.kitchen).toBe('a')
+    expect(selection.school).toBe('one')
+    expect(selection.dates).toEqual(['2026-12-16', '2026-12-14'])
+    expect(selection.batches).toEqual([batches[2]])
+  })
+
+  test('retains batches pending a school check and includes every batch for all schools on a date', () => {
+    const pending = getPublicComparison(batches, { kitchen: 'b', school: 'one', date: '' })
+    expect(pending.school).toBe('')
+    expect(pending.batches).toEqual([batches[3]])
+
+    const allSchools = getPublicComparison(batches, { kitchen: 'a', school: '', date: '2026-12-16' })
+    expect(allSchools.batches).toEqual([batches[1], batches[2]])
+    expect(getPublicComparison([], { kitchen: '', school: null, date: '' }).batches).toEqual([])
+    expect(getPublicComparison([batches[3]!, ...batches], { kitchen: '', school: null, date: '' }).kitchen).toBe('a')
+  })
+})
 
 describe('HACCP Golden-Hour Rules (SE BGN 16/2026 & Permenkes 2/2023)', () => {
   const cookedAt = 1_764_630_000_000
