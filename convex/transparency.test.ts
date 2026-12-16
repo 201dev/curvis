@@ -112,11 +112,53 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     expect(board.summary.onTimeRatePct).not.toBeNull()
     expect(board.janjiVsSajiCards.length).toBeGreaterThanOrEqual(4)
 
-    // CRITICAL (MK 115/2024): LOCAL_HOLD must NEVER surface as a public hold alarm
+    // CRITICAL (MK 115/2024): LOCAL_HOLD must NEVER surface as a public hold alarm or leak ANOMALY sample
     const activeCard = board.janjiVsSajiCards.find((c) => c.batchCode === 'B-SMG-01-ACTIVE')
     expect(activeCard).toBeDefined()
     expect(activeCard!.publicStatus).toBe('SERVED_OR_ACTIVE')
     expect(activeCard!.publicStatusLabel).not.toContain('LOCAL_HOLD')
+    expect(activeCard!.schoolSamples.some((s) => s.decision === 'ANOMALY')).toBe(false)
+    expect(
+      activeCard!.schoolSamples.some((s) => s.schoolId === firstDelivery!.schoolId),
+    ).toBe(false)
+
+    // Once quorum escalates batch to PRECAUTIONARY_HOLD, samples become visible alongside neutral hold status
+    const secondDelivery = await t.run(async (ctx) => {
+      const deliveries = await ctx.db
+        .query('batchDeliveries')
+        .withIndex('by_batch', (q) => q.eq('batchId', activeBatch!._id))
+        .collect()
+      return deliveries.find((d) => d._id !== firstDelivery!._id) ?? null
+    })
+    expect(secondDelivery).not.toBeNull()
+    const pic2 = await t.action(api.auth.loginSchoolPic, {
+      schoolId: secondDelivery!.schoolId,
+      pin: '202602',
+    })
+    await t.mutation(api.prechecks.submitPrecheck, {
+      sessionToken: pic2.sessionToken,
+      mode: 'PASSPORT',
+      deliveryId: secondDelivery!._id,
+      safetyChecks: {
+        withinTimeWindow: true,
+        containerIntactClean: true,
+        colorNormal: true,
+        odorFresh: false,
+        textureCookedNormal: true,
+        tasteCheckPassed: false,
+      },
+      pciBreakdown: { ...DEFAULT_PCI_INPUT },
+      decision: 'ANOMALY',
+      reportType: 'ORGANOLEPTIC',
+      sampleSecured: true,
+      legalAttested: true,
+    })
+    const boardAfterQuorum = await t.query(api.transparency.getPublicBoard, { isSandbox: false })
+    const holdCard = boardAfterQuorum.janjiVsSajiCards.find(
+      (c) => c.batchCode === 'B-SMG-01-ACTIVE',
+    )
+    expect(holdCard!.publicStatus).toBe('HOLD_VERIFICATION')
+    expect(holdCard!.schoolSamples.filter((s) => s.decision === 'ANOMALY')).toHaveLength(2)
 
     // Zero-PII / Zero-Individual-Naming check on serialized payload
     const serialized = JSON.stringify(board)

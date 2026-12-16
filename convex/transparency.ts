@@ -440,10 +440,15 @@ export const getPublicBoard = query({
           const deliveryMap = new Map(batchDeliveries.map((d) => [d._id, d]))
           const deliveryIdSet = new Set(batchDeliveries.map((d) => d._id))
           const batchClarificationsRaw = clarificationsByBatch.get(batch._id) ?? []
+          // Never leak an unverified single-school ANOMALY sample publicly while batch is still in internal LOCAL_HOLD.
+          const visibleBatchPrechecks =
+            batch.status === 'LOCAL_HOLD'
+              ? batchPrechecks.filter((precheck) => precheck.decision !== 'ANOMALY')
+              : batchPrechecks
 
           const [schoolSamples, clarifications] = await Promise.all([
             Promise.all(
-              batchPrechecks.map(async (precheck) => {
+              visibleBatchPrechecks.map(async (precheck) => {
                 const school = schoolMap.get(precheck.schoolId)
                 const delivery = precheck.deliveryId ? deliveryMap.get(precheck.deliveryId) : undefined
                 const actualUrl = precheck.actualPhotoId
