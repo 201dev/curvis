@@ -1,17 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  Check,
-  ChefHat,
-  ChevronDown,
-  Globe,
-  LogOut,
-  Menu,
-  School,
-  ShieldCheck,
-  X,
-} from 'lucide-react'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { formatRoleLabel, useAuth } from '@/app/authContext'
+import { useAuth } from '@/app/authContext'
+import { AppNavbar } from '@/components/AppNavbar'
 import { useNearViewport } from '@/components/landing/useScrollMotion'
 import { cn } from '@/lib/utils'
 import '@/portal.css'
@@ -61,13 +52,6 @@ function ScenicFooterScene({ publicBoard }: { publicBoard: boolean }) {
   )
 }
 
-const NAV_ITEMS = [
-  { to: '/transparansi', label: 'Publik', icon: Globe },
-  { to: '/dapur', label: 'Dapur SPPG', icon: ChefHat },
-  { to: '/sekolah', label: 'Sekolah', icon: School },
-  { to: '/pengawas', label: 'Pengawas', icon: ShieldCheck },
-] as const
-
 const FOOTER_COLUMNS = [
   {
     title: 'Platform',
@@ -100,9 +84,7 @@ const FOOTER_COLUMNS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
-  const { user, logout, isConvexReady } = useAuth()
-  const [openMenuPath, setOpenMenuPath] = useState<string | null>(null)
-  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const { user, isConvexReady } = useAuth()
 
   const isLanding = pathname === '/'
   const isLogin = pathname === '/masuk'
@@ -112,32 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     pathname === '/sekolah' ||
     pathname === '/pengawas' ||
     pathname.startsWith('/scan/')
-  const activePath = pathname.startsWith('/scan/') ? '/sekolah' : pathname
-  const visibleNavItems = user
-    ? NAV_ITEMS.filter((item) => {
-        if (item.to === '/transparansi') return true
-        if (user.role === 'sppg_operator') return item.to === '/dapur'
-        if (user.role === 'school_pic') return item.to === '/sekolah'
-        return item.to === '/pengawas'
-      })
-    : NAV_ITEMS
   const isCompactFooter = pathname.startsWith('/scan/')
-  const mobileMenuOpen = openMenuPath === pathname
-  const closeMobileMenu = () => setOpenMenuPath(null)
-  const toggleMobileMenu = () =>
-    setOpenMenuPath((prev) => (prev === pathname ? null : pathname))
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpenMenuPath(null)
-        menuButtonRef.current?.focus()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [mobileMenuOpen])
 
   return (
     <div
@@ -153,160 +110,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         Lewati ke konten utama
       </a>
 
-      <header className="sticky top-0 z-30 bg-curvis-surface shadow-[0_1px_0_var(--curvis-hairline)]">
-        <div className="landing-container flex h-[4.25rem] items-center gap-3 pr-[15px] pl-[26px] md:h-[5.25rem] md:px-7">
-          <Link
-            to="/"
-            onClick={closeMobileMenu}
-            className="mr-auto inline-flex min-h-11 shrink-0 items-center gap-3 rounded-lg max-md:-translate-y-px"
-            aria-label="Beranda Curvis"
-          >
-            <img
-              src="/brand/curvis-logo-color.svg"
-              width={121}
-              height={32}
-              alt="Curvis"
-              className="block h-[25px] w-auto md:h-8"
-            />
-          </Link>
-
-          <nav
-            aria-label="Navigasi utama"
-            className={cn(
-              'hidden shrink-0 items-center gap-7',
-              user ? 'lg:flex' : 'md:flex md:w-[24.75rem] md:justify-between md:gap-0',
-            )}
-          >
-            {visibleNavItems.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                aria-current={activePath === item.to ? 'page' : undefined}
-                className="inline-flex min-h-11 items-center rounded-md pb-px text-[0.9375rem] leading-[19px] font-bold text-curvis-slate transition-colors hover:text-curvis-ink"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          {user ? (
-            <div className="flex min-w-0 items-center gap-3 lg:ml-6">
-              <div className="min-w-0 text-right">
-                <span className="tabular-data block truncate text-xs font-bold text-curvis-ink">
-                  {user.entityCode}
-                </span>
-                <span className="hidden text-[0.6875rem] font-medium text-curvis-muted lg:block">
-                  {formatRoleLabel(user.role)}
-                </span>
-              </div>
-              <button
-                type="button"
-                aria-label="Keluar dari sesi"
-                onClick={() => {
-                  closeMobileMenu()
-                  void logout()
-                }}
-                className="btn-tactile-secondary hidden min-h-11 shrink-0 rounded-xl px-3 text-[0.8125rem] lg:inline-flex"
-              >
-                <LogOut className="size-4" aria-hidden="true" />
-                Keluar
-              </button>
-            </div>
-          ) : (
-            <Link
-              to="/masuk"
-              aria-current={isLogin ? 'page' : undefined}
-              onClick={(event) => {
-                closeMobileMenu()
-                if (isLogin) event.preventDefault()
-              }}
-              className="flex min-h-11 shrink-0 items-center rounded-xl max-md:-translate-y-px md:ml-[26px] md:mr-px"
-            >
-              <span className="btn-tactile-primary btn-tactile-sheen h-9 w-[86px] rounded-[10px] text-[0.8125rem] md:hidden">
-                Masuk
-              </span>
-              <span className="btn-tactile-primary btn-tactile-sheen hidden h-10 w-[110px] rounded-xl text-sm md:inline-flex">
-                Masuk
-              </span>
-            </Link>
-          )}
-
-          <button
-            ref={menuButtonRef}
-            type="button"
-            aria-expanded={mobileMenuOpen}
-            aria-controls="mobile-nav-panel"
-            aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-            onClick={toggleMobileMenu}
-            className={cn(
-              '-ml-[5px] grid size-11 shrink-0 -translate-y-px place-items-center rounded-xl text-curvis-ink',
-              user ? 'lg:hidden' : 'md:hidden',
-            )}
-          >
-            <span className="grid size-[34px] place-items-center rounded-[10px] bg-curvis-sky-mid transition-colors hover:bg-curvis-sky-end">
-              {mobileMenuOpen ? (
-                <X className="size-5" aria-hidden="true" />
-              ) : (
-                <Menu className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
-              )}
-            </span>
-          </button>
-        </div>
-
-        {mobileMenuOpen && (
-          <nav
-            id="mobile-nav-panel"
-            aria-label="Navigasi seluler"
-            className={cn(
-              'absolute inset-x-0 top-full max-h-[calc(100dvh-5.25rem)] overflow-y-auto border-t border-curvis-hairline bg-curvis-surface px-4 py-3 shadow-sm',
-              user ? 'lg:hidden' : 'md:hidden',
-            )}
-          >
-            <div className="grid gap-1">
-              {visibleNavItems.map((item) => {
-                const active = activePath === item.to
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={closeMobileMenu}
-                    className={cn(
-                      'flex min-h-12 items-center gap-4 rounded-xl px-3.5 text-[15px] font-bold transition-colors',
-                      active
-                        ? 'bg-curvis-sky-end text-curvis-blue-deep'
-                        : 'text-curvis-slate hover:bg-curvis-sky-mid hover:text-curvis-ink',
-                    )}
-                  >
-                    <item.icon className="size-5 shrink-0" aria-hidden="true" />
-                    {item.label}
-                    {active && <Check className="ml-auto size-5" aria-hidden="true" />}
-                  </Link>
-                )
-              })}
-            </div>
-            {user && (
-              <button
-                type="button"
-                onClick={() => { closeMobileMenu(); void logout() }}
-                className="mt-4 flex min-h-12 w-full items-center gap-4 border-t border-curvis-hairline px-3.5 pt-3 text-left text-[15px] font-bold text-curvis-ink"
-              >
-                <LogOut className="size-5 text-curvis-slate" aria-hidden="true" />
-                Keluar
-              </button>
-            )}
-          </nav>
-        )}
-      </header>
-
-      {mobileMenuOpen && (
-        <button
-          type="button"
-          aria-label="Tutup menu navigasi"
-          onClick={closeMobileMenu}
-          className={cn('fixed inset-0 z-20 bg-[#152942]/40', user ? 'lg:hidden' : 'md:hidden')}
-        />
-      )}
+      <AppNavbar />
 
       {isConvexReady && user?.role === 'school_pic' && (
         <Suspense fallback={null}>

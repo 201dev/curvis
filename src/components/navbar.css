@@ -1,0 +1,130 @@
+/* Curvis new desktop & mobile navbar styles (Figma 158:918 & 158:2153) */
+
+.curvis-nav-notch-clip {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* Clip top edge cleanly during drop-in/retract while leaving room for 11px concave wings */
+  clip-path: inset(0 -24px -16px -24px);
+}
+
+.curvis-nav-notch-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 4.1875rem; /* 67px inside 84px desktop header */
+  will-change: transform, width;
+}
+
+.curvis-nav-notch-track[data-animate-slide="true"] {
+  transition:
+    transform 420ms cubic-bezier(0.3, 1.12, 0.42, 1),
+    width 420ms cubic-bezier(0.3, 1.12, 0.42, 1);
+}
+
+.curvis-nav-notch-body {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  border-bottom-left-radius: 1.4375rem; /* 23px */
+  border-bottom-right-radius: 1.4375rem;
+  background-color: var(--curvis-nav-notch);
+  transform: translate3d(0, -108%, 0);
+  opacity: 0;
+  will-change: transform, opacity;
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.curvis-nav-notch-body[data-visible="true"] {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+.curvis-nav-notch-body[data-instant="true"] {
+  transition: none;
+}
+
+.curvis-nav-notch-wing {
+  position: absolute;
+  top: 0;
+  display: block;
+  width: 0.71875rem; /* 11.5px incl. 0.5px anti-seam overlap */
+  height: 0.6875rem; /* 11px */
+  pointer-events: none;
+}
+
+.curvis-nav-notch-wing-left {
+  left: -0.6875rem; /* -11px */
+}
+
+.curvis-nav-notch-wing-right {
+  right: -0.6875rem; /* -11px */
+}
+
+.curvis-nav-avatar-frame {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  transition:
+    box-shadow 180ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.curvis-nav-avatar-frame:hover {
+  box-shadow: 0 0 0 2px rgba(86, 171, 244, 0.35);
+}
+
+.curvis-nav-avatar-frame[data-open="true"] {
+  box-shadow: 0 0 0 1.5px var(--curvis-nav-avatar-ring-open);
+}
+
+.curvis-nav-profile-card {
+  border-radius: 1.25rem; /* 20px */
+  border: 1.2px solid var(--curvis-nav-popover-border);
+  background-color: var(--curvis-surface);
+  box-shadow:
+    0 4px 0 0 var(--curvis-nav-popover-lip),
+    0 14px 30px -8px rgba(21, 41, 66, 0.14);
+  transform-origin: top right;
+  animation: curvis-nav-popover-in 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes curvis-nav-popover-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -0.5rem, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.curvis-nav-logout-btn {
+  display: flex;
+  width: 100%;
+  height: 2.875rem; /* 46px */
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  border-radius: 0.8125rem; /* 13px */
+  background-color: var(--curvis-nav-logout-bg);
+  color: var(--curvis-nav-logout-ink);
+  font-size: 0.90625rem; /* 14.5px */
+  font-weight: 700;
+  transition:
+    background-color 150ms ease,
+    transform 120ms ease;
+}
+
+.curvis-nav-logout-btn:hover {
+  background-color: var(--curvis-nav-logout-bg-hover);
+}
+
+.curvis-nav-logout-btn:active {
+  transform: translateY(1px);
+}
