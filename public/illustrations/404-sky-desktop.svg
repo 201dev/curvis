@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 84 1440 520" fill="none">
+  <g id="Awan-0" transform="translate(-42 348) scale(1.24) rotate(0)">
+    <path d="M0 0C0 -16 13 -26 30 -23C32 -63 94 -71 104 -30C121 -37 141 -27 142 -10Q164 -15 168 0Z" fill="white" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+  <g id="Awan-1" transform="translate(270 213) scale(0.62) rotate(0)">
+    <path d="M0 0C0 -16 13 -26 30 -23C32 -63 94 -71 104 -30C121 -37 141 -27 142 -10Q164 -15 168 0Z" fill="white" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+  <g id="Awan-2" transform="translate(1230 230) scale(1.26) rotate(0)">
+    <path d="M0 0C0 -16 13 -26 30 -23C32 -63 94 -71 104 -30C121 -37 141 -27 142 -10Q164 -15 168 0Z" fill="white" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+  <g id="Awan-3" transform="translate(1072 441) scale(0.67) rotate(0)">
+    <path d="M0 0C0 -16 13 -26 30 -23C32 -63 94 -71 104 -30C121 -37 141 -27 142 -10Q164 -15 168 0Z" fill="white" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+  <g id="Awan-4" transform="translate(145 481) scale(0.61) rotate(0)">
+    <path d="M0 0C0 -16 13 -26 30 -23C32 -63 94 -71 104 -30C121 -37 141 -27 142 -10Q164 -15 168 0Z" fill="white" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+  <g id="Awan-5" transform="translate(1343 581) scale(1) rotate(0)">
+    <path d="M0 0C0 -16 13 -26 30 -23C32 -63 94 -71 104 -30C121 -37 141 -27 142 -10Q164 -15 168 0Z" fill="white" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+  <g id="Burung" transform="translate(203 256) scale(0.76) rotate(0)">
+    <path d="M-16 0Q-4 -1 0 9Q4 0 16 0" fill="none" stroke="#80bcf2" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+  <g id="Burung-27" transform="translate(236 243) scale(0.48) rotate(0)">
+    <path d="M-16 0Q-4 -1 0 9Q4 0 16 0" fill="none" stroke="#80bcf2" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+  <g id="Burung-29" transform="translate(1157 374) scale(0.64) rotate(0)">
+    <path d="M-16 0Q-4 -1 0 9Q4 0 16 0" fill="none" stroke="#80bcf2" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+  <g id="Burung-31" transform="translate(1189 359) scale(0.43) rotate(0)">
+    <path d="M-16 0Q-4 -1 0 9Q4 0 16 0" fill="none" stroke="#80bcf2" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+  <g id="Jejak-pesawat" transform="translate(966 231) scale(1) rotate(0)">
+    <path d="M-25 2C33 25 118 1 109 -31C101 -63 45 -22 96 -13Q126 -8 161 -41" stroke="#88bee9" stroke-width="3.5" stroke-dasharray="7 11" stroke-linecap="round" />
+    <g id="Pesawat-kertas" transform="translate(165 -48) scale(0.86) rotate(-5)">
+      <path d="M0 1L82 -31L50 31L32 14L19 28L18 10Z" fill="#72bffa" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+      <path d="M18 10L82 -31L24 13L19 28Z" fill="#317ad1" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+      <path d="M24 13L82 -31L50 31Z" fill="#459af0" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+      <path d="M19 28L24 13L32 17Z" fill="#245a9f" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+  </g>
+</svg>

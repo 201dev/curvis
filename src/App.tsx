@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react'
+import { House } from 'lucide-react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from '@/app/authContext'
 import { AppShell } from '@/components/AppShell'
@@ -44,24 +45,35 @@ function RouteFallback() {
 
 function NotFoundPage() {
   return (
-    <main className="site-container py-14">
-      <EditorialCard className="portal-panel mx-auto max-w-xl p-8 text-center">
-        <img src="/illustrations/vico-think.svg" alt="" className="mx-auto mb-6 h-40 w-auto" />
-        <p className="tabular-data text-xs font-bold text-curvis-blue-deep">
-          404 · Halaman Tidak Ditemukan
-        </p>
-        <h1 className="mt-2 text-2xl font-bold text-primary">
-          Tautan yang Anda buka tidak tersedia
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Periksa kembali alamat halaman atau kembali ke beranda layanan Curvis.
-        </p>
-        <div className="mt-6 flex justify-center">
-          <Link to="/" className="btn-tactile-primary min-h-12 px-5 text-sm">
-            Kembali ke Beranda
-          </Link>
-        </div>
-      </EditorialCard>
+    <main className="relative isolate flex flex-1 flex-col items-center overflow-hidden bg-linear-to-b from-[#e1f4ff] to-[#f0f8fe] pt-24 pb-[72px] text-center text-curvis-ink md:pt-[75px] md:pb-14">
+      <picture aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10">
+        <source media="(min-width: 520px)" srcSet="/illustrations/404-sky-desktop.svg" />
+        <img
+          src="/illustrations/404-sky-mobile.svg"
+          alt=""
+          className="h-auto w-full"
+        />
+      </picture>
+      <img
+        src="/illustrations/404-vico.svg"
+        alt="404"
+        width={700}
+        height={305}
+        className="w-[88%] max-w-[28rem] md:w-[55%] md:max-w-[700px]"
+      />
+      <h1 className="mt-6 px-4 text-[clamp(1.375rem,6.4vw,1.75rem)] leading-tight font-extrabold tracking-[-0.022em] md:text-[clamp(2rem,3.2vw,2.875rem)]">
+        Halaman tidak ditemukan
+      </h1>
+      <p className="mt-3 max-w-[17rem] px-4 text-[15px] leading-[1.55] font-medium text-[#49627e] md:mt-4 md:max-w-none md:text-lg">
+        Alamat halaman mungkin salah atau sudah berubah.
+      </p>
+      <Link
+        to="/"
+        className="btn-tactile-primary btn-tactile-sheen mt-8 min-h-[52px]! w-[228px] gap-3 md:mt-7 md:w-[236px]"
+      >
+        <House className="size-6" aria-hidden="true" />
+        Kembali ke Beranda
+      </Link>
     </main>
   )
 }
@@ -202,7 +214,7 @@ export default function App() {
               }
             />
             <Route path="/regulator/*" element={<Navigate to="/pengawas" replace />} />
-              <Route path="*" element={<NotFoundPage />} />
+            <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
         </RouteErrorBoundary>
