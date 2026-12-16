@@ -65,4 +65,9 @@ describe('Navbar Role Visibility, Route Resolution & Assets', () => {
       expect(svg).not.toContain('#1E1E1E')
     }
   })
+
+  test('does not keep legacy underline override for active navbar links in portal.css', () => {
+    const portalCss = readFileSync(join(import.meta.dir, '..', 'src/portal.css'), 'utf8')
+    expect(portalCss).not.toContain('.portal nav a[aria-current="page"]')
+  })
 })

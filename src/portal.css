@@ -22,12 +22,6 @@
   padding-inline: var(--curvis-container-pad);
 }
 
-.portal nav a[aria-current="page"] {
-  color: #195d9e;
-  text-decoration: underline 3px var(--curvis-blue-face);
-  text-underline-offset: 0.55rem;
-}
-
 .portal :is(button, a.btn-tactile-primary, a.btn-tactile-secondary):not(.min-h-12),
 .portal-dialog button:not(.min-h-12) {
   min-height: 44px;
