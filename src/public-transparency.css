@@ -200,13 +200,13 @@
   }
 
   .about-hero {
-    min-height: 29.0625rem;
+    min-height: 24.5rem;
   }
 
   .about-hero-art {
     left: 50%;
-    height: 22.25rem;
-    width: 180rem;
+    height: 17.5rem;
+    width: 141.573rem;
   }
 
   .about-hero-title {
@@ -245,6 +245,17 @@
 
   .public-map-canvas {
     height: clamp(23.125rem, 40vw, 33rem);
+  }
+}
+
+@media (width >= 1024px) {
+  .about-hero {
+    min-height: 29.0625rem;
+  }
+
+  .about-hero-art {
+    height: 22.25rem;
+    width: 180rem;
   }
 }
 

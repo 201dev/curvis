@@ -170,14 +170,22 @@ export function AboutPage() {
             Curvis membantu sekolah memeriksa sajian Program Makan Bergizi Gratis (MBG). Warga bisa
             mencocokkan porsi dengan menu dapur.
           </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3 md:mt-6 md:justify-start">
-            <TouchButton asChild variant="primary">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 md:mt-6 md:justify-start">
+            <TouchButton
+              asChild
+              variant="primary"
+              className="px-4 text-[0.8125rem] sm:px-5 sm:text-sm"
+            >
               <Link to="/transparansi">
                 <span>Buka Papan Publik</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </TouchButton>
-            <TouchButton asChild variant="secondary">
+            <TouchButton
+              asChild
+              variant="secondary"
+              className="px-4 text-[0.8125rem] sm:px-5 sm:text-sm"
+            >
               <Link to="/faq">
                 <HelpCircle className="size-4" aria-hidden="true" />
                 <span>Baca FAQ</span>

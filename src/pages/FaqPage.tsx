@@ -112,9 +112,12 @@ export function FaqPage() {
           {/* Mobile & tablet horizontal topic bar */}
           <nav
             aria-label="Topik pertanyaan"
-            className="portal-panel p-2 lg:hidden"
+            className="portal-panel p-1.5 lg:hidden"
           >
-            <div className="flex items-center gap-1 overflow-x-auto" role="group">
+            <div
+              className="flex items-center justify-between gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-1"
+              role="group"
+            >
               {FAQ_CATEGORIES.map((item) => {
                 const active = category === item.value
                 return (
@@ -124,7 +127,7 @@ export function FaqPage() {
                     aria-pressed={active}
                     onClick={() => handleSelectCategory(item.value)}
                     className={cn(
-                      'min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#216fc5] sm:text-sm',
+                      'min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-2 py-2 text-[0.6875rem] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#216fc5] sm:px-3.5 sm:text-sm',
                       active
                         ? 'border-[#c8e2f8] bg-[#e7f4fe] text-[#216fc5]'
                         : 'border-transparent text-[#49627e] hover:bg-[#f4faff] hover:text-curvis-ink',
@@ -243,14 +246,22 @@ export function FaqPage() {
               )}
             </section>
 
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3 md:mt-7">
-              <TouchButton asChild variant="primary">
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 md:mt-7">
+              <TouchButton
+                asChild
+                variant="primary"
+                className="px-4 text-[0.8125rem] sm:px-5 sm:text-sm"
+              >
                 <Link to="/transparansi">
                   <span>Papan Publik</span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </TouchButton>
-              <TouchButton asChild variant="secondary">
+              <TouchButton
+                asChild
+                variant="secondary"
+                className="px-4 text-[0.8125rem] sm:px-5 sm:text-sm"
+              >
                 <Link to="/tentang">
                   <Info className="size-4" aria-hidden="true" />
                   <span>Tentang Curvis</span>
