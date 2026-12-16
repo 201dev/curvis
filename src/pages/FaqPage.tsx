@@ -1,208 +1,264 @@
-import { useState } from 'react'
-import { ArrowRight, ChevronDown, HelpCircle, Info } from 'lucide-react'
+import { useState, type ComponentType } from 'react'
+import {
+  ArrowRight,
+  ChefHat,
+  ChevronDown,
+  Globe,
+  HelpCircle,
+  Info,
+  LayoutGrid,
+  Lock,
+  School,
+  Search,
+  X,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { TouchButton } from '@/components/ui'
+import { FAQ_CATEGORIES, FAQ_ITEMS, filterFaqItems, type FaqCategory } from '@/lib/faq'
+import { cn } from '@/lib/utils'
 
-type FaqCategory = 'ALL' | 'PUBLIC' | 'SPPG' | 'SCHOOL' | 'PRIVACY'
-
-interface FaqItem {
-  readonly id: string
-  readonly category: Exclude<FaqCategory, 'ALL'>
-  readonly question: string
-  readonly answer: string
+const CATEGORY_ICONS: Record<FaqCategory, ComponentType<{ className?: string }>> = {
+  ALL: LayoutGrid,
+  PUBLIC: Globe,
+  SPPG: ChefHat,
+  SCHOOL: School,
+  PRIVACY: Lock,
 }
-
-const CATEGORIES: ReadonlyArray<{ value: FaqCategory; label: string }> = [
-  { value: 'ALL', label: 'Semua' },
-  { value: 'PUBLIC', label: 'Publik' },
-  { value: 'SPPG', label: 'Dapur SPPG' },
-  { value: 'SCHOOL', label: 'Sekolah' },
-  { value: 'PRIVACY', label: 'Privasi' },
-]
-
-const FAQ_ITEMS: readonly FaqItem[] = [
-  {
-    id: 'what-is-curvis',
-    category: 'PUBLIC',
-    question: 'Apa itu Curvis dan apakah menggantikan sistem internal BGN?',
-    answer:
-      'Curvis adalah pendamping gerbang keamanan pangan pra-konsumsi dan papan transparansi porsi untuk Program Makan Bergizi Gratis (MBG). Curvis tidak menggantikan sistem manajemen internal pemerintah (SIPGN), melainkan fokus pada verifikasi sebelum makanan disajikan ke siswa dan keterbukaan informasi bagi warga.',
-  },
-  {
-    id: 'what-is-pci',
-    category: 'PUBLIC',
-    question: 'Apa arti skor PCI (0–100) pada halaman Janji vs. Saji?',
-    answer:
-      'Skor PCI (Portion Compliance Index) mengukur kesesuaian porsi yang diterima sekolah terhadap standar 5 komponen Isi Piringku (lauk hewani, makanan pokok, sayur, lauk nabati, buah segar), kesesuaian dengan menu rencana dapur, serta kelengkapan kuota dan label waktu. Skor 85–100 berarti patuh standar, 70–84 perlu evaluasi, dan di bawah 70 menandakan deviasi komponen porsi.',
-  },
-  {
-    id: 'citizen-report',
-    category: 'PUBLIC',
-    question: 'Bagaimana cara orang tua atau warga melaporkan temuan porsi atau aroma makanan?',
-    answer:
-      'Buka halaman Papan Transparansi (/transparansi) lalu tekan tombol "Buat laporan anonim". Anda tidak perlu masuk akun dan tidak diminta mengisi nama, nomor telepon, atau identitas anak. Pilih dapur, sekolah, dan kategori pengamatan objektif yang tersedia agar dapat ditinjau oleh UKS dan pengawas.',
-  },
-  {
-    id: 'neutral-status',
-    category: 'PUBLIC',
-    question: 'Mengapa status penundaan di Papan Publik menggunakan bahasa yang netral?',
-    answer:
-      'Status "Penundaan Sementara — Menunggu Verifikasi Sampel" dipakai untuk melindungi siswa tanpa menimbulkan kepanikan atau tuduhan sebelum pemeriksaan sampel resmi oleh Dinkes/BPOM selesai. Jika hasil verifikasi aman, status diperbarui menjadi Terklarifikasi.',
-  },
-  {
-    id: 'slhs-gate',
-    category: 'SPPG',
-    question: 'Mengapa dapur SPPG tidak dapat menerbitkan Batch Passport saat SLHS tidak valid?',
-    answer:
-      'Sesuai ketentuan sertifikasi laik higiene sanitasi, Curvis menerapkan kunci otomatis di server: dapur dengan status SLHS Kedaluwarsa, Ditangguhkan, atau Belum Terverifikasi tidak diizinkan menerbitkan kode QR pengiriman hingga pengawas memverifikasi status SLHS kembali Valid.',
-  },
-  {
-    id: 'temp-nonce-sample',
-    category: 'SPPG',
-    question: 'Mengapa dapur wajib mengisi suhu ≥60°C, kode sesi 4 digit, dan foto Bank Sampel 2×24 jam?',
-    answer:
-      'Suhu keluar minimal 60°C mencegah makanan masuk ke zona bahaya pertumbuhan bakteri. Kode sesi 4 digit (berlaku 3 menit) mengunci waktu selesai masak langsung dari jam server agar tidak bisa dimundurkan, sementara Bank Sampel 2×24 jam (<5°C) menjadi bukti uji laboratorium jika ditemukan anomali di sekolah.',
-  },
-  {
-    id: 'hak-jawab',
-    category: 'SPPG',
-    question: 'Bagaimana dapur SPPG menyampaikan klarifikasi atau Hak Jawab resmi?',
-    answer:
-      'Operator SPPG dapat mengirim Hak Jawab melalui tab Kartu QR di portal /dapur atau langsung pada kartu batch miliknya di halaman Janji vs. Saji. Klarifikasi dan foto pendukung (opsional) langsung tampil terbuka sejajar dengan data porsi dan tercatat di riwayat audit.',
-  },
-  {
-    id: 'sajicheck-offline',
-    category: 'SCHOOL',
-    question: 'Berapa lama pemeriksaan SajiCheck di sekolah dan bagaimana jika internet terputus?',
-    answer:
-      'Formulir SajiCheck dirancang selesai dalam sekitar 15 detik dengan pilihan cepat. Jika perangkat sedang luring, laporan otomatis disimpan di antrean lokal browser dan langsung dikirim begitu koneksi internet kembali.',
-  },
-  {
-    id: 'unilateral-check',
-    category: 'SCHOOL',
-    question: 'Bagaimana jika makanan datang tanpa kartu QR Curvis?',
-    answer:
-      'PIC Sekolah tetap dapat melakukan pemeriksaan melalui tab "Cek mandiri" di halaman /sekolah. Sistem akan mencatat kondisi keamanan makanan, ketiadaan label waktu (bila ada), serta skor PCI untuk dapur mitra sekolah tersebut.',
-  },
-  {
-    id: 'single-anomaly-vs-quorum',
-    category: 'SCHOOL',
-    question: 'Apakah laporan anomali dari 1 sekolah langsung menghentikan distribusi ke semua sekolah?',
-    answer:
-      'Tidak untuk keluhan organoleptik tunggal. Laporan dari 1 sekolah mengaktifkan penahanan lokal dan pengingat pemeriksaan prioritas secara internal ke sekolah serumpun tanpa memicu kepanikan massal. Penundaan Distribusi Sementara ke seluruh sekolah aktif jika kuorum sekolah penerima terpenuhi atau ada laporan gejala klinis dengan verifikasi ganda Kepala Sekolah/Puskesmas.',
-  },
-  {
-    id: 'zero-child-pii',
-    category: 'PRIVACY',
-    question: 'Apakah Curvis menyimpan identitas pribadi siswa atau foto wajah anak?',
-    answer:
-      'Tidak. Curvis menerapkan prinsip Zero-Child-PII sesuai UU PDP No. 27/2022: tidak ada kolom nama, NISN, NIK, atau tanggal lahir siswa. Untuk gejala klinis hanya angka agregat yang dicatat, metadata EXIF/GPS foto dihapus otomatis di perangkat, dan tersedia Kuas Blur Privasi sebelum unggah.',
-  },
-  {
-    id: 'audit-chain',
-    category: 'PRIVACY',
-    question: 'Bagaimana Curvis menjaga agar riwayat status dan audit tidak bisa diubah diam-diam?',
-    answer:
-      'Setiap perubahan penting—seperti pembaruan SLHS, segel batch, hasil SajiCheck, penundaan distribusi, hingga Hak Jawab—ditulis ke log audit berantai SHA-256 dalam transaksi yang sama. Jika ada satu catatan yang diubah di luar alur resmi, verifikasi rantai hash akan langsung mendeteksi ketidaksesuaiannya.',
-  },
-]
 
 export function FaqPage() {
   const [category, setCategory] = useState<FaqCategory>('ALL')
+  const [query, setQuery] = useState('')
+  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(
+    () => new Set([FAQ_ITEMS[0].id]),
+  )
 
-  const visibleItems =
-    category === 'ALL'
-      ? FAQ_ITEMS
-      : FAQ_ITEMS.filter((item) => item.category === category)
+  const visibleItems = filterFaqItems(FAQ_ITEMS, category, query)
+
+  function handleSelectCategory(nextCategory: FaqCategory) {
+    setCategory(nextCategory)
+    const nextVisible = filterFaqItems(FAQ_ITEMS, nextCategory, query)
+    setOpenIds(new Set(nextVisible[0] ? [nextVisible[0].id] : []))
+  }
+
+  function toggleItem(id: string) {
+    setOpenIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }
+
+  function resetFilters() {
+    setCategory('ALL')
+    setQuery('')
+    setOpenIds(new Set([FAQ_ITEMS[0].id]))
+  }
 
   return (
-    <main className="site-container py-6 sm:py-10">
-      <div className="mx-auto max-w-4xl space-y-6 sm:space-y-8">
-        {/* Hero */}
-        <section className="portal-panel p-5 sm:p-8">
-          <div className="flex flex-col-reverse items-center justify-between gap-5 sm:flex-row">
-            <div className="min-w-0 flex-1 space-y-2.5 text-center sm:text-left">
-              <p className="inline-flex items-center gap-1.5 rounded-full bg-curvis-sky-end px-3 py-1 text-xs font-bold text-curvis-blue-deep">
-                <HelpCircle className="size-3.5" aria-hidden="true" />
-                <span>Pusat Bantuan</span>
-              </p>
-              <h1 className="portal-title">Pertanyaan yang sering diajukan</h1>
-              <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Jawaban singkat seputar cara kerja Curvis, standar keamanan pangan, skor porsi PCI,
-                hingga perlindungan privasi anak.
-              </p>
-            </div>
-            <img
-              src="/illustrations/vico-think.svg"
-              alt="Maskot Vico menjawab pertanyaan seputar layanan Curvis"
-              width={180}
-              height={180}
-              className="w-32 shrink-0 sm:w-44"
+    <main className="public-board pb-10 md:pb-8">
+      <div className="faq-hero">
+        <img
+          src="/illustrations/faq-hero-landscape.svg"
+          alt=""
+          width={2880}
+          height={279}
+          fetchPriority="high"
+          className="faq-hero-art"
+        />
+        <div className="landing-container relative pt-6 pb-[11rem] text-center md:pt-10 md:pb-20 md:text-left">
+          <p className="inline-flex min-h-8 items-center gap-2 rounded-full bg-white px-3.5 text-xs font-bold text-[#1763ac] md:min-h-9 md:px-4 md:text-sm">
+            <HelpCircle size={16} aria-hidden="true" />
+            <span>Pusat Bantuan</span>
+          </p>
+          <h1 className="public-hero-title mt-3 font-extrabold text-curvis-ink md:mt-3.5">
+            Pertanyaan <span className="text-[#216fc5]">umum</span>
+          </h1>
+          <div className="relative mx-auto mt-4 w-full max-w-[30.5rem] md:mx-0 md:mt-5">
+            <label htmlFor="faq-search" className="sr-only">
+              Cari pertanyaan
+            </label>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-[#216fc5]"
+              aria-hidden="true"
             />
+            <input
+              id="faq-search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Cari pertanyaan"
+              className="min-h-[3.25rem] w-full rounded-2xl border border-[#b9d4ec] bg-white py-3 pr-12 pl-11 text-sm font-medium text-curvis-ink shadow-[0_3px_0_#d7e9f7] placeholder:text-[#6f89a4] focus-visible:border-[#216fc5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#216fc5]/25 md:text-[0.9375rem] [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query.trim() !== '' && (
+              <button
+                type="button"
+                aria-label="Hapus pencarian"
+                onClick={() => setQuery('')}
+                className="absolute top-1/2 right-1.5 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-xl text-[#6f89a4] transition-colors hover:bg-[#edf6fe] hover:text-curvis-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#216fc5]"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
-        </section>
-
-        {/* Category Filter */}
-        <div className="portal-tabs" role="group" aria-label="Kategori pertanyaan">
-          {CATEGORIES.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={category === item.value}
-              onClick={() => setCategory(item.value)}
-            >
-              {item.label}
-            </button>
-          ))}
         </div>
+      </div>
 
-        {/* FAQ Accordion List */}
-        <section aria-label="Daftar pertanyaan umum" className="space-y-3">
-          {visibleItems.map((item, idx) => (
-            <details
-              key={item.id}
-              open={idx === 0}
-              className="portal-panel group px-4 sm:px-6"
-            >
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-3 text-left text-sm font-extrabold text-primary sm:text-base [&::-webkit-details-marker]:hidden">
-                <span>{item.question}</span>
-                <ChevronDown
-                  className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </summary>
-              <div className="border-t border-border py-3.5 text-sm leading-relaxed text-muted-foreground">
-                {item.answer}
-              </div>
-            </details>
-          ))}
-        </section>
+      <div className="landing-container relative -mt-5 md:-mt-[3.5rem]">
+        <div className="grid gap-4 lg:grid-cols-[19.25rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+          {/* Mobile & tablet horizontal topic bar */}
+          <nav
+            aria-label="Topik pertanyaan"
+            className="portal-panel p-2 lg:hidden"
+          >
+            <div className="flex items-center gap-1 overflow-x-auto" role="group">
+              {FAQ_CATEGORIES.map((item) => {
+                const active = category === item.value
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => handleSelectCategory(item.value)}
+                    className={cn(
+                      'min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#216fc5] sm:text-sm',
+                      active
+                        ? 'border-[#c8e2f8] bg-[#e7f4fe] text-[#216fc5]'
+                        : 'border-transparent text-[#49627e] hover:bg-[#f4faff] hover:text-curvis-ink',
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                )
+              })}
+            </div>
+          </nav>
 
-        {/* Bottom CTA */}
-        <section className="portal-panel flex flex-col items-start justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
-          <div className="space-y-1">
-            <h2 className="text-base font-extrabold text-primary">
-              Ingin memahami alur lengkap dan rujukan kepatuhannya?
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Pelajari prinsip kerja Curvis atau langsung pantau data distribusi di Papan Publik.
-            </p>
+          {/* Desktop sticky sidebar */}
+          <aside
+            aria-label="Topik pertanyaan"
+            className="portal-panel sticky top-24 hidden p-5 lg:block"
+          >
+            <h2 className="px-2 pb-2.5 text-[1.25rem] font-extrabold text-curvis-ink">Topik</h2>
+            <div className="space-y-1" role="group" aria-label="Filter topik pertanyaan">
+              {FAQ_CATEGORIES.map((item) => {
+                const Icon = CATEGORY_ICONS[item.value]
+                const active = category === item.value
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => handleSelectCategory(item.value)}
+                    className={cn(
+                      'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-[0.9375rem] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#216fc5]',
+                      active
+                        ? 'bg-[#e7f4fe] text-[#216fc5]'
+                        : 'text-[#49627e] hover:bg-[#f4faff] hover:text-curvis-ink',
+                    )}
+                  >
+                    <Icon className="size-[1.125rem] shrink-0" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </aside>
+
+          {/* Unified accordion card + bottom CTA */}
+          <div>
+            <section aria-label="Daftar pertanyaan umum" className="portal-panel overflow-hidden">
+              {visibleItems.length > 0 ? (
+                <div className="divide-y divide-[#e4eff8]">
+                  {visibleItems.map((item) => {
+                    const isOpen = openIds.has(item.id)
+                    const panelId = `faq-panel-${item.id}`
+                    const triggerId = `faq-trigger-${item.id}`
+                    return (
+                      <article key={item.id}>
+                        <h2 className="m-0">
+                          <button
+                            id={triggerId}
+                            type="button"
+                            aria-expanded={isOpen}
+                            aria-controls={panelId}
+                            onClick={() => toggleItem(item.id)}
+                            className="flex min-h-[4rem] w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-[#f8fcff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#216fc5] sm:px-7 sm:py-5"
+                          >
+                            <span
+                              className={cn(
+                                'text-[0.9375rem] leading-snug font-extrabold transition-colors sm:text-[1.0625rem]',
+                                isOpen ? 'text-[#216fc5]' : 'text-curvis-ink',
+                              )}
+                            >
+                              {item.question}
+                            </span>
+                            <ChevronDown
+                              className={cn(
+                                'size-5 shrink-0 transition-transform duration-200 motion-reduce:transition-none',
+                                isOpen ? 'rotate-180 text-[#216fc5]' : 'text-[#49627e]',
+                              )}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </h2>
+
+                        <div
+                          id={panelId}
+                          role="region"
+                          aria-labelledby={triggerId}
+                          aria-hidden={!isOpen}
+                          className={cn(
+                            'grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none',
+                            isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+                          )}
+                        >
+                          <div className="overflow-hidden">
+                            <p className="px-5 pb-5 text-sm leading-relaxed text-[#49627e] sm:px-7 sm:pb-6 sm:text-[0.9375rem]">
+                              {item.answer}
+                            </p>
+                          </div>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="px-6 py-10 text-center">
+                  <p className="text-base font-extrabold text-curvis-ink">
+                    Pertanyaan tidak ditemukan
+                  </p>
+                  <p className="mt-1.5 text-sm text-[#49627e]">
+                    Coba kata kunci lain atau tampilkan semua topik pertanyaan.
+                  </p>
+                  <div className="mt-5 flex justify-center">
+                    <TouchButton type="button" variant="secondary" onClick={resetFilters}>
+                      Atur ulang filter
+                    </TouchButton>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3 md:mt-7">
+              <TouchButton asChild variant="primary">
+                <Link to="/transparansi">
+                  <span>Papan Publik</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              </TouchButton>
+              <TouchButton asChild variant="secondary">
+                <Link to="/tentang">
+                  <Info className="size-4" aria-hidden="true" />
+                  <span>Tentang Curvis</span>
+                </Link>
+              </TouchButton>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <TouchButton asChild variant="secondary">
-              <Link to="/tentang">
-                <Info className="size-4" aria-hidden="true" />
-                <span>Tentang Curvis</span>
-              </Link>
-            </TouchButton>
-            <TouchButton asChild variant="primary">
-              <Link to="/transparansi">
-                <span>Papan Publik</span>
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </TouchButton>
-          </div>
-        </section>
+        </div>
       </div>
     </main>
   )
