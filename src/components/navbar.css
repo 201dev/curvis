@@ -128,3 +128,63 @@
 .curvis-nav-logout-btn:active {
   transform: translateY(1px);
 }
+
+.curvis-mobile-drawer {
+  transform-origin: top center;
+  animation: curvis-mobile-drawer-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes curvis-mobile-drawer-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -0.5rem, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.curvis-mobile-active-pill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  border-radius: 0.75rem; /* 12px */
+  background-color: var(--curvis-sky-end);
+  pointer-events: none;
+  will-change: transform, height, opacity;
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.curvis-nav-scrim {
+  animation: curvis-nav-scrim-in 180ms ease both;
+}
+
+@keyframes curvis-nav-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.curvis-nav-check-in {
+  animation: curvis-nav-check-pop 240ms cubic-bezier(0.3, 1.25, 0.45, 1) both;
+}
+
+@keyframes curvis-nav-check-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+

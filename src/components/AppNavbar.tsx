@@ -61,6 +61,12 @@ interface NotchGeometry {
   instantDrop: boolean
 }
 
+interface MobilePillGeometry {
+  top: number
+  height: number
+  visible: boolean
+}
+
 export function AppNavbar() {
   const { pathname } = useLocation()
   const { user, logout } = useAuth()
@@ -71,8 +77,10 @@ export function AppNavbar() {
   const headerRef = useRef<HTMLElement>(null)
   const navRef = useRef<HTMLElement>(null)
   const linkRefs = useRef<Record<string, HTMLAnchorElement | null>>({})
+  const mobileLinkRefs = useRef<Record<string, HTMLAnchorElement | null>>({})
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const desktopProfileBtnRef = useRef<HTMLButtonElement>(null)
+  const mobileProfileBtnRef = useRef<HTMLButtonElement>(null)
 
   const prevVisibleRef = useRef(false)
   const initializedRef = useRef(false)
@@ -82,6 +90,11 @@ export function AppNavbar() {
     visible: false,
     animateSlide: false,
     instantDrop: true,
+  })
+  const [mobilePill, setMobilePill] = useState<MobilePillGeometry>({
+    top: 0,
+    height: 48,
+    visible: false,
   })
 
   const isLogin = pathname === '/masuk'
@@ -152,6 +165,21 @@ export function AppNavbar() {
     measureNotch(false)
   }, [measureNotch])
 
+  useLayoutEffect(() => {
+    if (!mobileMenuOpen) return
+    const activeItem = visibleNavItems.find((item) => item.to === activePath)
+    const activeEl = activeItem ? mobileLinkRefs.current[activeItem.to] : null
+    if (!activeEl) {
+      setMobilePill((prev) => ({ ...prev, visible: false }))
+      return
+    }
+    setMobilePill({
+      top: activeEl.offsetTop,
+      height: activeEl.offsetHeight,
+      visible: true,
+    })
+  }, [mobileMenuOpen, activePath, visibleNavItems])
+
   useEffect(() => {
     const navEl = navRef.current
     if (!navEl) return
@@ -186,7 +214,9 @@ export function AppNavbar() {
       if (event.key !== 'Escape') return
       if (profileOpen) {
         setOpenProfilePath(null)
-        desktopProfileBtnRef.current?.focus()
+        const trigger =
+          window.innerWidth >= 768 ? desktopProfileBtnRef.current : mobileProfileBtnRef.current
+        trigger?.focus()
       } else if (mobileMenuOpen) {
         setOpenMenuPath(null)
         menuButtonRef.current?.focus()
@@ -302,7 +332,7 @@ export function AppNavbar() {
             })}
           </nav>
 
-          {/* Desktop Right Action: Role Avatar Popover Trigger or Masuk CTA */}
+          {/* Right Action Area: Authenticated Role Avatar (Desktop & Mobile) or Guest Masuk CTA */}
           {user && roleVisual ? (
             <>
               <span
@@ -310,82 +340,63 @@ export function AppNavbar() {
                 className="mx-4 hidden h-8 w-[1.5px] shrink-0 rounded-full bg-[var(--curvis-nav-divider)] md:block lg:mr-7 lg:ml-5"
               />
 
-              <div className="relative hidden h-full items-center md:flex">
-                <button
-                  ref={desktopProfileBtnRef}
-                  type="button"
-                  aria-haspopup="menu"
-                  aria-expanded={profileOpen}
-                  aria-controls="desktop-profile-popover"
-                  aria-label={`Menu profil ${formatProfileEntityCode(user)}`}
-                  onClick={toggleProfilePopover}
-                  className="inline-flex min-h-11 items-center gap-2.5 rounded-full py-0.5 pr-1 text-[#49627e] transition-colors hover:text-[#216fc5]"
+              {/* Desktop Profile Trigger */}
+              <button
+                ref={desktopProfileBtnRef}
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={profileOpen}
+                aria-controls="nav-profile-popover"
+                aria-label={`Menu profil ${formatProfileEntityCode(user)}`}
+                onClick={toggleProfilePopover}
+                className="hidden min-h-11 shrink-0 items-center gap-2.5 rounded-full py-0.5 pr-1 text-[#49627e] transition-colors hover:text-[#216fc5] md:inline-flex"
+              >
+                <span
+                  className="curvis-nav-avatar-frame size-[45px] shrink-0"
+                  data-open={profileOpen ? 'true' : 'false'}
                 >
-                  <span
-                    className="curvis-nav-avatar-frame size-[45px] shrink-0"
-                    data-open={profileOpen ? 'true' : 'false'}
-                  >
-                    <img
-                      src={roleVisual.avatarSrc}
-                      width={46}
-                      height={46}
-                      alt={roleVisual.avatarAlt}
-                      className="block size-[45px] rounded-full select-none"
-                    />
-                  </span>
-                  <ChevronDown
-                    className={cn(
-                      'size-[15px] shrink-0 transition-transform duration-200',
-                      profileOpen ? 'rotate-180 text-[#216fc5]' : 'text-[#49627e]',
-                    )}
-                    strokeWidth={2.4}
-                    aria-hidden="true"
+                  <img
+                    src={roleVisual.avatarSrc}
+                    width={46}
+                    height={46}
+                    alt={roleVisual.avatarAlt}
+                    className="block size-[45px] rounded-full select-none"
                   />
-                </button>
-
-                {profileOpen && (
-                  <div
-                    id="desktop-profile-popover"
-                    role="menu"
-                    aria-label="Informasi akun"
-                    className="curvis-nav-profile-card absolute top-[calc(100%+0.5rem)] right-0 z-40 w-[250px] px-3 pt-4 pb-3"
-                  >
-                    <div className="flex items-center gap-3 px-1">
-                      <span className="grid size-[42px] shrink-0 place-items-center rounded-[13px] bg-[#e9f5ff] text-[#216fc5]">
-                        <RoleIcon className="size-5" strokeWidth={2} aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="tabular-data truncate text-[15px] leading-tight font-bold text-curvis-ink">
-                          {formatProfileEntityCode(user)}
-                        </p>
-                        <p className="mt-0.5 truncate text-[12.5px] leading-tight font-normal text-[#49627e]">
-                          {formatRoleLabel(user.role)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        closeAllPanels()
-                        void logout()
-                      }}
-                      className="curvis-nav-logout-btn mt-4"
-                    >
-                      <LogOut className="size-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
-                      <span>Keluar</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Temporary mobile entity summary (upgraded in next mobile navbar step) */}
-              <div className="flex min-w-0 items-center gap-2 md:hidden">
-                <span className="tabular-data block truncate text-xs font-bold text-curvis-ink">
-                  {user.entityCode}
                 </span>
-              </div>
+                <ChevronDown
+                  className={cn(
+                    'size-[15px] shrink-0 transition-transform duration-200',
+                    profileOpen ? 'rotate-180 text-[#216fc5]' : 'text-[#49627e]',
+                  )}
+                  strokeWidth={2.4}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {/* Mobile Profile Trigger (circular Vico avatar without chevron) */}
+              <button
+                ref={mobileProfileBtnRef}
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={profileOpen}
+                aria-controls="nav-profile-popover"
+                aria-label={`Menu profil ${formatProfileEntityCode(user)}`}
+                onClick={toggleProfilePopover}
+                className="grid size-11 shrink-0 place-items-center rounded-full md:hidden"
+              >
+                <span
+                  className="curvis-nav-avatar-frame size-[37px]"
+                  data-open={profileOpen ? 'true' : 'false'}
+                >
+                  <img
+                    src={roleVisual.avatarSrc}
+                    width={46}
+                    height={46}
+                    alt={roleVisual.avatarAlt}
+                    className="block size-[37px] rounded-full select-none"
+                  />
+                </span>
+              </button>
             </>
           ) : (
             <Link
@@ -414,61 +425,114 @@ export function AppNavbar() {
             aria-controls="mobile-nav-panel"
             aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             onClick={toggleMobileMenu}
-            className="-mr-[5px] ml-1.5 grid size-11 shrink-0 -translate-y-px place-items-center rounded-xl text-curvis-ink md:hidden"
+            className={cn(
+              '-mr-[5px] grid size-11 shrink-0 -translate-y-px place-items-center rounded-xl text-curvis-ink md:hidden',
+              user ? 'ml-1.5' : 'ml-2',
+            )}
           >
-            <span className="grid size-[34px] place-items-center rounded-[10px] bg-curvis-sky-mid transition-colors hover:bg-curvis-sky-end">
+            <span
+              className={cn(
+                'grid size-[34px] place-items-center rounded-[10px] transition-colors duration-200',
+                mobileMenuOpen
+                  ? 'bg-curvis-sky-end text-curvis-ink'
+                  : 'bg-curvis-sky-mid hover:bg-curvis-sky-end',
+              )}
+            >
               {mobileMenuOpen ? (
-                <X className="size-5" aria-hidden="true" />
+                <X className="size-5 transition-transform duration-200" strokeWidth={2.4} aria-hidden="true" />
               ) : (
-                <Menu className="size-[22px]" strokeWidth={2.4} aria-hidden="true" />
+                <Menu className="size-[22px] transition-transform duration-200" strokeWidth={2.4} aria-hidden="true" />
               )}
             </span>
           </button>
+
+          {/* Unified Floating Profile Popover (Desktop 250px & Mobile 234px) */}
+          {user && profileOpen && (
+            <div
+              id="nav-profile-popover"
+              role="menu"
+              aria-label="Informasi akun"
+              className="curvis-nav-profile-card absolute top-[calc(100%+0.5rem)] right-4 z-40 w-[234px] max-w-[calc(100vw-2rem)] px-3 pt-4 pb-3 md:right-7 md:w-[250px]"
+            >
+              <div className="flex items-center gap-3 px-1">
+                <span className="grid size-[42px] shrink-0 place-items-center rounded-[13px] bg-[#e9f5ff] text-[#216fc5]">
+                  <RoleIcon className="size-5" strokeWidth={2} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="tabular-data truncate text-[15px] leading-tight font-bold text-curvis-ink">
+                    {formatProfileEntityCode(user)}
+                  </p>
+                  <p className="mt-0.5 truncate text-[12.5px] leading-tight font-normal text-[#49627e]">
+                    {formatRoleLabel(user.role)}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeAllPanels()
+                  void logout()
+                }}
+                className="curvis-nav-logout-btn mt-4"
+              >
+                <LogOut className="size-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+                <span>Keluar</span>
+              </button>
+            </div>
+          )}
         </div>
 
+        {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
           <nav
             id="mobile-nav-panel"
             aria-label="Navigasi seluler"
-            className="absolute inset-x-0 top-full max-h-[calc(100dvh-4.25rem)] overflow-y-auto border-t border-curvis-hairline bg-curvis-surface px-4 py-3 shadow-sm md:hidden"
+            className="curvis-mobile-drawer absolute inset-x-0 top-full max-h-[calc(100dvh-4.25rem)] overflow-y-auto border-t border-curvis-hairline bg-curvis-surface px-4 py-3 shadow-[0_14px_30px_-8px_rgba(21,41,66,0.12)] md:hidden"
           >
-            <div className="grid gap-1">
+            <div className="relative grid gap-1">
+              <div
+                aria-hidden="true"
+                className="curvis-mobile-active-pill"
+                style={{
+                  transform: `translate3d(0, ${mobilePill.top}px, 0)`,
+                  height: `${mobilePill.height}px`,
+                  opacity: mobilePill.visible ? 1 : 0,
+                }}
+              />
               {visibleNavItems.map((item) => {
                 const active = activePath === item.to
                 const NavIcon = NAV_ICONS[item.to]
                 return (
                   <Link
                     key={item.to}
+                    ref={(node) => {
+                      mobileLinkRefs.current[item.to] = node
+                    }}
                     to={item.to}
                     aria-current={active ? 'page' : undefined}
                     onClick={closeAllPanels}
                     className={cn(
-                      'flex min-h-12 items-center gap-4 rounded-xl px-3.5 text-[15px] font-bold transition-colors',
+                      'relative z-10 flex min-h-12 items-center gap-4 rounded-xl px-4 text-[15px] font-bold transition-colors duration-200 active:scale-[0.985]',
                       active
-                        ? 'bg-curvis-sky-end text-[var(--curvis-nav-active-ink)]'
+                        ? 'text-[var(--curvis-nav-active-ink)]'
                         : 'text-curvis-slate hover:bg-curvis-sky-mid hover:text-curvis-ink',
                     )}
                   >
-                    <NavIcon className="size-5 shrink-0" aria-hidden="true" />
-                    {item.label}
-                    {active && <Check className="ml-auto size-5" aria-hidden="true" />}
+                    <NavIcon className="size-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />
+                    <span>{item.label}</span>
+                    {active && (
+                      <Check
+                        className="curvis-nav-check-in ml-auto size-[18px] shrink-0"
+                        strokeWidth={2.5}
+                        aria-hidden="true"
+                      />
+                    )}
                   </Link>
                 )
               })}
             </div>
-            {user && (
-              <button
-                type="button"
-                onClick={() => {
-                  closeAllPanels()
-                  void logout()
-                }}
-                className="mt-4 flex min-h-12 w-full items-center gap-4 border-t border-curvis-hairline px-3.5 pt-3 text-left text-[15px] font-bold text-curvis-ink"
-              >
-                <LogOut className="size-5 text-curvis-slate" aria-hidden="true" />
-                Keluar
-              </button>
-            )}
           </nav>
         )}
       </header>
@@ -479,7 +543,7 @@ export function AppNavbar() {
           aria-label="Tutup panel navigasi"
           onClick={closeAllPanels}
           className={cn(
-            'fixed inset-0 z-20 bg-[#152942]/40 transition-opacity duration-200',
+            'curvis-nav-scrim fixed inset-0 z-20 bg-[#152942]/45',
             mobileMenuOpen && !profileOpen && 'md:hidden',
           )}
         />
