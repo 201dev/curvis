@@ -97,7 +97,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     pathname === '/tentang' ||
     pathname === '/faq' ||
     pathname.startsWith('/scan/')
-  const isCompactFooter = pathname.startsWith('/scan/')
 
   const allowedPortals = new Set<string>(getVisibleNavItems(user?.role).map((item) => item.to))
   const footerColumns = FOOTER_COLUMNS.map((col) => ({
@@ -137,7 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      {isLogin ? null : !isCompactFooter ? (
+      {!isLogin && (
         <footer className={cn('text-curvis-footer-ink', isPublicBoard ? 'public-footer' : !isLanding && 'mt-8')}>
           {!isLanding && !isPublicBoard && (
             <div
@@ -233,12 +232,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </div>
               </div>
             </div>
-          </div>
-        </footer>
-      ) : (
-        <footer className="mt-auto border-t border-border bg-white">
-          <div className="site-container py-4 text-xs text-muted-foreground">
-            <p>© 2026 Curvis</p>
           </div>
         </footer>
       )}

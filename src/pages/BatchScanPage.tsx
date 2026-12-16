@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from 'convex/react'
 import {
-  AlertOctagon,
   AlertTriangle,
   ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   KeyRound,
   Leaf,
@@ -19,6 +17,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../../convex/_generated/api'
 import { useAuth } from '@/app/authContext'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
+import { CheckResult, DeliverySummary, ReferenceMenu, ServingAlert } from '@/components/SajiCheckSummary'
 import { SchoolPrecheckForm } from '@/components/SchoolPrecheckForm'
 import { EmptyState, SkeletonCard } from '@/components/ui'
 import { evaluateHaccpWindow } from '@/lib/haccp'
@@ -173,256 +172,237 @@ export function BatchScanPage() {
     },
   ]
 
+  const deliveryDetails = (
+    <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+      {/* Detail pengiriman */}
+      <section className="portal-panel p-5 sm:p-7">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-extrabold tracking-tight text-curvis-ink sm:text-xl">
+            Detail pengiriman
+          </h2>
+          <span className="tabular-data text-xs font-semibold text-[#647a91]">
+            {dateOnlyFormatter.format(new Date(batch.cookingFinishedAt))}
+          </span>
+        </div>
+
+        <div className="mt-5 flex items-center gap-4 border-b border-[#e8f0f7] pb-5">
+          {batch.referencePhotoUrl ? (
+            <img
+              src={batch.referencePhotoUrl}
+              alt={`Foto menu acuan ${batch.menuName}`}
+              className="h-20 w-32 shrink-0 rounded-2xl border border-[#dce8f3] object-cover"
+            />
+          ) : (
+            <div className="flex h-20 w-32 shrink-0 items-center justify-center rounded-2xl bg-[#f3f9fe] p-2">
+              <img
+                src="/illustrations/dapur-ompreng-tray.svg"
+                alt=""
+                width={98}
+                height={58}
+                className="h-full w-full object-contain"
+              />
+            </div>
+          )}
+
+          <div className="min-w-0">
+            <h3 className="truncate text-base font-extrabold text-curvis-ink sm:text-lg">
+              {kitchen.name}
+            </h3>
+            <p className="tabular-data mt-0.5 font-mono text-xs font-bold text-[#647a91]">
+              {batch.batchCode}
+            </p>
+            <span
+              className={cn(
+                'mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold',
+                kitchenSlhsStatus === 'VALID'
+                  ? 'bg-[#e8f8ef] text-[#147a55]'
+                  : 'bg-[#fef0f0] text-[#c93636]',
+              )}
+            >
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {kitchenSlhsStatus === 'VALID'
+                  ? 'SLHS valid'
+                  : kitchenSlhsStatus === 'SUSPENDED'
+                    ? 'SLHS ditangguhkan'
+                    : kitchenSlhsStatus === 'EXPIRED'
+                      ? 'SLHS kedaluwarsa'
+                      : 'Belum terverifikasi'}
+              </span>
+            </span>
+          </div>
+        </div>
+
+        <dl className="mt-4 space-y-3.5 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <dt className="flex items-center gap-2.5 font-medium text-[#5c748d]">
+              <UtensilsCrossed className="h-4 w-4 text-[#429be8]" aria-hidden="true" />
+              <span>Jumlah porsi</span>
+            </dt>
+            <dd className="tabular-data font-extrabold text-curvis-ink">
+              {delivery.portionCount.toLocaleString('id-ID')} porsi
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="flex items-center gap-2.5 font-medium text-[#5c748d]">
+              <Thermometer className="h-4 w-4 text-[#429be8]" aria-hidden="true" />
+              <span>Suhu keluar dapur</span>
+            </dt>
+            <dd className="tabular-data font-extrabold text-curvis-ink">
+              {batch.dispatchTempC.toFixed(1).replace('.', ',')} °C
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="flex items-center gap-2.5 font-medium text-[#5c748d]">
+              <Wallet className="h-4 w-4 text-[#429be8]" aria-hidden="true" />
+              <span>Pagu per porsi</span>
+            </dt>
+            <dd className="tabular-data font-extrabold text-curvis-ink">
+              {formatIdr(batch.budgetTotalIdr)}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="flex items-center gap-2.5 font-medium text-[#5c748d]">
+              <Leaf className="h-4 w-4 text-[#429be8]" aria-hidden="true" />
+              <span>Bahan baku per porsi</span>
+            </dt>
+            <dd className="tabular-data font-extrabold text-curvis-ink">
+              {formatIdr(batch.rawFoodBudgetIdr)}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      {/* Menu acuan */}
+      <section className="portal-panel p-5 sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-extrabold tracking-tight text-curvis-ink sm:text-xl">
+            Menu acuan
+          </h2>
+          {batch.allergens.length > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff5e4] px-3 py-1 text-xs font-extrabold text-[#b45309]">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Mengandung {batch.allergens.join(', ').toLowerCase()}</span>
+            </span>
+          )}
+        </div>
+
+        <ul className="mt-5 divide-y divide-[#eaf1f8]">
+          {menuRows.map((row, index) => {
+            const { name, qty } = splitQuantity(row.label)
+            return (
+              <li
+                key={index}
+                className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span
+                    className={cn(
+                      'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl',
+                      row.tileClass,
+                    )}
+                  >
+                    <img
+                      src={row.icon}
+                      alt=""
+                      width={32}
+                      height={32}
+                      className="h-8 w-8 object-contain"
+                    />
+                  </span>
+                  <span className="text-sm font-extrabold text-curvis-ink">{name}</span>
+                </div>
+                {qty && (
+                  <span className="tabular-data shrink-0 text-sm font-extrabold text-curvis-ink">
+                    {qty}
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    </div>
+  )
+  const summary = (
+    <DeliverySummary
+      code={batch.batchCode}
+      origin={kitchen.name + ' · ' + delivery.portionCount.toLocaleString('id-ID') + ' porsi'}
+      deadline={formatWibClock(batch.expiresAt)}
+      cooked={formatWibClock(batch.cookingFinishedAt)}
+      slhs={kitchenSlhsStatus}
+    />
+  )
+  const referenceMenu = (
+    <ReferenceMenu allergens={batch.allergens}>
+      {!isBatchLocked && !existingPrecheck && (
+        <div className="p-4">
+          <HaccpCountdownGauge cookingFinishedAt={batch.cookingFinishedAt} expiresAt={batch.expiresAt}
+            holdingMethod={batch.holdingMethod} batchStatus={batch.status} />
+        </div>
+      )}
+      {deliveryDetails}
+    </ReferenceMenu>
+  )
+  const anomaly = existingPrecheck?.decision === 'ANOMALY'
+  const showResult = isAuthorizedRecipient && existingPrecheck
+  const inspection = existingPrecheck?.inspection
+  const checks = inspection?.safetyChecks
+  const finding = inspection?.reportType === 'SYMPTOMATIC' ? 'Keluhan siswa'
+    : !checks ? 'Perlu verifikasi'
+    : !checks.withinTimeWindow ? 'Batas waktu tidak sesuai'
+    : !checks.containerIntactClean ? 'Wadah tidak sesuai'
+    : !checks.colorNormal ? 'Warna tidak sesuai'
+    : !checks.odorFresh ? 'Aroma tidak sesuai'
+    : !checks.textureCookedNormal ? 'Tekstur tidak sesuai'
+    : !checks.tasteCheckPassed ? 'Uji cicip tidak sesuai' : 'Perlu verifikasi'
+  const resultRows = existingPrecheck ? [
+    [anomaly ? 'Temuan' : 'Keamanan makanan', anomaly ? finding : '6/6 sesuai'],
+    ['Skor porsi (PCI)', existingPrecheck.pciScore + '/100'],
+    ['Dicatat pada', dateOnlyFormatter.format(existingPrecheck.checkedAt) + ' · ' + formatWibClock(existingPrecheck.checkedAt)],
+  ] : []
+
   return (
-    <main className="public-board pb-10 md:pb-8">
-      {/* Scenic Sky Hero */}
-      <div className="portal-scenic-hero">
-        <img
-          src={
-            isBatchLocked
-              ? '/illustrations/paspor-hold-hero-landscape.svg'
-              : '/illustrations/sekolah-hero-landscape.svg'
-          }
-          alt=""
-          width={2880}
-          height={296}
-          fetchPriority="high"
-          className="portal-scenic-hero-art"
-        />
-        <div className="landing-container relative pt-6 pb-14 md:pt-10 md:pb-16">
-          <Link
-            to={backLink.to}
-            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#d6e6f5] bg-white px-4 text-xs font-extrabold text-[#216fc5] shadow-[0_2px_0_rgba(21,41,66,0.05)] transition-colors hover:bg-[#f5faff] sm:text-sm"
-          >
-            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{backLink.label}</span>
-          </Link>
-
-          <h1 className="mt-3 text-[clamp(1.75rem,5.5vw,3.125rem)] leading-[1.1] font-extrabold tracking-[-0.035em] text-curvis-ink">
-            Paspor <span className="text-[#216fc5]">sekolah</span>
+    <main className="public-board group/scan pb-10 md:pb-12">
+      <div className="portal-scenic-hero min-h-[294px]! md:min-h-[263px]!">
+        {['sekolah', 'paspor-hold'].map((art, index) => (
+          <img key={art} src={'/illustrations/' + art + '-hero-landscape.svg'} alt=""
+            width={2880} height={296}
+            className={cn('portal-scenic-hero-art max-md:left-[calc(50%-8.75rem)]! max-md:h-[155px]! max-md:w-[1508px]! md:h-[263px]! md:w-[160rem]!',
+              isBatchLocked || anomaly ? index === 0 && 'hidden' : index === 0
+                ? 'group-has-[[data-decision=ANOMALY]]/scan:hidden'
+                : 'hidden group-has-[[data-decision=ANOMALY]]/scan:block')}
+          />
+        ))}
+        <div className={cn('landing-container relative pt-3 md:pt-6', showResult && 'pt-8 md:pt-11')}>
+          {!showResult && (
+            <Link to={backLink.to} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-[#216fc5] hover:bg-[#f5faff] sm:text-sm">
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              {backLink.label}
+            </Link>
+          )}
+          <h1 className="mt-2 text-[34px] leading-[1.1] font-bold tracking-tight text-curvis-ink max-md:text-center md:text-[54px]">
+            SajiCheck
           </h1>
-
-          <p className="tabular-data mt-2 text-sm font-medium text-[#4d6680] md:text-base">
-            {school.name} · NPSN {school.npsn}
+          <p className="mt-1 text-[13px] font-bold text-[#49627e] max-md:text-center md:text-[17px]">
+            Paspor sekolah · {school.name}
           </p>
         </div>
       </div>
 
-      {/* Main Content Container */}
-      <div className="landing-container relative -mt-8 space-y-6 md:-mt-9">
-        {/* Top Overlapping Status / Hold Banner Card */}
-        {isBatchLocked ? (
-          <section
-            role="alert"
-            aria-live="assertive"
-            className="portal-panel flex flex-col justify-between gap-5 p-5 sm:p-6 lg:flex-row lg:items-center"
-          >
-            <div className="flex items-start gap-4 sm:items-center">
-              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#fdeeee] text-[#d63636] sm:h-[4.5rem] sm:w-[4.5rem]">
-                <AlertOctagon className="h-9 w-9 stroke-[2.2]" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <h2 className="text-xl font-extrabold tracking-tight text-[#b91c1c] sm:text-2xl">
-                  Jangan sajikan makanan
-                </h2>
-                <p className="mt-1 max-w-[28rem] text-sm leading-relaxed font-medium text-[#4e647c]">
-                  {holdReasonText}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#fdf0f0] px-5 py-4 lg:min-w-[22rem]">
-              <div>
-                <p className="text-xs font-semibold text-[#647a91]">Selesai masak</p>
-                <p
-                  className="tabular-data mt-0.5 text-lg font-extrabold text-curvis-ink"
-                  title={formatWib(batch.cookingFinishedAt)}
-                >
-                  {formatWibClock(batch.cookingFinishedAt)}
-                </p>
-              </div>
-              <ArrowRight className="h-5 w-5 shrink-0 text-[#e08b8b]" aria-hidden="true" />
-              <div className="text-right">
-                <p className="text-xs font-semibold text-[#c93636]">Batas konsumsi</p>
-                <p
-                  className="tabular-data mt-0.5 text-lg font-extrabold text-[#c93636]"
-                  title={formatWib(batch.expiresAt)}
-                >
-                  {formatWibClock(batch.expiresAt)}
-                </p>
-              </div>
-            </div>
-          </section>
-        ) : (
-          <section
-            aria-label="Status batas waktu aman konsumsi"
-            className="portal-panel p-5 sm:p-6"
-          >
-            <HaccpCountdownGauge
-              cookingFinishedAt={batch.cookingFinishedAt}
-              expiresAt={batch.expiresAt}
-              holdingMethod={batch.holdingMethod}
-              batchStatus={batch.status}
-            />
-          </section>
+      <div className="landing-container relative -mt-[22px] space-y-4 lg:space-y-5">
+        {!isAuthorizedRecipient && (
+          <>
+            {summary}
+            {isBatchLocked && <ServingAlert>{holdReasonText}</ServingAlert>}
+            {referenceMenu}
+          </>
         )}
-
-        {/* 2-Column Middle Grid: Detail pengiriman + Menu acuan */}
-        <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-          {/* Detail pengiriman */}
-          <section className="portal-panel p-5 sm:p-7">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-extrabold tracking-tight text-curvis-ink sm:text-xl">
-                Detail pengiriman
-              </h2>
-              <span className="tabular-data text-xs font-semibold text-[#647a91]">
-                {dateOnlyFormatter.format(new Date(batch.cookingFinishedAt))}
-              </span>
-            </div>
-
-            <div className="mt-5 flex items-center gap-4 border-b border-[#e8f0f7] pb-5">
-              {batch.referencePhotoUrl ? (
-                <img
-                  src={batch.referencePhotoUrl}
-                  alt={`Foto menu acuan ${batch.menuName}`}
-                  className="h-20 w-32 shrink-0 rounded-2xl border border-[#dce8f3] object-cover"
-                />
-              ) : (
-                <div className="flex h-20 w-32 shrink-0 items-center justify-center rounded-2xl bg-[#f3f9fe] p-2">
-                  <img
-                    src="/illustrations/dapur-ompreng-tray.svg"
-                    alt=""
-                    width={98}
-                    height={58}
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-              )}
-
-              <div className="min-w-0">
-                <h3 className="truncate text-base font-extrabold text-curvis-ink sm:text-lg">
-                  {kitchen.name}
-                </h3>
-                <p className="tabular-data mt-0.5 font-mono text-xs font-bold text-[#647a91]">
-                  {batch.batchCode}
-                </p>
-                <span
-                  className={cn(
-                    'mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold',
-                    kitchenSlhsStatus === 'VALID'
-                      ? 'bg-[#e8f8ef] text-[#147a55]'
-                      : 'bg-[#fef0f0] text-[#c93636]',
-                  )}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>
-                    {kitchenSlhsStatus === 'VALID'
-                      ? 'SLHS valid'
-                      : kitchenSlhsStatus === 'SUSPENDED'
-                        ? 'SLHS ditangguhkan'
-                        : kitchenSlhsStatus === 'EXPIRED'
-                          ? 'SLHS kedaluwarsa'
-                          : 'Belum terverifikasi'}
-                  </span>
-                </span>
-              </div>
-            </div>
-
-            <dl className="mt-4 space-y-3.5 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <dt className="flex items-center gap-2.5 font-medium text-[#5c748d]">
-                  <UtensilsCrossed className="h-4 w-4 text-[#429be8]" aria-hidden="true" />
-                  <span>Jumlah porsi</span>
-                </dt>
-                <dd className="tabular-data font-extrabold text-curvis-ink">
-                  {delivery.portionCount.toLocaleString('id-ID')} porsi
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="flex items-center gap-2.5 font-medium text-[#5c748d]">
-                  <Thermometer className="h-4 w-4 text-[#429be8]" aria-hidden="true" />
-                  <span>Suhu keluar dapur</span>
-                </dt>
-                <dd className="tabular-data font-extrabold text-curvis-ink">
-                  {batch.dispatchTempC.toFixed(1).replace('.', ',')} °C
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="flex items-center gap-2.5 font-medium text-[#5c748d]">
-                  <Wallet className="h-4 w-4 text-[#429be8]" aria-hidden="true" />
-                  <span>Pagu per porsi</span>
-                </dt>
-                <dd className="tabular-data font-extrabold text-curvis-ink">
-                  {formatIdr(batch.budgetTotalIdr)}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="flex items-center gap-2.5 font-medium text-[#5c748d]">
-                  <Leaf className="h-4 w-4 text-[#429be8]" aria-hidden="true" />
-                  <span>Bahan baku per porsi</span>
-                </dt>
-                <dd className="tabular-data font-extrabold text-curvis-ink">
-                  {formatIdr(batch.rawFoodBudgetIdr)}
-                </dd>
-              </div>
-            </dl>
-          </section>
-
-          {/* Menu acuan */}
-          <section className="portal-panel p-5 sm:p-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-extrabold tracking-tight text-curvis-ink sm:text-xl">
-                Menu acuan
-              </h2>
-              {batch.allergens.length > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff5e4] px-3 py-1 text-xs font-extrabold text-[#b45309]">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Mengandung {batch.allergens.join(', ').toLowerCase()}</span>
-                </span>
-              )}
-            </div>
-
-            <ul className="mt-5 divide-y divide-[#eaf1f8]">
-              {menuRows.map((row, index) => {
-                const { name, qty } = splitQuantity(row.label)
-                return (
-                  <li
-                    key={index}
-                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <span
-                        className={cn(
-                          'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl',
-                          row.tileClass,
-                        )}
-                      >
-                        <img
-                          src={row.icon}
-                          alt=""
-                          width={32}
-                          height={32}
-                          className="h-8 w-8 object-contain"
-                        />
-                      </span>
-                      <span className="text-sm font-extrabold text-curvis-ink">{name}</span>
-                    </div>
-                    {qty && (
-                      <span className="tabular-data shrink-0 text-sm font-extrabold text-curvis-ink">
-                        {qty}
-                      </span>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        </div>
 
         {/* Access / SajiCheck Action Section */}
         {isLoadingUser ? (
           <SkeletonCard lines={2} />
-        ) : existingPrecheck ? (
+        ) : existingPrecheck && !isAuthorizedRecipient ? (
           <section className="portal-panel border-[#c8ebd6] bg-[#f1fbf5] p-5 sm:p-6">
             <div className="flex items-start gap-3.5">
               <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#147a55]" aria-hidden="true" />
@@ -441,6 +421,36 @@ export function BatchScanPage() {
               </div>
             </div>
           </section>
+        ) : existingPrecheck ? (
+          <>
+            <section className="portal-panel p-4 md:p-6">
+              <CheckResult
+                hold={isBatchLocked || anomaly}
+                title={isBatchLocked ? 'Penyajian ditahan' : anomaly ? 'Penahanan lokal tercatat'
+                  : existingPrecheck.decision === 'PASS' ? 'Lolos dan siap disajikan'
+                  : DECISION_LABELS[existingPrecheck.decision] ?? existingPrecheck.decision}
+              >
+                {isBatchLocked ? holdReasonText : anomaly
+                  ? 'Jangan sajikan makanan dari pengiriman ini di sekolah. Simpan sampel untuk verifikasi.'
+                  : 'Makanan dapat disajikan sebelum pukul ' + formatWibClock(batch.expiresAt) + '.'}
+              </CheckResult>
+              <dl className="mt-4 grid text-xs font-bold max-md:divide-y max-md:divide-[#d6e6f5] md:grid-cols-3 md:gap-4">
+                {resultRows.map(([label, value], index) => (
+                  <div key={label} className="flex min-h-11 items-center justify-between gap-2 md:block md:rounded-xl md:bg-[#f2f9fe] md:px-4 md:py-3">
+                    <dt className="text-[#49627e]">{label}</dt>
+                    <dd className={cn('text-right md:mt-1 md:text-left md:text-base', index === 0 && anomaly && 'text-[#ac292f]')}>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-5 flex justify-end">
+                <Link to={backLink.to} className="btn-tactile-secondary min-h-12 gap-2 px-6 text-sm max-md:w-full">
+                  <ArrowLeft size={18} aria-hidden="true" /> {backLink.label}
+                </Link>
+              </div>
+            </section>
+            {summary}
+            {referenceMenu}
+          </>
         ) : !user ? (
           <section className="portal-panel flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
             <div className="max-w-xl">
@@ -491,10 +501,21 @@ export function BatchScanPage() {
           <SchoolPrecheckForm
             sessionToken={sessionToken}
             mode="PASSPORT"
+            key={delivery._id}
+            menuNames={{
+              animalProtein: splitQuantity(batch.plannedComponents.animalProtein).name,
+              stapleCarb: splitQuantity(batch.plannedComponents.stapleCarb).name,
+              vegetable: splitQuantity(batch.plannedComponents.vegetable).name,
+              plantProtein: splitQuantity(batch.plannedComponents.plantProtein).name,
+              freshFruit: splitQuantity(batch.plannedComponents.freshFruit).name,
+            }}
+            deliverySummary={summary}
+            referenceMenu={referenceMenu}
             deliveryId={delivery._id}
             recipientCount={batch.recipientCount}
             isTimeExpired={isTimeExpired}
             isBatchLocked={isBatchLocked}
+            holdReason={holdReasonText}
           />
         )}
       </div>

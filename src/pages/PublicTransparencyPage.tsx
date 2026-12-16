@@ -37,6 +37,10 @@ const AnonymousReportModal = lazy(() =>
   import('@/components/AnonymousReportModal').then((m) => ({ default: m.AnonymousReportModal })),
 )
 
+const ReportReplyModal = lazy(() =>
+  import('@/components/AnonymousReportModal').then((m) => ({ default: m.ReportReplyModal })),
+)
+
 const PUBLIC_TABS = [
   { hash: '#peta', label: 'Peta dapur', icon: Map },
   { hash: '#komparator', label: 'Janji vs. Saji', icon: Utensils },
@@ -98,6 +102,7 @@ export function PublicTransparencyPage() {
     schoolId: Id<'schools'> | null
     deliveryId: Id<'batchDeliveries'> | null
   } | null>(null)
+  const [replyId, setReplyId] = useState<Id<'publicReports'> | null>(null)
   const reportTrigger = useRef<HTMLElement | null>(null)
   const [nowMs] = useState(() => Date.now())
   const updateReportStatus = useMutation(api.transparency.updatePublicReportStatus)
@@ -416,6 +421,36 @@ export function PublicTransparencyPage() {
                           <p className="flex items-center gap-2"><School size={17} className="shrink-0" aria-hidden="true" /> {report.schoolName}</p>
                           <p className="flex items-center gap-2"><ChefHat size={17} className="shrink-0" aria-hidden="true" /> {report.kitchenName}</p>
                         </div>
+                        {report.reply ? (
+                          <div className="space-y-2 rounded-xl bg-[#edf7ff] p-4 text-sm">
+                            <h3 className="font-bold text-[#1763ac]">Balasan {report.kitchenName}</h3>
+                            <p className="wrap-anywhere whitespace-pre-wrap">{report.reply.text}</p>
+                            {report.reply.photoUrl && (
+                              <a href={report.reply.photoUrl} target="_blank" rel="noreferrer" className="block">
+                                <img src={report.reply.photoUrl} alt="Foto pendukung balasan dapur" loading="lazy"
+                                  className="max-h-60 rounded-xl object-contain" />
+                              </a>
+                            )}
+                            <p className="text-xs text-[#49627e]">{formatWib(report.reply.createdAt)}</p>
+                          </div>
+                        ) : user?.role === 'sppg_operator' && user.kitchenId === report.sppgId && sessionToken && (
+                          <>
+                            <TouchButton type="button" variant="secondary" onClick={event => {
+                              reportTrigger.current = event.currentTarget
+                              setReplyId(report._id)
+                            }}>
+                              <MessageSquareText size={16} aria-hidden="true" /> Balas laporan
+                            </TouchButton>
+                            {replyId === report._id && (
+                              <Suspense fallback={null}>
+                                <ReportReplyModal report={report} sessionToken={sessionToken} onClose={() => {
+                                  setReplyId(null)
+                                  requestAnimationFrame(() => reportTrigger.current?.focus())
+                                }} />
+                              </Suspense>
+                            )}
+                          </>
+                        )}
                         {clarification && (
                           <div className="border-t border-border pt-3 text-sm">
                             <h3 className="font-bold text-[#1763ac]">Tanggapan dapur untuk batch ini</h3>
