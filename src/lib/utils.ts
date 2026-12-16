@@ -20,6 +20,27 @@ const wibFormatter = new Intl.DateTimeFormat('id-ID', {
   minute: '2-digit',
 })
 
+const wibTimeFormatter = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+const wibDateFormatter = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
+
+export function formatWibTime(epochMs: number): string {
+  return `${wibTimeFormatter.format(new Date(epochMs))} WIB`
+}
+
+export function formatWibDate(epochMs: number): string {
+  return wibDateFormatter.format(new Date(epochMs))
+}
+
 export function formatIdr(amountIdr: number): string {
   return idrFormatter.format(Math.round(amountIdr))
 }

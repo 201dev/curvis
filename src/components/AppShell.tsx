@@ -110,6 +110,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     pathname === '/transparansi' ||
     pathname === '/dapur' ||
     pathname === '/sekolah' ||
+    pathname === '/pengawas' ||
     pathname.startsWith('/scan/')
   const activePath = pathname.startsWith('/scan/') ? '/sekolah' : pathname
   const isCompactFooter = false

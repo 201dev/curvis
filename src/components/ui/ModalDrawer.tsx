@@ -11,6 +11,7 @@ export function ModalDrawer({
   description,
   headerArtSrc,
   headerArtAlt = '',
+  compactArt = false,
   children,
   className,
 }: {
@@ -21,6 +22,8 @@ export function ModalDrawer({
   description?: string
   headerArtSrc?: string
   headerArtAlt?: string
+  /** Keeps wide header art clear of the title on phones. */
+  compactArt?: boolean
   children: ReactNode
   className?: string
 }) {
@@ -43,10 +46,18 @@ export function ModalDrawer({
                   src={headerArtSrc}
                   alt={headerArtAlt}
                   aria-hidden={!headerArtAlt}
-                  className="pointer-events-none absolute inset-0 size-full object-cover object-right-bottom select-none"
+                  className={cn(
+                    'pointer-events-none absolute inset-0 size-full object-cover object-right-bottom select-none',
+                    compactArt && 'max-sm:top-auto max-sm:h-auto',
+                  )}
                 />
                 <div className="relative z-10 flex items-start justify-between gap-3">
-                  <div className="max-w-[20.5rem] min-w-0 flex-1 pr-2">
+                  <div
+                    className={cn(
+                      'max-w-[20.5rem] min-w-0 flex-1 pr-2',
+                      compactArt && 'max-sm:max-w-[12.5rem]',
+                    )}
+                  >
                     <Dialog.Title className="text-[1.4375rem] leading-[1.18] font-extrabold tracking-[-0.025em] text-curvis-ink sm:text-[1.75rem]">
                       {title}
                     </Dialog.Title>
