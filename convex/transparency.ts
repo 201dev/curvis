@@ -7,7 +7,9 @@ import { computePci } from '../src/lib/pci'
 import { countIklScore, getEffectiveSlhsStatus } from '../src/lib/slhs'
 import {
   ALLOWED_PUBLIC_NOTE_CODES,
+  computePublicBoardReadBudget,
   mapBatchStatusForPublic,
+  PUBLIC_BOARD_QUERY_LIMITS,
 } from '../src/lib/transparency'
 import { recordAuditEvent } from './lib/audit'
 import {
@@ -88,6 +90,7 @@ export const getPublicBoard = query({
     isSandbox: v.boolean(),
     district: v.optional(v.string()),
     slhsStatus: v.optional(slhsStatusValidator),
+    includeCards: v.optional(v.boolean()),
   },
   returns: v.object({
     summary: v.object({
@@ -238,10 +241,11 @@ export const getPublicBoard = query({
   handler: async (ctx, args) => {
     const now = Date.now()
     const statusFilter = args.slhsStatus
+    const includeCards = args.includeCards ?? true
     const allKitchens = await ctx.db
       .query('sppgKitchens')
       .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', args.isSandbox))
-      .take(500)
+      .take(PUBLIC_BOARD_QUERY_LIMITS.maxKitchens)
 
     const rawKitchens = statusFilter
       ? allKitchens.filter(
@@ -262,17 +266,17 @@ export const getPublicBoard = query({
       ctx.db
         .query('schools')
         .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
-        .take(1000),
+        .take(PUBLIC_BOARD_QUERY_LIMITS.maxSchools),
       ctx.db
         .query('publicReports')
         .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
         .order('desc')
-        .take(500),
+        .take(PUBLIC_BOARD_QUERY_LIMITS.maxPublicReports),
       ctx.db
         .query('sppgClarifications')
         .withIndex('by_sandbox', (q) => q.eq('isSandbox', args.isSandbox))
         .order('desc')
-        .take(500),
+        .take(PUBLIC_BOARD_QUERY_LIMITS.maxClarifications),
     ])
 
     const schoolMap = new Map(allSchools.map((s) => [s._id, s]))
@@ -303,6 +307,32 @@ export const getPublicBoard = query({
       clarificationsByBatch.set(c.targetBatchId, bList)
     }
 
+    const readBudget = computePublicBoardReadBudget(filteredKitchens.length)
+    const kitchenBundles = await Promise.all(
+      filteredKitchens.map(async (kitchen) => {
+        const [kitchenBatches, latestSlhsAudit, kPrechecks] = await Promise.all([
+          ctx.db
+            .query('foodBatches')
+            .withIndex('by_kitchen', (q) => q.eq('kitchenId', kitchen._id))
+            .order('desc')
+            .take(readBudget.perKitchenBatches),
+          ctx.db
+            .query('auditLogs')
+            .withIndex('by_entity', (q) =>
+              q.eq('entityType', 'sppgKitchens').eq('entityId', kitchen._id),
+            )
+            .order('desc')
+            .first(),
+          ctx.db
+            .query('schoolPrechecks')
+            .withIndex('by_kitchen', (q) => q.eq('kitchenId', kitchen._id))
+            .order('desc')
+            .take(readBudget.perKitchenPrechecks),
+        ])
+        return { kitchen, kitchenBatches, latestSlhsAudit, kPrechecks }
+      }),
+    )
+
     const kitchenSummaries = []
     const candidateBatches: Doc<'foodBatches'>[] = []
 
@@ -311,26 +341,7 @@ export const getPublicBoard = query({
     let onTimeCountAll = 0
     let totalSchoolsCount = 0
 
-    for (const kitchen of filteredKitchens) {
-      const [kitchenBatches, latestSlhsAudit, kPrechecks] = await Promise.all([
-        ctx.db
-          .query('foodBatches')
-          .withIndex('by_kitchen', (q) => q.eq('kitchenId', kitchen._id))
-          .order('desc')
-          .take(10),
-        ctx.db
-          .query('auditLogs')
-          .withIndex('by_entity', (q) =>
-            q.eq('entityType', 'sppgKitchens').eq('entityId', kitchen._id),
-          )
-          .order('desc')
-          .first(),
-        ctx.db.query('schoolPrechecks')
-          .withIndex('by_kitchen', (q) => q.eq('kitchenId', kitchen._id))
-          .order('desc')
-          .take(250),
-      ])
-
+    for (const { kitchen, kitchenBatches, latestSlhsAudit, kPrechecks } of kitchenBundles) {
       const partitionBatches = kitchenBatches.filter((b) => b.isSandbox === args.isSandbox)
       candidateBatches.push(...partitionBatches)
 
@@ -395,10 +406,12 @@ export const getPublicBoard = query({
       })
     }
 
-    // Build Janji vs. Saji cards (latest 15 batches across filtered kitchens)
-    const recentBatches = candidateBatches
-      .sort((a, b) => b.cookingFinishedAt - a.cookingFinishedAt)
-      .slice(0, 15)
+    // Build Janji vs. Saji cards (latest 15 batches across filtered kitchens) when requested
+    const recentBatches = includeCards
+      ? candidateBatches
+          .sort((a, b) => b.cookingFinishedAt - a.cookingFinishedAt)
+          .slice(0, PUBLIC_BOARD_QUERY_LIMITS.maxCards)
+      : []
 
     const janjiVsSajiCards = (
       await Promise.all(

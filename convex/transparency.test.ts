@@ -331,4 +331,50 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     })
     expect(validFiltered.kitchens.some((k) => k._id === sppg01._id)).toBe(false)
   })
+
+  it('scales getPublicBoard cleanly across 70+ active kitchens and skips card queries when includeCards is false', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+
+    await t.run(async (ctx) => {
+      const templateKitchen = (await ctx.db.query('sppgKitchens').first())!
+      const templatePrecheck = (await ctx.db.query('schoolPrechecks').first())!
+      const { _id: _kId, _creationTime: _kCt, ...kitchenBase } = templateKitchen
+      const { _id: _pId, _creationTime: _pCt, ...precheckBase } = templatePrecheck
+      void _kId
+      void _kCt
+      void _pId
+      void _pCt
+
+      for (let i = 0; i < 65; i += 1) {
+        const kId = await ctx.db.insert('sppgKitchens', {
+          ...kitchenBase,
+          kitchenCode: `SPPG-SCALE-${String(i + 1).padStart(3, '0')}`,
+          name: `SPPG Skala ${i + 1}`,
+          isSandbox: false,
+        })
+        await ctx.db.insert('schoolPrechecks', {
+          ...precheckBase,
+          kitchenId: kId,
+          isSandbox: false,
+        })
+      }
+    })
+
+    const mapOnly = await t.query(api.transparency.getPublicBoard, {
+      isSandbox: false,
+      includeCards: false,
+    })
+    expect(mapOnly.summary.totalKitchens).toBe(71)
+    expect(mapOnly.kitchens).toHaveLength(71)
+    expect(mapOnly.janjiVsSajiCards).toEqual([])
+
+    const fullBoard = await t.query(api.transparency.getPublicBoard, {
+      isSandbox: false,
+      includeCards: true,
+    })
+    expect(fullBoard.kitchens).toHaveLength(71)
+    expect(fullBoard.janjiVsSajiCards.length).toBeGreaterThanOrEqual(4)
+  })
 })
