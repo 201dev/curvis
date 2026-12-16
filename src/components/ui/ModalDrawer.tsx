@@ -12,6 +12,7 @@ export function ModalDrawer({
   headerArtSrc,
   headerArtAlt = '',
   compactArt = false,
+  headerIcon,
   children,
   className,
 }: {
@@ -24,6 +25,8 @@ export function ModalDrawer({
   headerArtAlt?: string
   /** Keeps wide header art clear of the title on phones. */
   compactArt?: boolean
+  /** Tinted title bar with an icon, for detail dialogs. */
+  headerIcon?: ReactNode
   children: ReactNode
   className?: string
 }) {
@@ -35,7 +38,7 @@ export function ModalDrawer({
         <Dialog.Content
           className={cn(
             'portal-dialog fixed inset-x-0 bottom-0 z-50 max-h-[90svh] overflow-y-auto overscroll-contain rounded-t-[1.75rem] border border-[#d6e6f5] bg-white shadow-[0_6px_0_rgba(181,216,245,0.55),0_26px_64px_rgba(21,41,66,0.22)] focus:outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-[41rem] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[1.75rem]',
-            headerArtSrc ? 'p-0' : 'p-5 sm:p-6',
+            headerArtSrc || headerIcon ? 'p-0' : 'p-5 sm:p-6',
             className,
           )}
         >
@@ -76,6 +79,31 @@ export function ModalDrawer({
                 </div>
               </div>
               <div className="px-5 pt-5 pb-6 sm:px-8 sm:pt-6 sm:pb-7">{children}</div>
+            </>
+          ) : headerIcon ? (
+            <>
+              <div className="flex items-center gap-3 bg-[#e6f5ff] px-5 py-4 sm:px-6">
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-[#216fc5]">
+                  {headerIcon}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <Dialog.Title className="text-xl font-extrabold tracking-tight text-curvis-ink">
+                    {title}
+                  </Dialog.Title>
+                  {description && (
+                    <Dialog.Description className="text-xs text-[#506984]">
+                      {description}
+                    </Dialog.Description>
+                  )}
+                </div>
+                <Dialog.Close
+                  aria-label="Tutup dialog"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#506984] hover:text-curvis-ink"
+                >
+                  <X className="h-5 w-5" />
+                </Dialog.Close>
+              </div>
+              <div className="px-5 pt-5 pb-6 sm:px-6">{children}</div>
             </>
           ) : (
             <>

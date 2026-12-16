@@ -440,6 +440,16 @@
     background: #ffffff !important;
   }
 
+  /* The report scrolls inside the dialog on screen; print all of it. */
+  body.dossier-print-active .dossier-print-dialog > * {
+    overflow: visible !important;
+  }
+
+  body.dossier-print-active .dossier-print-dialog {
+    transform: none !important;
+    translate: none !important;
+  }
+
   body.dossier-print-active .dossier-print-sheet {
     border: none !important;
     padding: 0 !important;

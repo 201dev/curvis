@@ -1,87 +1,147 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from 'convex/react'
 import {
   Check,
-  CheckCircle2,
-  Code2,
+  ChevronDown,
+  ChevronRight,
+  CircleCheck,
+  ClipboardCheck,
   Copy,
   FileText,
-  Hash,
-  Link2,
+  Flag,
+  History,
+  Lock,
+  MessageSquare,
+  OctagonAlert,
+  Package,
   RefreshCw,
-  ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
+  type LucideIcon,
 } from 'lucide-react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { IncidentDossierModal } from '@/components/IncidentDossierModal'
-import {
-  EmptyState,
-  ModalDrawer,
-  SemanticBadge,
-  SkeletonCard,
-  TouchButton,
-} from '@/components/ui'
-import {
-  getActorRoleLabel,
-  getAuditEventMeta,
-  summarizeAuditPayload,
-  type AuditEventDisplayMeta,
-} from '@/lib/auditFormat'
+import { ModalDrawer, SkeletonCard, TouchButton } from '@/components/ui'
+import { getActorRoleLabel, getAuditEventMeta, type AuditEventDisplayMeta } from '@/lib/auditFormat'
 import { verifyAuditChain } from '@/lib/hashChain'
-import { cn, formatWib } from '@/lib/utils'
+import { cn, formatWibDate, formatWibTime } from '@/lib/utils'
 
 type CategoryFilter = 'ALL' | AuditEventDisplayMeta['category']
 
 const CATEGORY_FILTERS: ReadonlyArray<{ value: CategoryFilter; label: string }> = [
-  { value: 'ALL', label: 'Semua Peristiwa' },
-  { value: 'HOLD', label: 'Penundaan & Penarikan' },
-  { value: 'BATCH', label: 'Segel Batch' },
-  { value: 'PRECHECK', label: 'SajiCheck Sekolah' },
+  { value: 'ALL', label: 'Semua peristiwa' },
+  { value: 'HOLD', label: 'Penundaan & penarikan' },
+  { value: 'BATCH', label: 'Segel paspor' },
+  { value: 'PRECHECK', label: 'SajiCheck sekolah' },
   { value: 'SLHS', label: 'Status SLHS' },
-  { value: 'CLARIFICATION', label: 'Hak Jawab SPPG' },
-  { value: 'CITIZEN', label: 'Observasi Warga' },
+  { value: 'CLARIFICATION', label: 'Hak jawab SPPG' },
+  { value: 'CITIZEN', label: 'Laporan warga' },
 ]
+
+const BLUE = 'bg-[#e8f4ff] text-[#216fc5]'
+const GREEN = 'bg-[#e6f8f0] text-[#147a55]'
+const AMBER = 'bg-[#fff4d8] text-[#8a5300]'
+const RED = 'bg-[#fdecec] text-[#bb3535]'
+
+const EVENTS: Record<string, { label: string; icon: LucideIcon; tone: string }> = {
+  BATCH_SEALED: { label: 'Paspor disegel', icon: Package, tone: BLUE },
+  PRECHECK_SUBMITTED: { label: 'SajiCheck dilaporkan', icon: ClipboardCheck, tone: BLUE },
+  LOCAL_HOLD_TRIGGERED: { label: 'Penundaan di sekolah', icon: Lock, tone: AMBER },
+  PRECAUTIONARY_HOLD_TRIGGERED: {
+    label: 'Distribusi ditunda sementara',
+    icon: OctagonAlert,
+    tone: RED,
+  },
+  AUTO_HOLD_EXPIRED: { label: 'Batas konsumsi terlewati', icon: OctagonAlert, tone: RED },
+  OMPRENG_SECURED_ACK: { label: 'Ompreng diamankan', icon: CircleCheck, tone: GREEN },
+  OFFICIAL_RECALL_ISSUED: { label: 'Penarikan resmi', icon: OctagonAlert, tone: RED },
+  BATCH_CLEARED: { label: 'Sampel terklarifikasi', icon: ShieldCheck, tone: GREEN },
+  SPPG_CLARIFIED: { label: 'Hak jawab SPPG', icon: MessageSquare, tone: BLUE },
+  SLHS_UPDATED: { label: 'SLHS diperbarui', icon: ShieldCheck, tone: BLUE },
+  PUBLIC_REPORT_SUBMITTED: { label: 'Laporan warga', icon: Flag, tone: AMBER },
+}
+
+const ENTITY_LABELS: Record<string, string> = {
+  foodBatches: 'Pengiriman',
+  batchDeliveries: 'Pengiriman sekolah',
+  schoolPrechecks: 'Pemeriksaan sekolah',
+  recallEvents: 'Penundaan',
+  sppgKitchens: 'Dapur SPPG',
+  sppgClarifications: 'Hak jawab',
+  publicReports: 'Laporan warga',
+}
+
+function eventMeta(eventType: string) {
+  return (
+    EVENTS[eventType] ?? { label: getAuditEventMeta(eventType).label, icon: History, tone: BLUE }
+  )
+}
+
+function parsePayload(json: string): Record<string, unknown> {
+  try {
+    return JSON.parse(json) as Record<string, unknown>
+  } catch {
+    return {}
+  }
+}
 
 export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
   const auditData = useQuery(api.auditTrail.verifyChain, { isSandbox, limit: 60 })
   const batches = useQuery(api.killswitch.listBlastRadiusFeed, { isSandbox })
+  const kitchens = useQuery(api.kitchens.listKitchens, { isSandbox })
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('ALL')
-  const [selectedDossierBatchId, setSelectedDossierBatchId] = useState<Id<'foodBatches'> | null>(
+  const [selectedBatchId, setSelectedBatchId] = useState<Id<'foodBatches'> | null>(null)
+  const [dossierBatchId, setDossierBatchId] = useState<Id<'foodBatches'> | null>(null)
+  const [inspectedId, setInspectedId] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [recheck, setRecheck] = useState<{ valid: boolean; reason: string | null; at: number } | null>(
     null,
   )
-  const [dossierModalBatchId, setDossierModalBatchId] = useState<Id<'foodBatches'> | null>(null)
-  const [copiedHead, setCopiedHead] = useState(false)
-  const [copiedEntryId, setCopiedEntryId] = useState<string | null>(null)
-  const [inspectedEntryId, setInspectedEntryId] = useState<string | null>(null)
-  const [clientVerifyResult, setClientVerifyResult] = useState<{
-    valid: boolean
-    checkedCount: number
-    durationMs: number
-    verifiedAt: number
-    reason: string | null
-  } | null>(null)
 
-  const effectiveDossierBatchId = useMemo(() => {
-    if (!batches || batches.length === 0) return null
-    if (selectedDossierBatchId && batches.some((b) => b.batchId === selectedDossierBatchId)) {
-      return selectedDossierBatchId
-    }
-    return batches[0]!.batchId
-  }, [batches, selectedDossierBatchId])
-
-  const filteredEntries = useMemo(() => {
-    if (!auditData) return []
-    if (categoryFilter === 'ALL') return auditData.entries
-    return auditData.entries.filter(
-      (entry) => getAuditEventMeta(entry.eventType).category === categoryFilter,
+  if (!auditData) {
+    return (
+      <div className="space-y-4">
+        <SkeletonCard lines={3} />
+        <SkeletonCard lines={5} />
+      </div>
     )
-  }, [auditData, categoryFilter])
+  }
 
-  function handleRunClientVerification() {
+  const activeBatch = batches?.find((b) => b.batchId === selectedBatchId) ?? batches?.[0]
+  const entries =
+    categoryFilter === 'ALL'
+      ? auditData.entries
+      : auditData.entries.filter(
+          (entry) => getAuditEventMeta(entry.eventType).category === categoryFilter,
+        )
+  const inspected = auditData.entries.find((entry) => entry._id === inspectedId) ?? null
+  const chainValid = auditData.valid && (recheck?.valid ?? true)
+  const latestAt = auditData.entries.length
+    ? Math.max(...auditData.entries.map((entry) => entry.createdAt))
+    : null
+
+  /** The school or kitchen a record is about, falling back to its batch code. */
+  function subjectOf(payload: Record<string, unknown>): string {
+    const npsn = payload.schoolNpsn
+    if (typeof npsn === 'string') {
+      const node = batches?.flatMap((b) => b.nodes).find((n) => n.npsn === npsn)
+      return node?.schoolName ?? `NPSN ${npsn}`
+    }
+    const code = payload.kitchenCode ?? payload.sppgCode
+    if (typeof code === 'string') {
+      return kitchens?.find((k) => k.kitchenCode === code)?.name ?? code
+    }
+    const batchCode = payload.batchCode
+    if (typeof batchCode === 'string') {
+      return batches?.find((b) => b.batchCode === batchCode)?.kitchen.name ?? batchCode
+    }
+    return ''
+  }
+
+  function handleRecheck() {
     if (!auditData) return
-    const t0 = performance.now()
     const check = verifyAuditChain(
       auditData.chainRecords.map((row) => ({
         prevHash: row.prevHash,
@@ -94,365 +154,96 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
         sha256Hash: row.sha256Hash,
       })),
     )
-    const durationMs = Math.max(0.1, Math.round((performance.now() - t0) * 10) / 10)
-    setClientVerifyResult({
-      valid: check.valid,
-      checkedCount: check.checkedCount,
-      durationMs,
-      verifiedAt: Date.now(),
-      reason: check.reason,
-    })
+    setRecheck({ valid: check.valid, reason: check.reason, at: Date.now() })
   }
 
-  async function handleCopyHeadHash(hash: string) {
+  async function handleCopy(hash: string) {
     try {
       await navigator.clipboard.writeText(hash)
-      setCopiedHead(true)
-      window.setTimeout(() => setCopiedHead(false), 1800)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1800)
     } catch {
       // Ignore clipboard unavailability
     }
   }
 
-  async function handleCopyEntryHash(entryId: string, hash: string) {
-    try {
-      await navigator.clipboard.writeText(hash)
-      setCopiedEntryId(entryId)
-      window.setTimeout(() => setCopiedEntryId(null), 1800)
-    } catch {
-      // Ignore clipboard unavailability
-    }
-  }
-
-  const inspectedEntry = useMemo(
-    () => auditData?.entries.find((e) => e._id === inspectedEntryId) ?? null,
-    [auditData, inspectedEntryId],
-  )
-
-  const inspectedPayloadPretty = useMemo(() => {
-    if (!inspectedEntry) return ''
-    try {
-      return JSON.stringify(JSON.parse(inspectedEntry.payloadJson), null, 2)
-    } catch {
-      return inspectedEntry.payloadJson
-    }
-  }, [inspectedEntry])
-
-  if (!auditData) {
-    return (
-      <div className="space-y-4">
-        <SkeletonCard lines={3} />
-        <SkeletonCard lines={5} />
-      </div>
-    )
-  }
+  const inspectedPayload = inspected ? parsePayload(inspected.payloadJson) : {}
+  const inspectedMeta = inspected ? eventMeta(inspected.eventType) : null
 
   return (
-    <div className="space-y-5">
-      {/* Top Row: SHA-256 Chain Integrity Verifier + Incident Dossier PDF Exporter */}
-      <div className="grid gap-5 lg:grid-cols-12">
-        {/* SHA-256 Hash-Chain Verifier Widget */}
-        <section
-          aria-label="Verifier integritas rantai audit SHA-256"
-          className={cn(
-            'min-w-0 rounded-3xl border-2 bg-card p-4 shadow-[var(--portal-shadow)] sm:p-6 lg:col-span-7',
-            auditData.valid ? 'border-safe-border' : 'border-critical',
-          )}
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div
-                className={cn(
-                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white',
-                  auditData.valid ? 'bg-safe' : 'bg-critical',
-                )}
-              >
-                {auditData.valid ? (
-                  <ShieldCheck className="h-6 w-6" />
-                ) : (
-                  <ShieldAlert className="h-6 w-6" />
-                )}
-              </div>
-              <div>
-                <p
-                  className={cn(
-                    'text-xs font-bold uppercase tracking-wider',
-                    auditData.valid ? 'text-safe' : 'text-critical',
-                  )}
-                >
-                  Rantai audit SHA-256
-                </p>
-                <h2 className="mt-0.5 text-lg font-bold text-primary">
-                  {auditData.valid
-                    ? 'Rantai audit terverifikasi'
-                    : 'Ada catatan yang perlu diperiksa'}
-                </h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {auditData.valid
-                    ? `Seluruh ${auditData.checkedCount} catatan cocok dan tersambung secara berurutan.`
-                    : (auditData.reason ?? 'Checksum SHA-256 tidak konsisten.')}
-                </p>
-              </div>
-            </div>
-
-            <TouchButton
-              type="button"
-              variant="secondary"
-              onClick={handleRunClientVerification}
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-5">
+      <section
+        aria-label="Riwayat audit"
+        className="portal-panel order-2 p-4 lg:order-none lg:row-span-2 lg:p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-1 items-baseline justify-between gap-2 sm:block">
+            <h2 className="text-lg font-extrabold tracking-tight lg:text-[1.375rem]">
+              Riwayat audit
+            </h2>
+            {latestAt && <p className="text-xs font-bold text-[#506984]">{formatWibDate(latestAt)}</p>}
+          </div>
+          <label className="public-select relative w-full sm:w-52">
+            <SlidersHorizontal
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#506984]"
+              aria-hidden="true"
+            />
+            <select
+              aria-label="Jenis peristiwa"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value as CategoryFilter)}
+              className="w-full text-sm font-bold"
             >
-              <RefreshCw className="h-4 w-4" />
-              <span>Verifikasi ulang</span>
-            </TouchButton>
-          </div>
-
-          {clientVerifyResult && (
-            <div
-              role="status"
-              className={cn(
-                'mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs',
-                clientVerifyResult.valid
-                  ? 'border-safe-border bg-safe-bg text-safe'
-                  : 'border-critical-border bg-critical-bg text-critical',
-              )}
-            >
-              <span className="inline-flex items-center gap-1.5 font-bold">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>
-                  {clientVerifyResult.valid
-                    ? `Verifikasi di perangkat ini berhasil untuk ${clientVerifyResult.checkedCount} catatan (${clientVerifyResult.durationMs} ms).`
-                    : (clientVerifyResult.reason ?? 'Verifikasi browser menemukan ketidaksesuaian.')}
-                </span>
-              </span>
-              <span className="tabular-data text-[11px] opacity-85">
-                {formatWib(clientVerifyResult.verifiedAt)}
-              </span>
-            </div>
-          )}
-
-          {/* Cryptographic Head Hash & Counts */}
-          <div className="mt-4 space-y-2.5 rounded-xl border border-border bg-background p-3.5 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-muted-foreground">
-                Hash terbaru (catatan #{auditData.checkedCount})
-              </span>
-              {auditData.headHash && (
-                <button
-                  type="button"
-                  onClick={() => void handleCopyHeadHash(auditData.headHash!)}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-primary hover:bg-secondary"
-                >
-                  {copiedHead ? (
-                    <Check className="h-3 w-3 text-safe" />
-                  ) : (
-                    <Copy className="h-3 w-3" />
-                  )}
-                  <span>{copiedHead ? 'Disalin' : 'Salin Hash'}</span>
-                </button>
-              )}
-            </div>
-            <p className="tabular-data break-all font-mono text-[11px] text-primary">
-              {auditData.headHash ?? auditData.genesisHash}
-            </p>
-            <div className="grid grid-cols-2 gap-2 border-t border-border pt-2.5 sm:grid-cols-4">
-              <div>
-                <p className="text-xs text-muted-foreground">Segel Batch</p>
-                <p className="tabular-data font-mono text-sm font-bold text-primary">
-                  {auditData.eventCounts.batchesSealed}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">SajiCheck</p>
-                <p className="tabular-data font-mono text-sm font-bold text-primary">
-                  {auditData.eventCounts.prechecksSubmitted}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Penundaan / Recall</p>
-                <p className="tabular-data font-mono text-sm font-bold text-critical">
-                  {auditData.eventCounts.holdsTriggered +
-                    auditData.eventCounts.recallsOrClearances}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Hak Jawab / SLHS</p>
-                <p className="tabular-data font-mono text-sm font-bold text-safe">
-                  {auditData.eventCounts.clarifications + auditData.eventCounts.slhsUpdates}
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Incident & Audit Dossier PDF Exporter */}
-        <section
-          aria-label="Ekspor Incident Dossier PDF"
-          className="flex flex-col justify-between portal-panel p-4 sm:p-6 lg:col-span-5"
-        >
-          <div className="space-y-3">
-            <div>
-              <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-safe">
-                <FileText className="h-3.5 w-3.5" />
-                <span>Formulir 1 Permenkes No. 2/2013</span>
-              </p>
-              <h2 className="mt-0.5 text-lg font-bold text-primary">
-                Laporan insiden dan audit
-              </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Laporan memuat status SLHS dan bank sampel, skor PCI, hak jawab dapur, serta
-                bukti audit tanpa identitas siswa.
-              </p>
-            </div>
-
-            {!batches ? (
-              <SkeletonCard lines={2} />
-            ) : batches.length === 0 ? (
-              <p className="rounded-xl border border-border bg-background p-3 text-xs text-muted-foreground">
-                Belum ada batch pangan yang tersedia untuk diekspor.
-              </p>
-            ) : (
-              <div>
-                <label htmlFor="dossier-batch-select" className="block text-xs font-bold text-primary">
-                  Pilih batch pengiriman
-                </label>
-                <select
-                  id="dossier-batch-select"
-                  value={effectiveDossierBatchId ?? ''}
-                  onChange={(e) => setSelectedDossierBatchId(e.target.value as Id<'foodBatches'>)}
-                  className="mt-1.5 min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
-                >
-                  {batches.map((b) => (
-                    <option key={b.batchId} value={b.batchId}>
-                      {b.batchCode} · {b.kitchen.kitchenCode} ({b.recipientCount} sekolah)
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-
-          <div className="mt-4 border-t border-border pt-4">
-            <TouchButton
-              type="button"
-              variant="primary"
-              className="w-full"
-              disabled={!effectiveDossierBatchId}
-              onClick={() => {
-                if (effectiveDossierBatchId) {
-                  setDossierModalBatchId(effectiveDossierBatchId)
-                }
-              }}
-            >
-              <FileText className="h-4 w-4" />
-              <span>Pratinjau dan unduh PDF</span>
-            </TouchButton>
-          </div>
-        </section>
-      </div>
-
-      {/* Chronological Hash-Chained Audit Timeline */}
-      <section className="portal-panel p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-          <div>
-            <h3 className="flex items-center gap-2 text-base font-bold text-primary">
-              <Hash className="h-4 w-4 text-safe" />
-              <span>Riwayat audit ({filteredEntries.length})</span>
-            </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Setiap perubahan status terhubung dengan catatan sebelumnya.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORY_FILTERS.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                aria-pressed={categoryFilter === item.value}
-                onClick={() => setCategoryFilter(item.value)}
-                className={cn(
-                  'min-h-11 rounded-xl border px-3 text-xs font-bold transition',
-                  categoryFilter === item.value
-                    ? 'portal-choice-active'
-                    : 'border-border bg-card text-muted-foreground hover:bg-secondary',
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+              {CATEGORY_FILTERS.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2"
+              aria-hidden="true"
+            />
+          </label>
         </div>
 
-        {filteredEntries.length === 0 ? (
-          <EmptyState
-            className="mt-4"
-            icon={<Hash className="h-5 w-5" />}
-            title="Belum ada entri audit pada kategori ini"
-            description="Pilih kategori lain untuk melihat seluruh riwayat transaksi SHA-256."
-          />
+        {entries.length === 0 ? (
+          <p className="py-8 text-center text-sm text-[#506984]">
+            Belum ada catatan untuk jenis peristiwa ini.
+          </p>
         ) : (
-          <ol className="mt-4 space-y-3">
-            {filteredEntries.map((entry) => {
-              const meta = getAuditEventMeta(entry.eventType)
+          <ol className="mt-3">
+            {entries.map((entry) => {
+              const meta = eventMeta(entry.eventType)
+              const Icon = meta.icon
+              const subject = subjectOf(parsePayload(entry.payloadJson))
               return (
                 <li
                   key={entry._id}
-                  className="rounded-xl border border-border bg-background p-4 text-xs"
+                  className="relative before:absolute before:top-0 before:bottom-0 before:left-[1.125rem] before:w-px before:bg-[#d6e6f5] first:before:top-1/2 last:before:bottom-1/2"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="tabular-data rounded-md bg-primary px-2 py-0.5 font-mono text-[11px] font-bold text-primary-foreground">
-                        #{entry.sequenceNumber}
-                      </span>
-                      <SemanticBadge tone={meta.tone}>
-                        <span>{meta.label}</span>
-                      </SemanticBadge>
-                      <span className="rounded-md border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                        {getActorRoleLabel(entry.actorRole)}
-                      </span>
-                    </div>
-                    <span className="tabular-data text-[11px] text-muted-foreground">
-                      {formatWib(entry.createdAt)}
+                  <button
+                    type="button"
+                    onClick={() => setInspectedId(entry._id)}
+                    className="relative flex w-full items-center gap-3 rounded-xl py-2.5 text-left hover:bg-[#f5faff]"
+                  >
+                    <span
+                      className={cn(
+                        'relative grid size-9 shrink-0 place-items-center rounded-xl',
+                        meta.tone,
+                      )}
+                    >
+                      <Icon className="size-[1.125rem]" aria-hidden="true" />
                     </span>
-                  </div>
-
-                  <p className="mt-2 text-sm font-medium text-primary">
-                    {summarizeAuditPayload(entry.payloadJson)}
-                  </p>
-
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
-                      <span className="tabular-data inline-flex items-center gap-1">
-                        <Link2 className="h-3 w-3 text-safe" />
-                        <span>prev: {entry.prevHash.slice(0, 14)}…</span>
-                      </span>
-                      <span className="tabular-data text-primary">
-                        sha256: {entry.sha256Hash.slice(0, 24)}…
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyEntryHash(entry._id, entry.sha256Hash)}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-primary hover:bg-secondary"
-                      >
-                        {copiedEntryId === entry._id ? (
-                          <Check className="h-3 w-3 text-safe" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
-                        <span>{copiedEntryId === entry._id ? 'Disalin' : 'Salin Hash'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setInspectedEntryId(entry._id)}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-primary hover:bg-secondary"
-                      >
-                        <Code2 className="h-3 w-3 text-safe" />
-                        <span>Detail catatan</span>
-                      </button>
-                    </div>
-                  </div>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold">{meta.label}</span>
+                      <span className="block truncate text-xs text-[#506984]">{subject}</span>
+                    </span>
+                    <span className="tabular-nums shrink-0 text-xs font-bold text-[#506984]">
+                      {formatWibTime(entry.createdAt)}
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-[#506984]" aria-hidden="true" />
+                  </button>
                 </li>
               )
             })}
@@ -460,79 +251,177 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
         )}
       </section>
 
-      <IncidentDossierModal
-        batchId={dossierModalBatchId}
-        onClose={() => setDossierModalBatchId(null)}
-      />
+      <section
+        aria-label="Integritas rantai audit"
+        className="portal-panel order-1 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 p-4 lg:order-none lg:block lg:p-5 lg:text-center"
+      >
+        <img
+          src="/illustrations/pengawas-audit-shield.svg"
+          width={121}
+          height={115}
+          alt=""
+          className={cn('h-auto w-12 lg:mx-auto lg:w-[7.5rem]', !chainValid && 'grayscale')}
+        />
+        <div role="status">
+          <h2 className={cn('font-extrabold lg:mt-3 lg:text-xl', !chainValid && 'text-[#bb3535]')}>
+            {chainValid ? 'Rantai audit terverifikasi' : 'Ada catatan yang perlu diperiksa'}
+          </h2>
+          <p className="mt-0.5 text-xs text-[#506984] lg:mt-1.5 lg:text-sm">
+            {chainValid
+              ? `${auditData.checkedCount} catatan sesuai dan berurutan.`
+              : (recheck?.reason ?? auditData.reason ?? 'Checksum SHA-256 tidak konsisten.')}
+          </p>
+          {recheck && (
+            <p className="mt-1 text-xs font-bold text-[#147a55]">
+              Diperiksa ulang di perangkat ini pukul {formatWibTime(recheck.at)}.
+            </p>
+          )}
+        </div>
+        <TouchButton
+          type="button"
+          variant="secondary"
+          className="col-span-2 mt-3 w-full lg:mt-6"
+          onClick={handleRecheck}
+        >
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          Verifikasi ulang
+        </TouchButton>
+      </section>
+
+      <section aria-label="Laporan insiden" className="portal-panel order-3 p-4 lg:order-none lg:p-5">
+        <h2 className="text-lg font-extrabold tracking-tight lg:text-xl">Laporan insiden</h2>
+        {!activeBatch ? (
+          <p className="mt-2 text-sm text-[#506984]">Belum ada pengiriman untuk dilaporkan.</p>
+        ) : (
+          <>
+            <p className="mt-1 text-sm font-bold text-[#506984]">{activeBatch.kitchen.name}</p>
+            <label htmlFor="dossier-batch" className="mt-4 block text-xs font-bold text-[#506984]">
+              Pengiriman
+            </label>
+            <div className="public-select relative mt-1.5">
+              <Package
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#506984] max-sm:hidden"
+                aria-hidden="true"
+              />
+              <select
+                id="dossier-batch"
+                value={activeBatch.batchId}
+                onChange={(e) => setSelectedBatchId(e.target.value as Id<'foodBatches'>)}
+                className="w-full text-sm font-bold max-sm:!pl-3.5"
+              >
+                {batches?.map((batch) => (
+                  <option key={batch.batchId} value={batch.batchId}>
+                    {batch.batchCode} · {formatWibDate(batch.cookingFinishedAt)}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2"
+                aria-hidden="true"
+              />
+            </div>
+            <TouchButton
+              type="button"
+              className="mt-4 w-full"
+              onClick={() => setDossierBatchId(activeBatch.batchId)}
+            >
+              <FileText className="h-4 w-4" aria-hidden="true" />
+              Pratinjau laporan PDF
+            </TouchButton>
+          </>
+        )}
+      </section>
+
+      <IncidentDossierModal batchId={dossierBatchId} onClose={() => setDossierBatchId(null)} />
 
       <ModalDrawer
-        open={inspectedEntry !== null}
+        open={inspected !== null}
         onOpenChange={(open) => {
-          if (!open) setInspectedEntryId(null)
+          if (!open) setInspectedId(null)
         }}
-        title={
-          inspectedEntry
-            ? `Detail Entri Audit #${inspectedEntry.sequenceNumber}`
-            : 'Detail Entri Audit'
-        }
-        description={
-          inspectedEntry
-            ? `${getAuditEventMeta(inspectedEntry.eventType).label} · ${getActorRoleLabel(inspectedEntry.actorRole)} · ${formatWib(inspectedEntry.createdAt)}`
-            : undefined
-        }
-        className="sm:max-w-2xl"
+        headerIcon={<History className="size-5" aria-hidden="true" />}
+        title={inspected ? `Detail audit #${inspected.sequenceNumber}` : 'Detail audit'}
       >
-        {inspectedEntry && (
-          <div className="space-y-4 text-xs">
-            <dl className="grid gap-3 rounded-xl border border-border bg-background p-3.5 sm:grid-cols-2">
-              <div>
-                <dt className="text-muted-foreground">Jenis Entitas</dt>
-                <dd className="tabular-data mt-0.5 font-mono font-bold text-primary">
-                  {inspectedEntry.entityType}
-                </dd>
+        {inspected && inspectedMeta && (
+          <div className="text-sm">
+            <div
+              className={cn(
+                'flex items-center justify-between gap-3 rounded-xl px-4 py-3',
+                inspectedMeta.tone,
+              )}
+            >
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 font-bold">
+                  <inspectedMeta.icon className="size-4 shrink-0" aria-hidden="true" />
+                  {inspectedMeta.label}
+                </p>
+                <p className="pl-6 text-xs font-bold text-curvis-ink">
+                  {subjectOf(inspectedPayload)}
+                </p>
               </div>
-              <div>
-                <dt className="text-muted-foreground">ID Entitas</dt>
-                <dd className="tabular-data mt-0.5 break-all font-mono font-semibold text-primary">
-                  {inspectedEntry.entityId}
-                </dd>
-              </div>
-              <div className="sm:col-span-2">
-                <dt className="text-muted-foreground">Previous Hash (Tautan Sebelumnya)</dt>
-                <dd className="tabular-data mt-0.5 break-all font-mono text-[11px] text-muted-foreground">
-                  {inspectedEntry.prevHash}
-                </dd>
-              </div>
-              <div className="sm:col-span-2">
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-muted-foreground">SHA-256 Hash Entri Ini</dt>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleCopyEntryHash(inspectedEntry._id, inspectedEntry.sha256Hash)
-                    }
-                    className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-primary hover:bg-secondary"
-                  >
-                    {copiedEntryId === inspectedEntry._id ? (
-                      <Check className="h-3 w-3 text-safe" />
-                    ) : (
-                      <Copy className="h-3 w-3" />
-                    )}
-                    <span>{copiedEntryId === inspectedEntry._id ? 'Disalin' : 'Salin Hash'}</span>
-                  </button>
+              <span className="tabular-nums shrink-0 text-xs font-bold">
+                {formatWibTime(inspected.createdAt)}
+              </span>
+            </div>
+
+            <dl className="mt-3 space-y-2.5 text-xs">
+              {[
+                ['Waktu', formatWibDate(inspected.createdAt)],
+                ['Pelaksana', getActorRoleLabel(inspected.actorRole)],
+                ['Pengiriman', String(inspectedPayload.batchCode ?? '—')],
+              ].map(([term, value]) => (
+                <div key={term} className="flex justify-between gap-3">
+                  <dt className="text-[#506984]">{term}</dt>
+                  <dd className="text-right font-bold">{value}</dd>
                 </div>
-                <dd className="tabular-data mt-0.5 break-all font-mono text-[11px] font-bold text-safe">
-                  {inspectedEntry.sha256Hash}
-                </dd>
-              </div>
+              ))}
             </dl>
 
-            <div>
-              <p className="font-bold text-primary">Payload Kanonis (JSON)</p>
-              <pre className="tabular-data mt-1.5 max-h-64 overflow-auto rounded-xl border border-border bg-background p-3.5 font-mono text-[11px] leading-relaxed text-foreground">
-                {inspectedPayloadPretty}
+            {[
+              ['Hash sebelumnya', inspected.prevHash],
+              ['Hash entri ini · SHA-256', inspected.sha256Hash],
+            ].map(([label, hash]) => (
+              <div key={label} className="mt-3">
+                <p className="text-xs font-bold">{label}</p>
+                <p className="tabular-data mt-1.5 rounded-xl bg-[#f2f8fe] px-3 py-2.5 text-[11px] break-all">
+                  {hash}
+                </p>
+              </div>
+            ))}
+
+            <details className="group mt-4 border-t border-[#e4eff8]">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 text-xs font-bold [&::-webkit-details-marker]:hidden">
+                <FileText className="size-4 text-[#216fc5]" aria-hidden="true" />
+                Data asli (JSON)
+                <ChevronDown
+                  className="ml-auto size-4 transition group-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </summary>
+              <div className="flex justify-between gap-3 pb-2 text-xs">
+                <span className="text-[#506984]">Entitas</span>
+                <span className="font-bold">
+                  {ENTITY_LABELS[inspected.entityType] ?? inspected.entityType}
+                </span>
+              </div>
+              <pre className="tabular-data mb-3 max-h-56 overflow-auto rounded-xl bg-[#f2f8fe] p-3 text-[11px] leading-relaxed">
+                {JSON.stringify(inspectedPayload, null, 2)}
               </pre>
-            </div>
+            </details>
+
+            <TouchButton
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={() => void handleCopy(inspected.sha256Hash)}
+            >
+              {copied ? (
+                <Check className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Copy className="h-4 w-4" aria-hidden="true" />
+              )}
+              {copied ? 'Hash disalin' : 'Salin hash entri'}
+            </TouchButton>
           </div>
         )}
       </ModalDrawer>
