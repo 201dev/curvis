@@ -35,10 +35,6 @@
   0%, 100% { transform: rotate(-4.5deg); }
   50% { transform: rotate(5.8deg); }
 }
-@keyframes vicoEyeBlink {
-  0%, 88%, 96%, 100% { transform: scaleY(1); }
-  92% { transform: scaleY(0.08); }
-}
 .vico-body { animation: kokiBodyIdle 3.8s ease-in-out infinite; }
 .vico-head { animation: kokiHeadBob 3.8s ease-in-out infinite; }
 .vico-chef-hat { animation: kokiHatFollow 3.8s ease-in-out infinite -0.35s; }
@@ -46,10 +42,13 @@
 .vico-wave-lines { animation: kokiWaveLines 2.6s ease-in-out infinite; }
 .vico-tray-rig { animation: kokiTrayLift 3.8s ease-in-out infinite -0.4s; }
 .vico-tail { animation: vicoTailWag 2.4s ease-in-out infinite; }
-.vico-eye { animation: vicoEyeBlink 4.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes vicoEyelidUpperBlink { 0%, 86%, 97%, 100% { transform: translateY(-72px); } 90.8%, 92.6% { transform: translateY(0); } }
+@keyframes vicoEyelidLowerBlink { 0%, 88.8%, 95%, 100% { transform: translateY(34px); } 90.8%, 92.6% { transform: translateY(0); } }
+.vico-eyelid-upper { transform: translateY(-72px); animation: vicoEyelidUpperBlink 4.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.vico-eyelid-lower { transform: translateY(34px); animation: vicoEyelidLowerBlink 4.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 @media (prefers-reduced-motion: reduce) {
   .vico-body, .vico-head, .vico-chef-hat, .vico-wave-arm,
-  .vico-wave-lines, .vico-tray-rig, .vico-tail, .vico-eye {
+  .vico-wave-lines, .vico-tray-rig, .vico-tail, .vico-eyelid-upper, .vico-eyelid-lower {
     animation: none;
     opacity: 1;
   }
@@ -358,6 +357,11 @@
                           </g>
                         </g>
                       </g>
+<clipPath id="lid-clip-0"><ellipse cx="351.4" cy="400.9" rx="38.0" ry="40.0" /></clipPath>
+<g clip-path="url(#lid-clip-0)"><g transform="translate(351.4 402.4)">
+<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#3F8AD9" /></g>
+<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#3F8AD9" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#152F52" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
+</g></g>
                       <g transform="translate(467.6 396.4)">
                         <g class="vico-eye">
                           <g transform="translate(-467.6 -396.4)">
@@ -365,6 +369,11 @@
                           </g>
                         </g>
                       </g>
+<clipPath id="lid-clip-1"><ellipse cx="472.35" cy="394.5" rx="36.25" ry="40.1" /></clipPath>
+<g clip-path="url(#lid-clip-1)"><g transform="translate(472.35 396)">
+<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#3F8AD9" /></g>
+<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#3F8AD9" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#152F52" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
+</g></g>
                       <path id="Vector_175" d="M411.599 426.6C416.217 426.049 423.981 426.316 428.189 428.446C436.051 432.428 430.62 443.412 425.413 447.452C422.293 449.871 420.275 450.937 416.441 451.907C412.19 452.498 407.172 451.3 403.915 448.568C389.21 436.241 395.768 428.529 411.599 426.6Z" fill="#152F53" />
                       <path id="Vector_176" d="M303.765 444.018C309.487 443.342 317.381 444.523 322.121 447.971C329.827 453.575 326.45 461.599 318.833 465.143C314.77 467.033 311.883 467.756 307.388 468.283C301.514 468.977 294.009 468.107 288.924 464.747C284.227 461.642 282.515 456.009 286.394 451.427C290.611 446.447 297.512 444.706 303.765 444.018Z" fill="#F4777A" />
                       <path id="Vector_177" d="M513.571 432.076C536.688 428.648 548.143 450.048 519.705 454.811C513.309 455.431 506.528 454.915 501.065 451.248C495.498 447.51 495.221 441.041 500.497 436.93C504.386 433.9 508.785 432.739 513.571 432.076Z" fill="#F4777A" />
