@@ -50,3 +50,29 @@ export function getEffectiveSlhsStatus(
   }
   return status
 }
+
+export function countIklScore(checklist: IklChecklist): number {
+  return (
+    (checklist.kitchenHygiene ? 1 : 0) +
+    (checklist.rawCookedSeparation ? 1 : 0) +
+    (checklist.tempControlReady ? 1 : 0) +
+    (checklist.cleanWaterVerified ? 1 : 0) +
+    (checklist.handlerCertified ? 1 : 0)
+  )
+}
+
+const WIB_DATE_INPUT_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+export function epochMsToWibDateInput(epochMs: number): string {
+  return WIB_DATE_INPUT_FORMATTER.format(new Date(epochMs))
+}
+
+export function dateInputToEndOfDayWibMs(dateStr: string): number {
+  const parsed = Date.parse(`${dateStr}T23:59:59.000+07:00`)
+  return Number.isFinite(parsed) ? parsed : Date.now()
+}

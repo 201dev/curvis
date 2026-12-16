@@ -1,8 +1,9 @@
 import { ConvexError, v } from 'convex/values'
+import { HOUR, RateLimiter } from '@convex-dev/rate-limiter'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
 import { isMetadataFreeWebp } from '../src/lib/safeWebp'
-import { internal } from './_generated/api'
+import { components, internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import { action, internalMutation, internalQuery, mutation, type MutationCtx, type QueryCtx } from './_generated/server'
 import { requireAuth } from './lib/guards'
@@ -11,6 +12,10 @@ import { recordAuditEvent } from './lib/audit'
 const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/webp', 'image/jpeg', 'image/png'])
 const MAX_STORED_IMAGE_BYTES = 1_048_576 // 1 MiB server ceiling (client targets <=300 KB WebP)
 const SHA256_HEX_PATTERN = /^[0-9a-f]{64}$/
+
+const mediaLimiter = new RateLimiter(components.rateLimiter, {
+  uploadUrl: { kind: 'token bucket', rate: 30, period: HOUR, capacity: 30 },
+})
 
 export async function validateStoredPhoto(
   ctx: QueryCtx | MutationCtx,
@@ -82,7 +87,15 @@ export const generateUploadUrl = mutation({
   },
   returns: v.string(),
   handler: async (ctx, args) => {
-    await requireAuth(ctx, args.sessionToken)
+    const user = await requireAuth(ctx, args.sessionToken)
+    const { ok } = await mediaLimiter.limit(ctx, 'uploadUrl', { key: user._id })
+    if (!ok) {
+      throw new ConvexError({
+        code: 'RATE_LIMITED',
+        status: 429,
+        message: 'Terlalu banyak permintaan unggah foto. Silakan coba lagi beberapa saat lagi.',
+      })
+    }
     return await ctx.storage.generateUploadUrl()
   },
 })
@@ -136,7 +149,16 @@ export const verifyUploadedPhoto = action({
   handler: async (ctx, args) => {
     await ctx.runQuery(internal.media.authorizePhotoVerification, { sessionToken: args.sessionToken })
 
+    const cleanupRejectedBlob = async () => {
+      try {
+        await ctx.storage.delete(args.storageId)
+      } catch {
+        // Blob already absent or already removed
+      }
+    }
+
     if (!args.exifStripped) {
+      await cleanupRejectedBlob()
       throw new ConvexError({
         code: 'EXIF_NOT_STRIPPED',
         message: 'Foto wajib disanitasi untuk menghapus metadata EXIF sebelum diunggah.',
@@ -145,6 +167,7 @@ export const verifyUploadedPhoto = action({
     }
 
     if (!Number.isFinite(args.width) || args.width <= 0 || !Number.isFinite(args.height) || args.height <= 0) {
+      await cleanupRejectedBlob()
       throw new ConvexError({
         code: 'INVALID_MEDIA_DIMENSIONS',
         message: 'Dimensi foto tidak valid.',
@@ -152,13 +175,24 @@ export const verifyUploadedPhoto = action({
       })
     }
 
-    const clientSha256 = assertValidSha256Hex(args.clientSha256, 'foto')
+    let clientSha256: string
+    try {
+      clientSha256 = assertValidSha256Hex(args.clientSha256, 'foto')
+    } catch (error) {
+      await cleanupRejectedBlob()
+      throw error
+    }
+
     const blob = await ctx.storage.get(args.storageId)
     if (!blob || blob.size <= 0 || blob.size > MAX_STORED_IMAGE_BYTES) {
+      if (blob) {
+        await cleanupRejectedBlob()
+      }
       throw new ConvexError({ code: 'MEDIA_TOO_LARGE', status: 400, message: 'Foto tidak tersedia atau melebihi batas ukuran.' })
     }
     const bytes = new Uint8Array(await blob.arrayBuffer())
     if (!isMetadataFreeWebp(bytes) || bytesToHex(sha256(bytes)) !== clientSha256) {
+      await cleanupRejectedBlob()
       throw new ConvexError({ code: 'INVALID_MEDIA', status: 400, message: 'Foto tidak lolos pemeriksaan privasi. Silakan unggah ulang.' })
     }
     await ctx.runMutation(internal.media.saveVerifiedPhoto, { sessionToken: args.sessionToken, storageId: args.storageId, sha256: clientSha256 })

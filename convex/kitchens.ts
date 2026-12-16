@@ -1,4 +1,5 @@
 import { ConvexError, v } from 'convex/values'
+import { countIklScore, getEffectiveSlhsStatus } from '../src/lib/slhs'
 import type { Doc } from './_generated/dataModel'
 import { mutation, query, type QueryCtx } from './_generated/server'
 import { recordAuditEvent } from './lib/audit'
@@ -65,16 +66,6 @@ const slhsAuditEntryValidator = v.object({
   createdAt: v.number(),
 })
 
-function countIklScore(checklist: Doc<'sppgKitchens'>['iklChecklist']): number {
-  return [
-    checklist.kitchenHygiene,
-    checklist.rawCookedSeparation,
-    checklist.tempControlReady,
-    checklist.cleanWaterVerified,
-    checklist.handlerCertified,
-  ].filter(Boolean).length
-}
-
 function parseSlhsAuditPayload(payloadJson: string): {
   reason: string | null
   previousStatus: string | null
@@ -125,18 +116,18 @@ export const listKitchens = query({
   },
   returns: v.array(kitchenListItemValidator),
   handler: async (ctx, args) => {
+    const now = Date.now()
     const statusFilter = args.slhsStatus
+    const allRows = await ctx.db
+      .query('sppgKitchens')
+      .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', args.isSandbox))
+      .take(500)
+
     const rows = statusFilter
-      ? await ctx.db
-          .query('sppgKitchens')
-          .withIndex('by_sandbox_status', (q) =>
-            q.eq('isSandbox', args.isSandbox).eq('slhsStatus', statusFilter),
-          )
-          .take(100)
-      : await ctx.db
-          .query('sppgKitchens')
-          .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', args.isSandbox))
-          .take(100)
+      ? allRows.filter(
+          (k) => getEffectiveSlhsStatus(k.slhsStatus, k.slhsExpiresAt, now) === statusFilter,
+        )
+      : allRows
 
     const districtNeedle = args.district?.trim().toLowerCase()
     const filtered = districtNeedle
@@ -160,7 +151,7 @@ export const listKitchens = query({
         district: kitchen.district,
         lat: kitchen.lat,
         lng: kitchen.lng,
-        slhsStatus: kitchen.slhsStatus,
+        slhsStatus: getEffectiveSlhsStatus(kitchen.slhsStatus, kitchen.slhsExpiresAt, now),
         slhsNumber: kitchen.slhsNumber,
         slhsExpiresAt: kitchen.slhsExpiresAt,
         dailyCapacity: kitchen.dailyCapacity,

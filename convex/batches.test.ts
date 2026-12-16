@@ -89,11 +89,12 @@ describe('S1-E4 F2 Batch Passport Generator, BGN Budget, Sample Bank & HACCP Sch
     await verifyTestPhoto(t, sppg01.sessionToken, validSampleId)
     const oversizedId = await storeTestBlob(t, 1_100_000, 'image/webp')
 
-    // Verify media metadata & EXIF-strip guard
+    // Verify media metadata & EXIF-strip guard (rejected blob is deleted from storage)
+    const unstrippedId = await storeTestBlob(t, 2048, 'image/webp')
     await expectConvexErrorCode(
       t.action(api.media.verifyUploadedPhoto, {
         sessionToken: sppg01.sessionToken,
-        storageId: validRefId,
+        storageId: unstrippedId,
         clientSha256: VALID_SHA256,
         exifStripped: false,
         width: 1280,
@@ -303,5 +304,119 @@ describe('S1-E4 F2 Batch Passport Generator, BGN Budget, Sample Bank & HACCP Sch
       })),
     )
     expect(verification.valid).toBe(true)
+  })
+
+  it('masks LOCAL_HOLD deliveryStatus and ANOMALY precheck for public QR scans, uses >=64-bit QR tokens, and purges expired nonces', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+
+    const sppg01 = await t.action(api.auth.login, {
+      email: 'sppg01@curvis.sim',
+      password: 'curvis-sppg01-demo',
+      expectedRole: 'sppg_operator',
+    })
+    const regulator = await t.action(api.auth.login, {
+      email: 'auditor@curvis.sim',
+      password: 'curvis-auditor-demo-2026',
+      expectedRole: 'regulator_auditor',
+    })
+
+    // Seed active batch and mark 1 delivery as ANOMALY_REPORTED + LOCAL_HOLD
+    const activeBatch = await t.run(async (ctx) =>
+      ctx.db
+        .query('foodBatches')
+        .withIndex('by_code', (q) => q.eq('batchCode', 'B-SMG-01-ACTIVE'))
+        .unique(),
+    )
+    expect(activeBatch).not.toBeNull()
+
+    const firstDelivery = await t.run(async (ctx) =>
+      ctx.db
+        .query('batchDeliveries')
+        .withIndex('by_batch', (q) => q.eq('batchId', activeBatch!._id))
+        .first(),
+    )
+    expect(firstDelivery).not.toBeNull()
+
+    await t.run(async (ctx) => {
+      await ctx.db.patch(activeBatch!._id, { status: 'LOCAL_HOLD', anomalySchoolCount: 1 })
+      await ctx.db.patch(firstDelivery!._id, { deliveryStatus: 'ANOMALY_REPORTED' })
+      await ctx.db.insert('schoolPrechecks', {
+        deliveryId: firstDelivery!._id,
+        batchId: activeBatch!._id,
+        kitchenId: activeBatch!.kitchenId,
+        schoolId: firstDelivery!.schoolId,
+        mode: 'PASSPORT',
+        safetyChecks: {
+          withinTimeWindow: true,
+          containerIntactClean: true,
+          colorNormal: false,
+          odorFresh: false,
+          textureCookedNormal: true,
+          tasteCheckPassed: false,
+        },
+        pciBreakdown: {
+          animalProtein: 'FULL',
+          staple: 'FULL',
+          vegetable: 'FULL',
+          plantProtein: 'FULL',
+          fruit: 'FULL',
+          menuMatchesPlan: true,
+          quotaAndLabelComplete: true,
+        },
+        pciScore: 100,
+        decision: 'ANOMALY',
+        reportType: 'ORGANOLEPTIC',
+        sampleSecured: true,
+        legalAttestedAt: Date.now(),
+        checkedAt: Date.now(),
+        isSandbox: false,
+      })
+    })
+
+    // Public caller without sessionToken must NOT see ANOMALY_REPORTED or ANOMALY precheck
+    const publicScan = await t.query(api.batches.getBatchByQrToken, {
+      qrToken: firstDelivery!.qrToken,
+    })
+    expect(publicScan).not.toBeNull()
+    expect(publicScan!.batch.status).toBe('SEALED_SAFE')
+    expect(publicScan!.batch.anomalySchoolCount).toBe(0)
+    expect(publicScan!.delivery.deliveryStatus).toBe('IN_TRANSIT')
+    expect(publicScan!.existingPrecheck).toBeNull()
+
+    // Regulator still sees real internal status
+    const regulatorScan = await t.query(api.batches.getBatchByQrToken, {
+      qrToken: firstDelivery!.qrToken,
+      sessionToken: regulator.sessionToken,
+    })
+    expect(regulatorScan!.batch.status).toBe('LOCAL_HOLD')
+    expect(regulatorScan!.delivery.deliveryStatus).toBe('ANOMALY_REPORTED')
+    expect(regulatorScan!.existingPrecheck?.decision).toBe('ANOMALY')
+
+    // Nonce purge deletes only expired nonces and keeps active ones
+    const activeNonce = await t.mutation(api.batches.issueBatchNonce, {
+      sessionToken: sppg01.sessionToken,
+      kitchenId: activeBatch!.kitchenId,
+    })
+    await t.run(async (ctx) => {
+      await ctx.db.insert('batchNonces', {
+        kitchenId: activeBatch!.kitchenId,
+        nonce: '9999',
+        expiresAt: Date.now() - 10_000,
+        isSandbox: false,
+      })
+    })
+    const purged = await t.mutation(internal.batches.purgeExpiredNonces, {})
+    expect(purged).toBe(1)
+    const remainingActive = await t.run(async (ctx) =>
+      ctx.db
+        .query('batchNonces')
+        .withIndex('by_kitchen_nonce', (q) =>
+          q.eq('kitchenId', activeBatch!.kitchenId).eq('nonce', activeNonce.nonce),
+        )
+        .first(),
+    )
+    expect(remainingActive).not.toBeNull()
   })
 })

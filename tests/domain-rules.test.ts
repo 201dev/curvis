@@ -24,9 +24,20 @@ import {
 import { getAuditEventMeta, summarizeAuditPayload } from '../src/lib/auditFormat'
 import { getPublicComparison } from '../src/lib/publicComparison'
 import {
+  countIklScore,
+  dateInputToEndOfDayWibMs,
+  epochMsToWibDateInput,
+  getEffectiveSlhsStatus,
+} from '../src/lib/slhs'
+import {
+  clearOfflinePrecheckQueue,
   enqueueOfflinePrecheck,
+  flushOfflinePrecheckQueue,
   loadOfflinePrecheckQueue,
+  MAX_OFFLINE_PRECHECK_QUEUE,
+  OFFLINE_PRECHECK_OUTBOX_KEY,
   removeOfflinePrecheck,
+  type QueuedPrecheckItem,
   type StorageLike,
 } from '../src/lib/offlinePrecheckQueue'
 
@@ -360,5 +371,147 @@ describe('Offline Pre-Check Outbox Queue (Issue #21)', () => {
     const remaining = removeOfflinePrecheck('q2', memoryStorage)
     expect(remaining).toHaveLength(0)
     expect(loadOfflinePrecheckQueue(memoryStorage)).toHaveLength(0)
+  })
+
+  test('handles corrupted JSON, queue cap, permanent error skip, and transient error pause', async () => {
+    const store = new Map<string, string>()
+    const memoryStorage: StorageLike = {
+      getItem: (key) => store.get(key) ?? null,
+      setItem: (key, value) => {
+        store.set(key, value)
+      },
+    }
+
+    // Corrupted JSON gracefully returns empty queue
+    store.set(OFFLINE_PRECHECK_OUTBOX_KEY, '{invalid-json')
+    expect(loadOfflinePrecheckQueue(memoryStorage)).toEqual([])
+
+    const makeItem = (id: string, deliveryId?: string): QueuedPrecheckItem => ({
+      id,
+      queuedAt: 1000,
+      draftKey: `draft:${id}`,
+      mode: deliveryId ? 'PASSPORT' : 'UNILATERAL',
+      deliveryId,
+      safetyChecks: {
+        withinTimeWindow: true,
+        containerIntactClean: true,
+        colorNormal: true,
+        odorFresh: true,
+        textureCookedNormal: true,
+        tasteCheckPassed: true,
+      },
+      pciBreakdown: DEFAULT_PCI_INPUT,
+      decision: 'PASS',
+      reportType: 'ORGANOLEPTIC',
+      sampleSecured: false,
+      legalAttested: true,
+    })
+
+    // Queue cap keeps newest MAX_OFFLINE_PRECHECK_QUEUE items
+    for (let i = 0; i < MAX_OFFLINE_PRECHECK_QUEUE + 5; i += 1) {
+      enqueueOfflinePrecheck(makeItem(`cap-${i}`), memoryStorage)
+    }
+    const capped = loadOfflinePrecheckQueue(memoryStorage)
+    expect(capped).toHaveLength(MAX_OFFLINE_PRECHECK_QUEUE)
+    expect(capped[0]!.id).toBe('cap-5')
+
+    clearOfflinePrecheckQueue(memoryStorage)
+    expect(loadOfflinePrecheckQueue(memoryStorage)).toHaveLength(0)
+
+    // Permanent 4xx error on first item drops it and continues to sync second item
+    enqueueOfflinePrecheck(makeItem('stuck-dup', 'del-1'), memoryStorage)
+    enqueueOfflinePrecheck(makeItem('valid-next', 'del-2'), memoryStorage)
+    enqueueOfflinePrecheck(makeItem('after-transient', 'del-3'), memoryStorage)
+
+    const result = await flushOfflinePrecheckQueue(
+      async (item) => {
+        if (item.id === 'stuck-dup') {
+          throw { code: 'DUPLICATE_PRECHECK', status: 409, message: 'Sudah dikirim guru lain.' }
+        }
+        if (item.id === 'after-transient') {
+          throw { code: 'CLIENT_ERROR', message: 'Koneksi terputus.' }
+        }
+        return { ok: true }
+      },
+      {
+        storage: memoryStorage,
+        classifyError: (err) => err as { code?: string; status?: number; message: string },
+      },
+    )
+
+    expect(result.droppedItems).toHaveLength(1)
+    expect(result.droppedItems[0]!.item.id).toBe('stuck-dup')
+    expect(result.syncedCount).toBe(1)
+    expect(result.stoppedByTransientError).toBe('Koneksi terputus.')
+    expect(result.remaining.map((i) => i.id)).toEqual(['after-transient'])
+  })
+})
+
+describe('SLHS WIB date round-trip & IKL helpers', () => {
+  test('round-trips WIB date inputs across 00:00–06:59 and 17:00–23:59 WIB without 1-day drift', () => {
+    const targetDate = '2026-12-20'
+    const endOfDayWib = dateInputToEndOfDayWibMs(targetDate)
+    expect(epochMsToWibDateInput(endOfDayWib)).toBe(targetDate)
+
+    // Early morning WIB (00:30 WIB = 17:30 UTC previous day) must still format to 2026-12-20
+    const earlyMorningWib = Date.parse('2026-12-20T00:30:00.000+07:00')
+    expect(epochMsToWibDateInput(earlyMorningWib)).toBe(targetDate)
+
+    // Late evening WIB (23:45 WIB = 16:45 UTC same day) must format to 2026-12-20
+    const lateEveningWib = Date.parse('2026-12-20T23:45:00.000+07:00')
+    expect(epochMsToWibDateInput(lateEveningWib)).toBe(targetDate)
+
+    expect(getEffectiveSlhsStatus('VALID', Date.now() - 1000, Date.now())).toBe('EXPIRED')
+    expect(
+      countIklScore({
+        kitchenHygiene: true,
+        rawCookedSeparation: true,
+        tempControlReady: false,
+        cleanWaterVerified: true,
+        handlerCertified: false,
+      }),
+    ).toBe(3)
+  })
+})
+
+describe('QR token & audit event formatting edge cases', () => {
+  test('extracts tokens from full URLs, query strings, encoded paths, raw tokens, and empty input', () => {
+    expect(extractQrToken('https://curvis.id/scan/CURVIS-0011-AABBCCDD11223344?ref=qr#top')).toBe(
+      'CURVIS-0011-AABBCCDD11223344',
+    )
+    expect(extractQrToken('/scan/CURVIS%2D0011%2DAABB')).toBe('CURVIS-0011-AABB')
+    expect(extractQrToken('  CURVIS-0011-AABB  ')).toBe('CURVIS-0011-AABB')
+    expect(extractQrToken('   ')).toBe('')
+  })
+
+  test('maps PHOTO_VERIFIED and PUBLIC_REPORT_UPDATED to Indonesian audit labels', () => {
+    expect(getAuditEventMeta('PHOTO_VERIFIED').label).not.toBe('PHOTO_VERIFIED')
+    expect(getAuditEventMeta('PUBLIC_REPORT_UPDATED').label).not.toBe('PUBLIC_REPORT_UPDATED')
+  })
+
+  test('verifies bounded audit chain tail using expectedStartPrevHash anchor', () => {
+    const mk = (prevHash: string, idx: number): AuditChainRecord => {
+      const fields = {
+        prevHash,
+        eventType: 'BATCH_SEALED',
+        entityType: 'foodBatches',
+        entityId: `b-${idx}`,
+        actorRole: 'sppg_operator',
+        payloadCanonical: canonicalizePayload({ idx }),
+        createdAt: 1000 + idx,
+      }
+      return { ...fields, sha256Hash: computeAuditHash(fields) }
+    }
+    const e1 = mk(GENESIS_PREV_HASH, 1)
+    const e2 = mk(e1.sha256Hash, 2)
+    const e3 = mk(e2.sha256Hash, 3)
+
+    expect(verifyAuditChain([e2, e3], e1.sha256Hash)).toEqual({
+      valid: true,
+      checkedCount: 2,
+      brokenIndex: null,
+      reason: null,
+    })
+    expect(verifyAuditChain([e2, e3], GENESIS_PREV_HASH).valid).toBe(false)
   })
 })

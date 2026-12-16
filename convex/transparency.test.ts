@@ -305,4 +305,30 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     expect(auditRows.some((r) => r.eventType === 'PUBLIC_REPORT_SUBMITTED')).toBe(true)
     expect(auditRows.some((r) => r.eventType === 'SPPG_CLARIFIED')).toBe(true)
   })
+
+  it('excludes expired VALID kitchens from validSlhsCount and VALID filter on getPublicBoard', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+
+    const before = await t.query(api.transparency.getPublicBoard, { isSandbox: false })
+    const sppg01 = before.kitchens.find((k) => k.kitchenCode === 'SPPG-SMG-01')!
+
+    await t.run(async (ctx) => {
+      await ctx.db.patch(sppg01._id, {
+        slhsStatus: 'VALID',
+        slhsExpiresAt: Date.now() - 60_000,
+      })
+    })
+
+    const after = await t.query(api.transparency.getPublicBoard, { isSandbox: false })
+    expect(after.summary.validSlhsCount).toBe(before.summary.validSlhsCount - 1)
+    expect(after.kitchens.find((k) => k._id === sppg01._id)?.slhsStatus).toBe('EXPIRED')
+
+    const validFiltered = await t.query(api.transparency.getPublicBoard, {
+      isSandbox: false,
+      slhsStatus: 'VALID',
+    })
+    expect(validFiltered.kitchens.some((k) => k._id === sppg01._id)).toBe(false)
+  })
 })

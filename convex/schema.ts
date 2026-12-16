@@ -56,7 +56,8 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index('by_token_hash', ['tokenHash'])
-    .index('by_user', ['userId']),
+    .index('by_user', ['userId'])
+    .index('by_expires_at', ['expiresAt']),
 
   verifiedPhotos: defineTable({
     storageId: v.id('_storage'),
@@ -125,7 +126,8 @@ export default defineSchema({
     isSandbox: v.boolean(),
   })
     .index('by_kitchen_nonce', ['kitchenId', 'nonce'])
-    .index('by_sandbox', ['isSandbox']),
+    .index('by_sandbox', ['isSandbox'])
+    .index('by_expires_at', ['expiresAt']),
 
   foodBatches: defineTable({
     batchCode: v.string(),

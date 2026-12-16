@@ -343,4 +343,52 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
       })
     })
   })
+
+  it('treats VALID kitchens past slhsExpiresAt as EXPIRED in listKitchens and purges expired sessions', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+
+    const kitchens = await t.query(api.kitchens.listKitchens, { isSandbox: false })
+    const sppg01 = kitchens.find((k) => k.kitchenCode === 'SPPG-SMG-01')!
+    await t.run(async (ctx) => {
+      await ctx.db.patch(sppg01._id, {
+        slhsStatus: 'VALID',
+        slhsExpiresAt: Date.now() - 60_000,
+      })
+    })
+
+    const validOnly = await t.query(api.kitchens.listKitchens, {
+      isSandbox: false,
+      slhsStatus: 'VALID',
+    })
+    expect(validOnly.some((k) => k._id === sppg01._id)).toBe(false)
+
+    const expiredOnly = await t.query(api.kitchens.listKitchens, {
+      isSandbox: false,
+      slhsStatus: 'EXPIRED',
+    })
+    const expiredMatch = expiredOnly.find((k) => k._id === sppg01._id)
+    expect(expiredMatch).toBeDefined()
+    expect(expiredMatch!.slhsStatus).toBe('EXPIRED')
+
+    // Expired sessions are purged while active sessions survive
+    const session = await t.action(api.auth.login, {
+      email: 'sppg01@curvis.sim',
+      password: 'curvis-sppg01-demo',
+    })
+    await t.run(async (ctx) => {
+      await ctx.db.insert('sessions', {
+        userId: session.user.userId,
+        tokenHash: 'expired-token-hash-test',
+        expiresAt: Date.now() - 10_000,
+        createdAt: Date.now() - 20_000,
+      })
+    })
+    const purged = await t.mutation(internal.auth.purgeExpiredSessions, {})
+    expect(purged).toBe(1)
+
+    const me = await t.query(api.auth.currentUser, { sessionToken: session.sessionToken })
+    expect(me?.userId).toBe(session.user.userId)
+  })
 })

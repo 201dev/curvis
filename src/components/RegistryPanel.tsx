@@ -21,7 +21,14 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { getConvexErrorMessage } from '@/app/authContext'
 import { EmptyState, ModalDrawer, SkeletonCard, TouchButton } from '@/components/ui'
-import { getEffectiveSlhsStatus, IKL_ITEMS, type IklChecklist, type SlhsStatus } from '@/lib/slhs'
+import {
+  dateInputToEndOfDayWibMs,
+  epochMsToWibDateInput,
+  getEffectiveSlhsStatus,
+  IKL_ITEMS,
+  type IklChecklist,
+  type SlhsStatus,
+} from '@/lib/slhs'
 import { cn, formatWib, formatWibDate } from '@/lib/utils'
 
 const STATUS_META: Record<SlhsStatus, { label: string; icon: LucideIcon; className: string }> = {
@@ -43,15 +50,6 @@ const IKL_LABELS: Record<keyof IklChecklist, string> = {
   tempControlReady: 'Suhu makanan matang minimal 60 °C',
   cleanWaterVerified: 'Ketersediaan air bersih',
   handlerCertified: 'Sertifikasi penjamah pangan',
-}
-
-function epochMsToDateInput(epochMs: number): string {
-  return new Date(epochMs).toISOString().slice(0, 10)
-}
-
-function dateInputToEndOfDayWibMs(dateStr: string): number {
-  const parsed = Date.parse(`${dateStr}T16:59:59.000Z`)
-  return Number.isFinite(parsed) ? parsed : Date.now()
 }
 
 function StatusPill({ status }: { status: SlhsStatus }) {
@@ -85,7 +83,7 @@ function SlhsForm({
   const updateSlhsMutation = useMutation(api.kitchens.updateSlhsStatus)
   const [status, setStatus] = useState<SlhsStatus>(kitchen.slhsStatus)
   const [slhsNumber, setSlhsNumber] = useState(kitchen.slhsNumber)
-  const [expiresDate, setExpiresDate] = useState(() => epochMsToDateInput(kitchen.slhsExpiresAt))
+  const [expiresDate, setExpiresDate] = useState(() => epochMsToWibDateInput(kitchen.slhsExpiresAt))
   const [ikl, setIkl] = useState<IklChecklist>(() => ({ ...kitchen.iklChecklist }))
   const [reason, setReason] = useState('')
   const [saving, setSaving] = useState(false)

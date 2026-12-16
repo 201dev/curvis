@@ -9,7 +9,10 @@ import {
 } from '../src/lib/hashChain'
 import { computePci } from '../src/lib/pci'
 import { computeRequiredQuorum } from '../src/lib/quorum'
+import { countIklScore } from '../src/lib/slhs'
 import { requirePartitionMatch, requireRole } from './lib/guards'
+
+const DOSSIER_AUDIT_TAIL_LIMIT = 500
 
 const auditEntryValidator = v.object({
   _id: v.id('auditLogs'),
@@ -23,22 +26,6 @@ const auditEntryValidator = v.object({
   sha256Hash: v.string(),
   createdAt: v.number(),
 })
-
-function countIklScore(checklist: {
-  kitchenHygiene: boolean
-  rawCookedSeparation: boolean
-  tempControlReady: boolean
-  cleanWaterVerified: boolean
-  handlerCertified: boolean
-}): number {
-  return [
-    checklist.kitchenHygiene,
-    checklist.rawCookedSeparation,
-    checklist.tempControlReady,
-    checklist.cleanWaterVerified,
-    checklist.handlerCertified,
-  ].filter(Boolean).length
-}
 
 /**
  * F6 SHA-256 Hash-Chain Integrity Verifier API (`Zero-PII`, read-only).
@@ -66,6 +53,7 @@ export const verifyChain = query({
       recallsOrClearances: v.number(),
       clarifications: v.number(),
       publicReports: v.number(),
+      photosVerified: v.number(),
     }),
     entries: v.array(auditEntryValidator),
     /** Full ordered chain slice (ascending) for independent client-side SHA-256 re-verification. */
@@ -104,6 +92,7 @@ export const verifyChain = query({
       recallsOrClearances: 0,
       clarifications: 0,
       publicReports: 0,
+      photosVerified: 0,
     }
 
     const mapped = rows.map((row, idx) => {
@@ -131,7 +120,11 @@ export const verifyChain = query({
           eventCounts.clarifications += 1
           break
         case 'PUBLIC_REPORT_SUBMITTED':
+        case 'PUBLIC_REPORT_UPDATED':
           eventCounts.publicReports += 1
+          break
+        case 'PHOTO_VERIFIED':
+          eventCounts.photosVerified += 1
           break
       }
 
@@ -342,13 +335,31 @@ export const getIncidentDossier = query({
         : Promise.resolve(batch.sampleBankPhotoFallbackUrl ?? null),
     ])
 
-    const allAuditRows = []
-    for await (const row of ctx.db
-      .query('auditLogs')
-      .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', batch.isSandbox))
-      .order('asc')) {
-      allAuditRows.push(row)
-    }
+    // Bounded tail verification + indexed entity lookups avoid unbounded full-table scans on auditLogs.
+    const entityAuditQueries: Array<{ entityType: string; entityId: string }> = [
+      { entityType: 'foodBatches', entityId: batch._id },
+      ...deliveries.map((d) => ({ entityType: 'batchDeliveries', entityId: d._id })),
+      ...prechecks.map((p) => ({ entityType: 'schoolPrechecks', entityId: p._id })),
+      ...recalls.map((r) => ({ entityType: 'recallEvents', entityId: r._id })),
+      ...clarifications.map((c) => ({ entityType: 'sppgClarifications', entityId: c._id })),
+    ]
+
+    const [auditTailDesc, entityAuditGroups, deliverySchools] = await Promise.all([
+      ctx.db
+        .query('auditLogs')
+        .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', batch.isSandbox))
+        .order('desc')
+        .take(DOSSIER_AUDIT_TAIL_LIMIT + 1),
+      Promise.all(
+        entityAuditQueries.map(({ entityType, entityId }) =>
+          ctx.db
+            .query('auditLogs')
+            .withIndex('by_entity', (q) => q.eq('entityType', entityType).eq('entityId', entityId))
+            .take(50),
+        ),
+      ),
+      Promise.all(deliveries.map((d) => ctx.db.get(d.schoolId))),
+    ])
 
     const precheckByDelivery = new Map(
       prechecks
@@ -360,8 +371,9 @@ export const getIncidentDossier = query({
     let totalPortionsDispatched = 0
     let securedAckSchoolsCount = 0
 
-    for (const delivery of deliveries) {
-      const school = await ctx.db.get(delivery.schoolId)
+    for (let i = 0; i < deliveries.length; i += 1) {
+      const delivery = deliveries[i]!
+      const school = deliverySchools[i] ?? null
       totalPortionsDispatched += delivery.portionCount
       if (delivery.deliveryStatus === 'SECURED_ACK') {
         securedAckSchoolsCount += 1
@@ -426,9 +438,16 @@ export const getIncidentDossier = query({
     )
     const resolvedEvent = recalls.find((r) => r.resolvedAt !== undefined)
 
-    // Verify full partition audit chain & filter entries linked to this batch
+    const hasAnchor = auditTailDesc.length > DOSSIER_AUDIT_TAIL_LIMIT
+    const expectedStartPrevHash = hasAnchor
+      ? auditTailDesc[DOSSIER_AUDIT_TAIL_LIMIT]!.sha256Hash
+      : GENESIS_PREV_HASH
+    const auditTailAsc = (
+      hasAnchor ? auditTailDesc.slice(0, DOSSIER_AUDIT_TAIL_LIMIT) : auditTailDesc
+    ).reverse()
+
     const chainCheck = verifyAuditChain(
-      allAuditRows.map((row) => ({
+      auditTailAsc.map((row) => ({
         prevHash: row.prevHash,
         eventType: row.eventType,
         entityType: row.entityType,
@@ -438,26 +457,28 @@ export const getIncidentDossier = query({
         createdAt: row.createdAt,
         sha256Hash: row.sha256Hash,
       })),
+      expectedStartPrevHash,
     )
 
-    const relatedEntityIds = new Set<string>([
-      batch._id,
-      ...deliveries.map((d) => d._id),
-      ...prechecks.map((p) => p._id),
-      ...recalls.map((r) => r._id),
-      ...clarifications.map((c) => c._id),
-    ])
+    const relatedById = new Map<string, (typeof auditTailAsc)[number]>()
+    for (const group of entityAuditGroups) {
+      for (const row of group) {
+        if (row.isSandbox === batch.isSandbox) {
+          relatedById.set(row._id, row)
+        }
+      }
+    }
+    for (const row of auditTailAsc) {
+      if (row.payloadJson.includes(batch.batchCode)) {
+        relatedById.set(row._id, row)
+      }
+    }
 
-    const relatedAuditEntries = allAuditRows
-      .map((row, idx) => ({ row, sequenceNumber: idx + 1 }))
-      .filter(
-        ({ row }) =>
-          relatedEntityIds.has(row.entityId) ||
-          row.payloadJson.includes(batch.batchCode),
-      )
-      .map(({ row, sequenceNumber }) => ({
+    const relatedAuditEntries = Array.from(relatedById.values())
+      .sort((a, b) => a.createdAt - b.createdAt || a._creationTime - b._creationTime)
+      .map((row, idx) => ({
         _id: row._id,
-        sequenceNumber,
+        sequenceNumber: idx + 1,
         entityType: row.entityType,
         entityId: row.entityId,
         eventType: row.eventType,
@@ -469,7 +490,7 @@ export const getIncidentDossier = query({
       }))
 
     const headHash =
-      allAuditRows.length > 0 ? allAuditRows[allAuditRows.length - 1]!.sha256Hash : null
+      auditTailAsc.length > 0 ? auditTailAsc[auditTailAsc.length - 1]!.sha256Hash : null
 
     const dossierChecksumSha256 = bytesToHex(
       sha256(

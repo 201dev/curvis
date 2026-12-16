@@ -60,6 +60,8 @@ const EVENTS: Record<string, { label: string; icon: LucideIcon; tone: string }> 
   SPPG_CLARIFIED: { label: 'Hak jawab SPPG', icon: MessageSquare, tone: BLUE },
   SLHS_UPDATED: { label: 'SLHS diperbarui', icon: ShieldCheck, tone: BLUE },
   PUBLIC_REPORT_SUBMITTED: { label: 'Laporan warga', icon: Flag, tone: AMBER },
+  PUBLIC_REPORT_UPDATED: { label: 'Tindak lanjut laporan warga', icon: Flag, tone: GREEN },
+  PHOTO_VERIFIED: { label: 'Foto bebas EXIF terverifikasi', icon: ShieldCheck, tone: GREEN },
 }
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -70,6 +72,7 @@ const ENTITY_LABELS: Record<string, string> = {
   sppgKitchens: 'Dapur SPPG',
   sppgClarifications: 'Hak jawab',
   publicReports: 'Laporan warga',
+  verifiedPhotos: 'Foto bukti',
 }
 
 function eventMeta(eventType: string) {

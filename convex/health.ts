@@ -1,6 +1,8 @@
 import { v } from 'convex/values'
 import { query } from './_generated/server'
-import { verifyAuditChain } from '../src/lib/hashChain'
+import { GENESIS_PREV_HASH, verifyAuditChain } from '../src/lib/hashChain'
+
+const HEALTH_AUDIT_TAIL_LIMIT = 200
 
 // Read-only Zero-PII readiness check for production monitoring and pre-demo verification.
 export const status = query({
@@ -19,7 +21,7 @@ export const status = query({
   handler: async (ctx, args) => {
     const isSandbox = args.isSandbox ?? false
 
-    const [kitchens, schools, batches] = await Promise.all([
+    const [kitchens, schools, batches, auditTailDesc] = await Promise.all([
       ctx.db
         .query('sppgKitchens')
         .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', isSandbox))
@@ -32,15 +34,19 @@ export const status = query({
         .query('foodBatches')
         .withIndex('by_sandbox_status', (q) => q.eq('isSandbox', isSandbox))
         .take(100),
+      ctx.db
+        .query('auditLogs')
+        .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', isSandbox))
+        .order('desc')
+        .take(HEALTH_AUDIT_TAIL_LIMIT + 1),
     ])
 
-    const auditRows = []
-    for await (const row of ctx.db
-      .query('auditLogs')
-      .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', isSandbox))
-      .order('asc')) {
-      auditRows.push(row)
-    }
+    // Bounded tail check prevents unbounded full-table scan / DoS on public health endpoint.
+    const hasAnchor = auditTailDesc.length > HEALTH_AUDIT_TAIL_LIMIT
+    const expectedStartPrevHash = hasAnchor
+      ? auditTailDesc[HEALTH_AUDIT_TAIL_LIMIT]!.sha256Hash
+      : GENESIS_PREV_HASH
+    const auditRows = (hasAnchor ? auditTailDesc.slice(0, HEALTH_AUDIT_TAIL_LIMIT) : auditTailDesc).reverse()
 
     const chain = verifyAuditChain(
       auditRows.map((row) => ({
@@ -53,6 +59,7 @@ export const status = query({
         createdAt: row.createdAt,
         sha256Hash: row.sha256Hash,
       })),
+      expectedStartPrevHash,
     )
 
     const datasetSeeded = kitchens.length > 0 && schools.length > 0

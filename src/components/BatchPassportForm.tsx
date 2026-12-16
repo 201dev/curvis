@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { useAction, useMutation } from 'convex/react'
+import { useMutation } from 'convex/react'
 import {
   Camera,
   Check,
@@ -17,7 +17,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { getConvexErrorMessage } from '@/app/authContext'
 import { BGN_BUDGET_TIERS, type HoldingMethod, type PortionTier } from '@/lib/haccp'
-import { stripExifAndCompressPhoto, type SanitizedPhotoResult } from '@/lib/imagePrivacy'
+import { useVerifiedPhotoUpload, type VerifiedUploadedPhoto } from '@/lib/useVerifiedPhotoUpload'
 import { cn, formatCountdown, formatIdr } from '@/lib/utils'
 
 const COMMON_ALLERGENS = [
@@ -80,11 +80,7 @@ interface AssignedSchoolOption {
   studentCount: number
 }
 
-interface UploadedPhotoState {
-  storageId: Id<'_storage'>
-  previewUrl: string
-  meta: SanitizedPhotoResult
-}
+type UploadedPhotoState = VerifiedUploadedPhoto
 
 function StepHeading({ step, title }: { step: number; title: string }) {
   return (
@@ -110,8 +106,7 @@ export function BatchPassportForm({
   isBlocked: boolean
   onCreated: () => void
 }) {
-  const generateUploadUrl = useMutation(api.media.generateUploadUrl)
-  const verifyUploadedPhoto = useAction(api.media.verifyUploadedPhoto)
+  const { uploadFile: uploadVerifiedPhoto } = useVerifiedPhotoUpload()
   const issueNonce = useMutation(api.batches.issueBatchNonce)
   const createBatch = useMutation(api.batches.createBatch)
 
@@ -186,33 +181,7 @@ export function BatchPassportForm({
   }
 
   async function uploadSanitizedPhoto(file: File): Promise<UploadedPhotoState> {
-    const meta = await stripExifAndCompressPhoto(file)
-    const uploadUrl = await generateUploadUrl({ sessionToken })
-    const res = await fetch(uploadUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': meta.contentType },
-      body: meta.blob,
-    })
-    if (!res.ok) {
-      throw new Error('Gagal mengunggah foto ke penyimpanan server.')
-    }
-    const data = (await res.json()) as { storageId?: Id<'_storage'> }
-    if (!data.storageId) {
-      throw new Error('Server tidak mengembalikan ID berkas foto.')
-    }
-    await verifyUploadedPhoto({
-      sessionToken,
-      storageId: data.storageId,
-      clientSha256: meta.sha256Hex,
-      exifStripped: meta.exifStripped,
-      width: meta.width,
-      height: meta.height,
-    })
-    return {
-      storageId: data.storageId,
-      previewUrl: URL.createObjectURL(meta.blob),
-      meta,
-    }
+    return await uploadVerifiedPhoto(file, sessionToken)
   }
 
   async function handlePhotoChange(

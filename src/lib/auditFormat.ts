@@ -65,6 +65,11 @@ export const AUDIT_EVENT_META: Record<string, AuditEventDisplayMeta> = {
     category: 'CITIZEN',
     tone: 'safe',
   },
+  PHOTO_VERIFIED: {
+    label: 'Verifikasi Privasi Foto (Bebas EXIF)',
+    category: 'BATCH',
+    tone: 'safe',
+  },
 }
 
 export const ACTOR_ROLE_LABELS: Record<string, string> = {

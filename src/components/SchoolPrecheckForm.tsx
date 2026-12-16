@@ -16,12 +16,14 @@ import {
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { getConvexErrorMessage, useAuth } from '@/app/authContext'
+import { extractConvexError, getConvexErrorMessage, useAuth } from '@/app/authContext'
 import { stripExifAndCompressPhoto, type SanitizedPhotoResult } from '@/lib/imagePrivacy'
+import { useVerifiedPhotoUpload } from '@/lib/useVerifiedPhotoUpload'
 import {
+  clearOfflinePrecheckQueue,
   enqueueOfflinePrecheck,
+  flushOfflinePrecheckQueue,
   loadOfflinePrecheckQueue,
-  removeOfflinePrecheck,
   type QueuedPrecheckItem,
 } from '@/lib/offlinePrecheckQueue'
 import {
@@ -155,8 +157,7 @@ export function SchoolPrecheckForm({
     batchStatus: string | null
   }) => void
 }) {
-  const generateUploadUrl = useMutation(api.media.generateUploadUrl)
-  const verifyUploadedPhoto = useAction(api.media.verifyUploadedPhoto)
+  const { uploadSanitized } = useVerifiedPhotoUpload()
   const submitPrecheck = useMutation(api.prechecks.submitPrecheck)
   const loginCosigner = useAction(api.auth.loginSchoolPic)
   const logoutCosigner = useMutation(api.auth.logout)
@@ -228,17 +229,15 @@ export function SchoolPrecheckForm({
 
   const flushOfflineQueue = useCallback(async () => {
     if (flushingRef.current) return
-    const pending = loadOfflinePrecheckQueue()
-    if (pending.length === 0) return
+    if (loadOfflinePrecheckQueue().length === 0) return
 
     flushingRef.current = true
     setSyncingQueue(true)
-    let syncedCount = 0
 
     try {
-      for (const item of pending) {
-        try {
-          const res = await submitPrecheck({
+      const result = await flushOfflinePrecheckQueue(
+        (item) =>
+          submitPrecheck({
             sessionToken,
             mode: item.mode,
             deliveryId: item.deliveryId as Id<'batchDeliveries'> | undefined,
@@ -253,33 +252,52 @@ export function SchoolPrecheckForm({
             sampleSecured: item.sampleSecured,
             cosignedByRole: undefined,
             legalAttested: item.legalAttested,
-          })
-          const nextQueue = removeOfflinePrecheck(item.id)
-          setQueuedItems(nextQueue)
+          }),
+        {
+          classifyError: (err) =>
+            extractConvexError(err, 'Sebagian draf luring belum dapat dikirim.'),
+          onQueueChange: setQueuedItems,
+          onItemSynced: (item, res) => {
+            try {
+              window.localStorage.removeItem(item.draftKey)
+            } catch {
+              // Ignore cleanup failure
+            }
+            if (item.deliveryId === deliveryId) {
+              onSubmitted?.({
+                decision: res.decision,
+                pciScore: res.pciScore,
+                holdStage: res.holdStage,
+                batchStatus: res.batchStatus,
+              })
+            }
+          },
+        },
+      )
+
+      if (result.droppedItems.length > 0) {
+        for (const dropped of result.droppedItems) {
           try {
-            window.localStorage.removeItem(item.draftKey)
+            window.localStorage.removeItem(dropped.item.draftKey)
           } catch {
             // Ignore cleanup failure
           }
-          syncedCount += 1
-          if (item.deliveryId === deliveryId) {
-            onSubmitted?.({
-              decision: res.decision,
-              pciScore: res.pciScore,
-              holdStage: res.holdStage,
-              batchStatus: res.batchStatus,
-            })
-          }
-        } catch (err) {
-          const msg = getConvexErrorMessage(err, 'Sebagian draf luring belum dapat dikirim.')
-          toast.error('Sinkronisasi tertunda', { description: msg })
-          break
         }
+        toast.warning('Draf luring kedaluwarsa dilewati', {
+          description:
+            result.droppedItems.length === 1
+              ? result.droppedItems[0]!.reason
+              : `${result.droppedItems.length} draf ditolak server dan dihapus dari antrean agar draf lain tetap terkirim.`,
+        })
       }
 
-      if (syncedCount > 0) {
+      if (result.stoppedByTransientError) {
+        toast.error('Sinkronisasi tertunda', { description: result.stoppedByTransientError })
+      }
+
+      if (result.syncedCount > 0) {
         toast.success('Draf luring tersinkronisasi', {
-          description: `${syncedCount} pemeriksaan berhasil dikirim otomatis.`,
+          description: `${result.syncedCount} pemeriksaan berhasil dikirim otomatis.`,
         })
       }
     } finally {
@@ -287,6 +305,21 @@ export function SchoolPrecheckForm({
       setSyncingQueue(false)
     }
   }, [deliveryId, onSubmitted, sessionToken, submitPrecheck])
+
+  const handleClearOfflineQueue = useCallback(() => {
+    const items = loadOfflinePrecheckQueue()
+    for (const item of items) {
+      try {
+        window.localStorage.removeItem(item.draftKey)
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
+    setQueuedItems(clearOfflinePrecheckQueue())
+    toast.info('Antrean luring dibersihkan', {
+      description: 'Draf pemeriksaan yang menunggu sinkronisasi telah dibuang.',
+    })
+  }, [])
 
   useEffect(() => {
     const onOnline = () => {
@@ -412,32 +445,11 @@ export function SchoolPrecheckForm({
   }
 
   async function uploadSanitizedResult(meta: SanitizedPhotoResult) {
-    const uploadUrl = await generateUploadUrl({ sessionToken })
-    const res = await fetch(uploadUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': meta.contentType },
-      body: meta.blob,
-    })
-    if (!res.ok) throw new Error('Gagal mengunggah foto porsi ke server.')
-    const data = (await res.json()) as { storageId?: Id<'_storage'> }
-    if (!data.storageId) throw new Error('ID penyimpanan foto tidak tersedia.')
-
-    await verifyUploadedPhoto({
-      sessionToken,
-      storageId: data.storageId,
-      clientSha256: meta.sha256Hex,
-      exifStripped: meta.exifStripped,
-      width: meta.width,
-      height: meta.height,
-    })
+    const uploaded = await uploadSanitized(meta, sessionToken)
 
     setPhoto((prev) => {
       if (prev) URL.revokeObjectURL(prev.previewUrl)
-      return {
-        storageId: data.storageId!,
-        previewUrl: URL.createObjectURL(meta.blob),
-        meta,
-      }
+      return uploaded
     })
     toast.success('Foto porsi siap', {
       description: `${Math.round(meta.sizeBytes / 1024)} KB · Metadata lokasi dihapus.`,
@@ -631,16 +643,26 @@ export function SchoolPrecheckForm({
               {syncingQueue ? ' (sedang mengirim…)' : '.'}
             </span>
           </span>
-          {isOnline && (
+          <div className="flex flex-wrap items-center gap-2">
+            {isOnline && (
+              <button
+                type="button"
+                disabled={syncingQueue}
+                onClick={() => void flushOfflineQueue()}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#148a60] px-3.5 font-bold text-white hover:opacity-95 disabled:opacity-50"
+              >
+                <span>{syncingQueue ? 'Menyinkronkan…' : 'Kirim sekarang'}</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={syncingQueue}
-              onClick={() => void flushOfflineQueue()}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#148a60] px-3.5 font-bold text-white hover:opacity-95 disabled:opacity-50"
+              onClick={handleClearOfflineQueue}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#b7dfc8] bg-white px-3 font-bold text-[#147a55] hover:bg-[#f6fcf8] disabled:opacity-50"
             >
-              <span>{syncingQueue ? 'Menyinkronkan…' : 'Kirim sekarang'}</span>
+              <span>Buang antrean</span>
             </button>
-          )}
+          </div>
         </div>
       )}
 

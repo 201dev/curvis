@@ -22,6 +22,8 @@ describe('photo verification', () => {
     await expect(t.run((ctx) => validateStoredPhoto(ctx, photoId, user.user.userId))).rejects.toThrow()
     const args = { sessionToken: user.sessionToken, storageId: photoId, clientSha256: '0'.repeat(64), exifStripped: true, width: 1, height: 1 }
     await expect(t.action(api.media.verifyUploadedPhoto, args)).rejects.toThrow()
+    // Rejected forged-hash blob must be deleted from storage (Issue #89)
+    expect(await t.run((ctx) => ctx.storage.get(photoId))).toBeNull()
 
     const withExif = new Uint8Array(testPhoto.length + 10)
     withExif.set(testPhoto)
@@ -31,10 +33,13 @@ describe('photo verification', () => {
     view.setUint32(testPhoto.length + 4, 2, true)
     const exifId = await store(withExif)
     await expect(t.action(api.media.verifyUploadedPhoto, { ...args, storageId: exifId, clientSha256: bytesToHex(sha256(withExif)) })).rejects.toThrow()
+    // Rejected EXIF blob must be deleted from storage (Issue #89)
+    expect(await t.run((ctx) => ctx.storage.get(exifId))).toBeNull()
 
-    await t.action(api.media.verifyUploadedPhoto, { ...args, clientSha256: testPhotoHash })
-    await expect(t.run((ctx) => validateStoredPhoto(ctx, photoId, user.user.userId, testPhotoHash))).resolves.toBeDefined()
+    const validPhotoId = await store(testPhoto)
+    await t.action(api.media.verifyUploadedPhoto, { ...args, storageId: validPhotoId, clientSha256: testPhotoHash })
+    await expect(t.run((ctx) => validateStoredPhoto(ctx, validPhotoId, user.user.userId, testPhotoHash))).resolves.toBeDefined()
     const other = await t.action(api.auth.login, { email: 'sppg02@curvis.sim', password: 'curvis-sppg02-demo' })
-    await expect(t.run((ctx) => validateStoredPhoto(ctx, photoId, other.user.userId, testPhotoHash))).rejects.toThrow()
+    await expect(t.run((ctx) => validateStoredPhoto(ctx, validPhotoId, other.user.userId, testPhotoHash))).rejects.toThrow()
   })
 })

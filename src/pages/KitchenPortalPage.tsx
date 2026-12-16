@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { useAction, useMutation, useQuery } from 'convex/react'
+import { useMutation, useQuery } from 'convex/react'
 import {
   AlertTriangle,
   Building2,
@@ -27,8 +27,8 @@ import { BatchPassportForm } from '@/components/BatchPassportForm'
 import { BatchQrCard } from '@/components/BatchQrCard'
 import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { EmptyState, ModalDrawer, SkeletonCard } from '@/components/ui'
-import { stripExifAndCompressPhoto } from '@/lib/imagePrivacy'
 import { getEffectiveSlhsStatus, type IklChecklist } from '@/lib/slhs'
+import { useVerifiedPhotoUpload } from '@/lib/useVerifiedPhotoUpload'
 import { cn, formatIdr, formatWib } from '@/lib/utils'
 
 const IKL_DISPLAY_ROWS: Array<{
@@ -89,8 +89,7 @@ export function KitchenPortalPage() {
   const [nowMs, setNowMs] = useState(() => Date.now())
 
   const submitClarification = useMutation(api.transparency.submitSppgClarification)
-  const generateUploadUrl = useMutation(api.media.generateUploadUrl)
-  const verifyUploadedPhoto = useAction(api.media.verifyUploadedPhoto)
+  const { uploadFile: uploadVerifiedPhoto } = useVerifiedPhotoUpload()
 
   const [clarifyTarget, setClarifyTarget] = useState<{
     batchId: Id<'foodBatches'>
@@ -118,30 +117,13 @@ export function KitchenPortalPage() {
     setClarifyError(null)
     setUploadingClarifyPhoto(true)
     try {
-      const meta = await stripExifAndCompressPhoto(file)
-      const uploadUrl = await generateUploadUrl({ sessionToken })
-      const res = await fetch(uploadUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': meta.contentType },
-        body: meta.blob,
-      })
-      if (!res.ok) throw new Error('Gagal mengunggah foto pendukung.')
-      const data = (await res.json()) as { storageId?: Id<'_storage'> }
-      if (!data.storageId) throw new Error('ID foto pendukung tidak ditemukan.')
-      await verifyUploadedPhoto({
-        sessionToken,
-        storageId: data.storageId,
-        clientSha256: meta.sha256Hex,
-        exifStripped: meta.exifStripped,
-        width: meta.width,
-        height: meta.height,
-      })
+      const uploaded = await uploadVerifiedPhoto(file, sessionToken)
       setClarifyPhoto((prev) => {
         if (prev) URL.revokeObjectURL(prev.previewUrl)
         return {
-          storageId: data.storageId!,
-          previewUrl: URL.createObjectURL(meta.blob),
-          sizeKb: Math.round(meta.sizeBytes / 1024),
+          storageId: uploaded.storageId,
+          previewUrl: uploaded.previewUrl,
+          sizeKb: Math.round(uploaded.meta.sizeBytes / 1024),
         }
       })
       toast.success('Foto pendukung siap', {

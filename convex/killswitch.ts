@@ -398,31 +398,45 @@ export const listBlastRadiusFeed = query({
       })
       .slice(0, 20)
 
-    const results = []
-    for (const batch of sorted) {
-      const [kitchen, deliveries, latestRecall] = await Promise.all([
-        ctx.db.get(batch.kitchenId),
-        ctx.db
-          .query('batchDeliveries')
-          .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
-          .take(50),
-        ctx.db
-          .query('recallEvents')
-          .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
-          .order('desc')
-          .first(),
-      ])
+    const batchBundles = await Promise.all(
+      sorted.map(async (batch) => {
+        const [kitchen, deliveries, latestRecall] = await Promise.all([
+          ctx.db.get(batch.kitchenId),
+          ctx.db
+            .query('batchDeliveries')
+            .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
+            .take(50),
+          ctx.db
+            .query('recallEvents')
+            .withIndex('by_batch', (q) => q.eq('batchId', batch._id))
+            .order('desc')
+            .first(),
+        ])
+        return { batch, kitchen, deliveries, latestRecall }
+      }),
+    )
 
+    const uniqueSchoolIds = Array.from(
+      new Set(
+        batchBundles.flatMap((bundle) =>
+          bundle.kitchen ? bundle.deliveries.map((d) => d.schoolId) : [],
+        ),
+      ),
+    )
+    const schoolDocs = await Promise.all(uniqueSchoolIds.map((id) => ctx.db.get(id)))
+    const schoolMap = new Map(uniqueSchoolIds.map((id, idx) => [id, schoolDocs[idx] ?? null]))
+
+    const results = []
+    for (const { batch, kitchen, deliveries, latestRecall } of batchBundles) {
       if (!kitchen) continue
 
-      const nodes = []
       let securedAckCount = 0
-      for (const delivery of deliveries) {
-        const school = await ctx.db.get(delivery.schoolId)
+      const nodes = deliveries.map((delivery) => {
+        const school = schoolMap.get(delivery.schoolId)
         if (delivery.deliveryStatus === 'SECURED_ACK') {
           securedAckCount += 1
         }
-        nodes.push({
+        return {
           deliveryId: delivery._id,
           schoolId: delivery.schoolId,
           schoolName: school?.name ?? 'Sekolah Penerima',
@@ -431,8 +445,8 @@ export const listBlastRadiusFeed = query({
           deliveryStatus: delivery.deliveryStatus,
           dispatchedAt: delivery.dispatchedAt,
           securedAckAt: delivery.securedAckAt ?? null,
-        })
-      }
+        }
+      })
 
       results.push({
         batchId: batch._id,

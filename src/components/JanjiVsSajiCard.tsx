@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { useAction, useMutation } from 'convex/react'
+import { useMutation } from 'convex/react'
 import {
   AlertTriangle,
   ChevronDown,
@@ -19,8 +19,8 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { getConvexErrorMessage } from '@/app/authContext'
 import { SemanticBadge, TouchButton, type SemanticTone } from '@/components/ui'
 import { BGN_BUDGET_TIERS } from '@/lib/haccp'
-import { stripExifAndCompressPhoto } from '@/lib/imagePrivacy'
 import type { PciInput } from '@/lib/pci'
+import { useVerifiedPhotoUpload } from '@/lib/useVerifiedPhotoUpload'
 import { cn, formatIdr, formatWib } from '@/lib/utils'
 
 export interface PublicSchoolSample {
@@ -116,8 +116,7 @@ export function JanjiVsSajiCard({
   ) => void
 }) {
   const submitClarification = useMutation(api.transparency.submitSppgClarification)
-  const generateUploadUrl = useMutation(api.media.generateUploadUrl)
-  const verifyUploadedPhoto = useAction(api.media.verifyUploadedPhoto)
+  const { uploadFile: uploadVerifiedPhoto } = useVerifiedPhotoUpload()
 
   const [selectedSampleIdx, setSelectedSampleIdx] = useState(0)
   const [compareMode, setCompareMode] = useState<'slider' | 'side'>('side')
@@ -160,30 +159,13 @@ export function JanjiVsSajiCard({
     if (!file || !sessionToken) return
     setUploadingClarifyPhoto(true)
     try {
-      const meta = await stripExifAndCompressPhoto(file)
-      const uploadUrl = await generateUploadUrl({ sessionToken })
-      const res = await fetch(uploadUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': meta.contentType },
-        body: meta.blob,
-      })
-      if (!res.ok) throw new Error('Gagal mengunggah foto pendukung.')
-      const data = (await res.json()) as { storageId?: Id<'_storage'> }
-      if (!data.storageId) throw new Error('ID foto pendukung tidak ditemukan.')
-      await verifyUploadedPhoto({
-        sessionToken,
-        storageId: data.storageId,
-        clientSha256: meta.sha256Hex,
-        exifStripped: meta.exifStripped,
-        width: meta.width,
-        height: meta.height,
-      })
+      const uploaded = await uploadVerifiedPhoto(file, sessionToken)
       setClarifyPhoto((prev) => {
         if (prev) URL.revokeObjectURL(prev.previewUrl)
         return {
-          storageId: data.storageId!,
-          previewUrl: URL.createObjectURL(meta.blob),
-          sizeKb: Math.round(meta.sizeBytes / 1024),
+          storageId: uploaded.storageId,
+          previewUrl: uploaded.previewUrl,
+          sizeKb: Math.round(uploaded.meta.sizeBytes / 1024),
         }
       })
       toast.success('Foto pendukung siap', { description: 'Metadata foto telah dihapus.' })

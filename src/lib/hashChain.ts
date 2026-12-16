@@ -47,13 +47,16 @@ export function computeAuditHash(fields: AuditHashFields): string {
   return bytesToHex(sha256(utf8ToBytes(preimage)))
 }
 
-export function verifyAuditChain(records: readonly AuditChainRecord[]): {
+export function verifyAuditChain(
+  records: readonly AuditChainRecord[],
+  expectedStartPrevHash: string = GENESIS_PREV_HASH,
+): {
   valid: boolean
   checkedCount: number
   brokenIndex: number | null
   reason: string | null
 } {
-  let expectedPrevHash = GENESIS_PREV_HASH
+  let expectedPrevHash = expectedStartPrevHash
 
   for (let i = 0; i < records.length; i += 1) {
     const entry = records[i]
