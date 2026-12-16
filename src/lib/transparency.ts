@@ -164,3 +164,57 @@ export function mapBatchStatusForPublic(rawStatus: string): {
       }
   }
 }
+
+export const PUBLIC_BOARD_QUERY_LIMITS = {
+  maxKitchens: 500,
+  maxSchools: 1000,
+  maxPublicReports: 500,
+  maxClarifications: 500,
+  maxCards: 15,
+  maxPrechecksPerCard: 25,
+  maxDeliveriesPerCard: 50,
+  maxPrechecksPerKitchen: 250,
+  totalPrecheckBudget: 8000,
+  convexDocReadCeiling: 16384,
+} as const
+
+/**
+ * Allocates per-kitchen query limits for `getPublicBoard` so total document reads
+ * stay strictly below Convex's 16,384-document ceiling even at 500 active kitchens.
+ */
+export function computePublicBoardReadBudget(kitchenCount: number): {
+  readonly perKitchenPrechecks: number
+  readonly perKitchenBatches: number
+  readonly maxEstimatedDocs: number
+} {
+  const safeCount = Math.max(
+    0,
+    Math.min(PUBLIC_BOARD_QUERY_LIMITS.maxKitchens, Math.floor(kitchenCount)),
+  )
+  const perKitchenPrechecks =
+    safeCount === 0
+      ? PUBLIC_BOARD_QUERY_LIMITS.maxPrechecksPerKitchen
+      : Math.max(
+          10,
+          Math.min(
+            PUBLIC_BOARD_QUERY_LIMITS.maxPrechecksPerKitchen,
+            Math.floor(PUBLIC_BOARD_QUERY_LIMITS.totalPrecheckBudget / safeCount),
+          ),
+        )
+  const perKitchenBatches = safeCount > 100 ? 3 : 10
+  const baseDocs =
+    PUBLIC_BOARD_QUERY_LIMITS.maxKitchens +
+    PUBLIC_BOARD_QUERY_LIMITS.maxSchools +
+    PUBLIC_BOARD_QUERY_LIMITS.maxPublicReports +
+    PUBLIC_BOARD_QUERY_LIMITS.maxClarifications
+  const kitchenDocs = safeCount * (perKitchenPrechecks + perKitchenBatches + 1)
+  const cardDocs =
+    PUBLIC_BOARD_QUERY_LIMITS.maxCards *
+    (PUBLIC_BOARD_QUERY_LIMITS.maxPrechecksPerCard + PUBLIC_BOARD_QUERY_LIMITS.maxDeliveriesPerCard)
+
+  return {
+    perKitchenPrechecks,
+    perKitchenBatches,
+    maxEstimatedDocs: baseDocs + kitchenDocs + cardDocs,
+  }
+}

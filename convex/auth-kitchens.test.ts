@@ -2,7 +2,7 @@
 import { convexTest } from 'convex-test'
 import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { ConvexError, type Value } from 'convex/values'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { api, internal } from './_generated/api'
 import schema from './schema'
 import { verifyAuditChain } from '../src/lib/hashChain'
@@ -296,7 +296,21 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
       kitchenId: tembalang._id,
     })
     expect(publicDetail?.kitchen.slhsStatus).toBe('SUSPENDED')
-    expect(publicDetail?.slhsAuditHistory[0]?.reason).toBe(suspendReason)
+    expect(publicDetail?.slhsAuditHistory).toEqual([])
+
+    const regulatorDetail = await t.query(api.kitchens.getKitchenDetail, {
+      kitchenId: tembalang._id,
+      sessionToken: regSession.sessionToken,
+    })
+    expect(regulatorDetail?.slhsAuditHistory[0]?.reason).toBe(suspendReason)
+
+    // Unauthenticated callers cannot read sandbox kitchen details by ID
+    const sandboxKitchens = await t.query(api.kitchens.listKitchens, { isSandbox: true })
+    expect(sandboxKitchens.length).toBeGreaterThan(0)
+    const blockedSandboxDetail = await t.query(api.kitchens.getKitchenDetail, {
+      kitchenId: sandboxKitchens[0]!._id,
+    })
+    expect(blockedSandboxDetail).toBeNull()
 
     // Even if status is set to VALID, an expired slhsExpiresAt timestamp STILL blocks with 403 SLHS_NOT_VALID
     await t.mutation(api.kitchens.updateSlhsStatus, {
@@ -390,5 +404,121 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
 
     const me = await t.query(api.auth.currentUser, { sessionToken: session.sessionToken })
     expect(me?.userId).toBe(session.user.userId)
+  })
+
+  it('returns EXPIRED effective SLHS in getKitchenDetail and getMyKitchenGateStatus when VALID kitchen is past slhsExpiresAt', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+
+    const kitchens = await t.query(api.kitchens.listKitchens, { isSandbox: false })
+    const sppg01 = kitchens.find((k) => k.kitchenCode === 'SPPG-SMG-01')!
+    const sppg02 = kitchens.find((k) => k.kitchenCode === 'SPPG-SMG-02')!
+
+    const sppg1Session = await t.action(api.auth.login, {
+      email: 'sppg01@curvis.sim',
+      password: 'curvis-sppg01-demo',
+      expectedRole: 'sppg_operator',
+    })
+
+    // Baseline before expiry: both detail and operator gate report VALID
+    const beforeDetail = await t.query(api.kitchens.getKitchenDetail, {
+      kitchenId: sppg01._id,
+    })
+    expect(beforeDetail?.kitchen.slhsStatus).toBe('VALID')
+    const beforeGate = await t.query(api.kitchens.getMyKitchenGateStatus, {
+      sessionToken: sppg1Session.sessionToken,
+    })
+    expect(beforeGate.kitchen.slhsStatus).toBe('VALID')
+
+    // Patch raw status to VALID with a past slhsExpiresAt timestamp
+    const expiredAt = Date.now() - 60_000
+    await t.run(async (ctx) => {
+      await ctx.db.patch(sppg01._id, {
+        slhsStatus: 'VALID',
+        slhsExpiresAt: expiredAt,
+      })
+    })
+
+    // Both queries must compute effective SLHS as EXPIRED, matching server-side batch gate block
+    const afterDetail = await t.query(api.kitchens.getKitchenDetail, {
+      kitchenId: sppg01._id,
+    })
+    expect(afterDetail?.kitchen.slhsStatus).toBe('EXPIRED')
+    expect(afterDetail?.kitchen.slhsExpiresAt).toBe(expiredAt)
+
+    const afterGate = await t.query(api.kitchens.getMyKitchenGateStatus, {
+      sessionToken: sppg1Session.sessionToken,
+    })
+    expect(afterGate.kitchen.slhsStatus).toBe('EXPIRED')
+    expect(afterGate.kitchen.slhsExpiresAt).toBe(expiredAt)
+
+    await expectConvexErrorCode(
+      t.mutation(api.kitchens.checkBatchCreationGate, {
+        sessionToken: sppg1Session.sessionToken,
+        kitchenId: sppg01._id,
+      }),
+      'SLHS_NOT_VALID',
+      403,
+    )
+
+    // Non-expired VALID kitchen remains VALID
+    const unaffectedDetail = await t.query(api.kitchens.getKitchenDetail, {
+      kitchenId: sppg02._id,
+    })
+    expect(unaffectedDetail?.kitchen.slhsStatus).toBe('VALID')
+  })
+
+  it('drains a backlog of >200 expired sessions via self-rescheduling while preserving active sessions', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+
+    const activeSession = await t.action(api.auth.login, {
+      email: 'sppg01@curvis.sim',
+      password: 'curvis-sppg01-demo',
+      expectedRole: 'sppg_operator',
+    })
+
+    const now = Date.now()
+    const expiredCount = 210
+    await t.run(async (ctx) => {
+      for (let i = 0; i < expiredCount; i++) {
+        await ctx.db.insert('sessions', {
+          userId: activeSession.user.userId,
+          tokenHash: `expired-backlog-hash-${i}`,
+          expiresAt: now - 10_000 - i,
+          createdAt: now - 20_000 - i,
+        })
+      }
+    })
+
+    vi.useFakeTimers()
+    try {
+      const firstBatchPurged = await t.mutation(internal.auth.purgeExpiredSessions, {})
+      expect(firstBatchPurged).toBe(200)
+
+      // Before scheduled continuation runs, 10 expired + 1 active session remain
+      const remainingBeforeDrain = await t.run(async (ctx) => {
+        return await ctx.db.query('sessions').collect()
+      })
+      expect(remainingBeforeDrain).toHaveLength(11)
+
+      // Scheduled continuation drains the remaining expired backlog completely
+      await t.finishAllScheduledFunctions(vi.runAllTimers)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    const remainingAfterDrain = await t.run(async (ctx) => {
+      return await ctx.db.query('sessions').collect()
+    })
+    expect(remainingAfterDrain).toHaveLength(1)
+    expect(remainingAfterDrain[0].expiresAt).toBeGreaterThan(Date.now())
+
+    const me = await t.query(api.auth.currentUser, {
+      sessionToken: activeSession.sessionToken,
+    })
+    expect(me?.userId).toBe(activeSession.user.userId)
   })
 })

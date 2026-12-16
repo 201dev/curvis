@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@/app/authContext'
 import { AppNavbar } from '@/components/AppNavbar'
 import { useNearViewport } from '@/components/landing/useScrollMotion'
+import { getVisibleNavItems } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 import '@/portal.css'
 import '@/public-transparency.css'
@@ -98,6 +99,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     pathname.startsWith('/scan/')
   const isCompactFooter = pathname.startsWith('/scan/')
 
+  const allowedPortals = new Set<string>(getVisibleNavItems(user?.role).map((item) => item.to))
+  const footerColumns = FOOTER_COLUMNS.map((col) => ({
+    ...col,
+    links: col.links.filter((item) => {
+      if (item.to === '/masuk') return !user
+      if (item.to === '/dapur' || item.to === '/sekolah' || item.to === '/pengawas') {
+        return allowedPortals.has(item.to)
+      }
+      return true
+    }),
+  }))
+
   return (
     <div
       className={cn(
@@ -179,7 +192,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </div>
 
                   <div className={cn('grid md:col-span-7 md:grid-cols-3', isPublicBoard ? 'md:gap-8' : 'grid-cols-2 gap-8 sm:grid-cols-3 md:pt-2')}>
-                    {FOOTER_COLUMNS.map((col) => {
+                    {footerColumns.map((col) => {
                       const links = (
                         <ul className={cn('text-sm text-curvis-footer-ink', isPublicBoard ? 'space-y-1' : 'mt-3.5 space-y-2.5')}>
                           {col.links.map((item) => (

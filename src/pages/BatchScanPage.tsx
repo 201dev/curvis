@@ -22,6 +22,7 @@ import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { SchoolPrecheckForm } from '@/components/SchoolPrecheckForm'
 import { EmptyState, SkeletonCard } from '@/components/ui'
 import { evaluateHaccpWindow } from '@/lib/haccp'
+import { resolveScanBackLink } from '@/lib/navigation'
 import { getEffectiveSlhsStatus, type SlhsStatus } from '@/lib/slhs'
 import { cn, formatIdr, formatWib } from '@/lib/utils'
 
@@ -57,8 +58,9 @@ function splitQuantity(text: string): { name: string; qty: string } {
 
 export function BatchScanPage() {
   const { qrToken = '' } = useParams()
-  const { isConvexReady, sessionToken, user } = useAuth()
+  const { isConvexReady, sessionToken, user, isLoadingUser } = useAuth()
   const [nowMs, setNowMs] = useState(() => Date.now())
+  const backLink = resolveScanBackLink(user?.role)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)
@@ -105,9 +107,9 @@ export function BatchScanPage() {
             title={`Kode pengiriman ${qrToken || '-'} tidak terdaftar`}
             description="Periksa kembali kode pada kartu paspor atau pilih pengiriman langsung dari portal sekolah."
             action={
-              <Link to="/sekolah" className="btn-tactile-primary px-5 text-sm">
+              <Link to={backLink.to} className="btn-tactile-primary px-5 text-sm">
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                <span>Kembali ke Sekolah</span>
+                <span>{backLink.label}</span>
               </Link>
             }
           />
@@ -133,12 +135,6 @@ export function BatchScanPage() {
     kitchen.slhsExpiresAt,
     nowMs,
   )
-  const backLink =
-    user?.role === 'sppg_operator'
-      ? { to: '/dapur', label: 'Kembali ke Dapur' }
-      : user?.role === 'regulator_auditor'
-        ? { to: '/pengawas', label: 'Kembali ke Pengawasan' }
-        : { to: '/sekolah', label: 'Kembali ke Sekolah' }
   const isKitchenOwnerPreview = user?.role === 'sppg_operator' && user.kitchenId === kitchen._id
   const isRegulatorPreview = user?.role === 'regulator_auditor'
 
@@ -424,7 +420,9 @@ export function BatchScanPage() {
         </div>
 
         {/* Access / SajiCheck Action Section */}
-        {existingPrecheck ? (
+        {isLoadingUser ? (
+          <SkeletonCard lines={2} />
+        ) : existingPrecheck ? (
           <section className="portal-panel border-[#c8ebd6] bg-[#f1fbf5] p-5 sm:p-6">
             <div className="flex items-start gap-3.5">
               <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#147a55]" aria-hidden="true" />
@@ -477,7 +475,7 @@ export function BatchScanPage() {
               {isKitchenOwnerPreview ? `operator ${kitchen.kitchenCode}` : 'pengawas'}.
             </p>
           </section>
-        ) : !isAuthorizedRecipient ? (
+        ) : !isAuthorizedRecipient || !sessionToken ? (
           <p
             role="status"
             className="flex items-center gap-2 text-xs font-semibold text-[#5c748d] sm:text-sm"
@@ -491,7 +489,7 @@ export function BatchScanPage() {
           </p>
         ) : (
           <SchoolPrecheckForm
-            sessionToken={sessionToken!}
+            sessionToken={sessionToken}
             mode="PASSPORT"
             deliveryId={delivery._id}
             recipientCount={batch.recipientCount}

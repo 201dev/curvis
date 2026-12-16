@@ -8,6 +8,7 @@ import {
   requireKitchenOwnership,
   requirePartitionMatch,
   requireRole,
+  resolveAuth,
 } from './lib/guards'
 
 const slhsStatusValidator = v.union(
@@ -175,6 +176,7 @@ export const listKitchens = query({
 export const getKitchenDetail = query({
   args: {
     kitchenId: v.id('sppgKitchens'),
+    sessionToken: v.optional(v.string()),
   },
   returns: v.union(
     v.object({
@@ -185,23 +187,36 @@ export const getKitchenDetail = query({
     v.null(),
   ),
   handler: async (ctx, args) => {
-    const kitchen = await ctx.db.get(args.kitchenId)
+    const now = Date.now()
+    const [kitchen, authedUser] = await Promise.all([
+      ctx.db.get(args.kitchenId),
+      resolveAuth(ctx, args.sessionToken),
+    ])
     if (!kitchen) return null
+    if (kitchen.isSandbox && (!authedUser || !authedUser.isSandbox)) {
+      return null
+    }
 
-    const assignedSchools = await ctx.db
-      .query('schools')
-      .withIndex('by_kitchen', (q) => q.eq('assignedKitchenId', kitchen._id))
-      .take(50)
+    const canSeeAuditHistory =
+      authedUser !== null &&
+      authedUser.role === 'regulator_auditor' &&
+      authedUser.isSandbox === kitchen.isSandbox
 
-    const auditRows = await ctx.db
-      .query('auditLogs')
-      .withIndex('by_entity', (q) =>
-        q.eq('entityType', 'sppgKitchens').eq('entityId', kitchen._id),
-      )
-      .order('desc')
-      .take(10)
+    const [assignedSchools, auditRows] = await Promise.all([
+      ctx.db
+        .query('schools')
+        .withIndex('by_kitchen', (q) => q.eq('assignedKitchenId', kitchen._id))
+        .take(50),
+      ctx.db
+        .query('auditLogs')
+        .withIndex('by_entity', (q) =>
+          q.eq('entityType', 'sppgKitchens').eq('entityId', kitchen._id),
+        )
+        .order('desc')
+        .take(canSeeAuditHistory ? 10 : 1),
+    ])
 
-    const slhsAuditHistory = auditRows.map((entry) => {
+    const parsedHistory = auditRows.map((entry) => {
       const parsed = parseSlhsAuditPayload(entry.payloadJson)
       return {
         _id: entry._id,
@@ -215,7 +230,8 @@ export const getKitchenDetail = query({
       }
     })
 
-    const latest = slhsAuditHistory[0]
+    const latest = parsedHistory[0]
+    const slhsAuditHistory = canSeeAuditHistory ? parsedHistory : []
 
     return {
       kitchen: {
@@ -225,7 +241,7 @@ export const getKitchenDetail = query({
         district: kitchen.district,
         lat: kitchen.lat,
         lng: kitchen.lng,
-        slhsStatus: kitchen.slhsStatus,
+        slhsStatus: getEffectiveSlhsStatus(kitchen.slhsStatus, kitchen.slhsExpiresAt, now),
         slhsNumber: kitchen.slhsNumber,
         slhsExpiresAt: kitchen.slhsExpiresAt,
         dailyCapacity: kitchen.dailyCapacity,
@@ -290,6 +306,7 @@ export const getMyKitchenGateStatus = query({
       .withIndex('by_kitchen', (q) => q.eq('assignedKitchenId', kitchen._id))
       .take(50)
     const latestAudit = await getLatestSlhsAudit(ctx, kitchen._id)
+    const now = Date.now()
 
     return {
       kitchen: {
@@ -299,7 +316,7 @@ export const getMyKitchenGateStatus = query({
         district: kitchen.district,
         lat: kitchen.lat,
         lng: kitchen.lng,
-        slhsStatus: kitchen.slhsStatus,
+        slhsStatus: getEffectiveSlhsStatus(kitchen.slhsStatus, kitchen.slhsExpiresAt, now),
         slhsNumber: kitchen.slhsNumber,
         slhsExpiresAt: kitchen.slhsExpiresAt,
         dailyCapacity: kitchen.dailyCapacity,

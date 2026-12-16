@@ -8,22 +8,30 @@ const PERMANENT_SYNC_ERROR_CODES = new Set([
   'DUPLICATE_PRECHECK',
   'BATCH_LOCKED',
   'FORBIDDEN',
+  'FORBIDDEN_NOT_BATCH_RECIPIENT',
+  'FORBIDDEN_SCHOOL_ASSIGNMENT',
   'NOT_FOUND',
   'INVALID_ARGUMENT',
   'MEDIA_NOT_VERIFIED',
   'MEDIA_NOT_FOUND',
   'INVALID_MEDIA_HASH',
+  'INVALID_PHOTO_HASH',
+  'INVALID_AFFECTED_COUNT',
   'COSIGN_REQUIRED',
   'LEGAL_ATTESTATION_REQUIRED',
   'SAMPLE_REQUIRED',
 ])
 
+const RETRYABLE_AUTH_ERROR_CODES = new Set(['AUTH_REQUIRED', 'SESSION_EXPIRED', 'UNAUTHENTICATED'])
+
 export function isPermanentSyncError(parsed: { code?: string; status?: number }): boolean {
+  if (parsed.code && RETRYABLE_AUTH_ERROR_CODES.has(parsed.code)) return false
   if (parsed.code && PERMANENT_SYNC_ERROR_CODES.has(parsed.code)) return true
   if (
     typeof parsed.status === 'number' &&
     parsed.status >= 400 &&
     parsed.status < 500 &&
+    parsed.status !== 401 &&
     parsed.status !== 408 &&
     parsed.status !== 429
   ) {

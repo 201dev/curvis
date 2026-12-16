@@ -14,6 +14,44 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   { to: '/pengawas', label: 'Pengawas' },
 ] as const
 
+export function routeForRole(role: UserRole): NavRoute {
+  if (role === 'sppg_operator') return '/dapur'
+  if (role === 'school_pic') return '/sekolah'
+  return '/pengawas'
+}
+
+export function loginTabForRole(role: UserRole): 'sppg' | 'school' | 'regulator' {
+  if (role === 'sppg_operator') return 'sppg'
+  if (role === 'school_pic') return 'school'
+  return 'regulator'
+}
+
+export function resolvePortalRedirect(params: {
+  requiredRole: UserRole
+  userRole: UserRole | null | undefined
+  hasSession: boolean
+  isLoadingUser: boolean
+  isConvexReady: boolean
+}): string | null {
+  if (!params.isConvexReady || params.isLoadingUser) return null
+  if (!params.userRole || !params.hasSession) {
+    return `/masuk?tab=${loginTabForRole(params.requiredRole)}`
+  }
+  if (params.userRole !== params.requiredRole) {
+    return routeForRole(params.userRole)
+  }
+  return null
+}
+
+export function resolveScanBackLink(
+  role: UserRole | null | undefined,
+): { to: string; label: string } {
+  if (role === 'sppg_operator') return { to: '/dapur', label: 'Kembali ke Dapur' }
+  if (role === 'regulator_auditor') return { to: '/pengawas', label: 'Kembali ke Pengawasan' }
+  if (role === 'school_pic') return { to: '/sekolah', label: 'Kembali ke Sekolah' }
+  return { to: '/transparansi', label: 'Kembali ke Papan Publik' }
+}
+
 export function getVisibleNavItems(role: UserRole | null | undefined): readonly NavItemSpec[] {
   if (!role) return NAV_ITEMS
   return NAV_ITEMS.filter((item) => {

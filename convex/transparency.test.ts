@@ -112,11 +112,53 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     expect(board.summary.onTimeRatePct).not.toBeNull()
     expect(board.janjiVsSajiCards.length).toBeGreaterThanOrEqual(4)
 
-    // CRITICAL (MK 115/2024): LOCAL_HOLD must NEVER surface as a public hold alarm
+    // CRITICAL (MK 115/2024): LOCAL_HOLD must NEVER surface as a public hold alarm or leak ANOMALY sample
     const activeCard = board.janjiVsSajiCards.find((c) => c.batchCode === 'B-SMG-01-ACTIVE')
     expect(activeCard).toBeDefined()
     expect(activeCard!.publicStatus).toBe('SERVED_OR_ACTIVE')
     expect(activeCard!.publicStatusLabel).not.toContain('LOCAL_HOLD')
+    expect(activeCard!.schoolSamples.some((s) => s.decision === 'ANOMALY')).toBe(false)
+    expect(
+      activeCard!.schoolSamples.some((s) => s.schoolId === firstDelivery!.schoolId),
+    ).toBe(false)
+
+    // Once quorum escalates batch to PRECAUTIONARY_HOLD, samples become visible alongside neutral hold status
+    const secondDelivery = await t.run(async (ctx) => {
+      const deliveries = await ctx.db
+        .query('batchDeliveries')
+        .withIndex('by_batch', (q) => q.eq('batchId', activeBatch!._id))
+        .collect()
+      return deliveries.find((d) => d._id !== firstDelivery!._id) ?? null
+    })
+    expect(secondDelivery).not.toBeNull()
+    const pic2 = await t.action(api.auth.loginSchoolPic, {
+      schoolId: secondDelivery!.schoolId,
+      pin: '202602',
+    })
+    await t.mutation(api.prechecks.submitPrecheck, {
+      sessionToken: pic2.sessionToken,
+      mode: 'PASSPORT',
+      deliveryId: secondDelivery!._id,
+      safetyChecks: {
+        withinTimeWindow: true,
+        containerIntactClean: true,
+        colorNormal: true,
+        odorFresh: false,
+        textureCookedNormal: true,
+        tasteCheckPassed: false,
+      },
+      pciBreakdown: { ...DEFAULT_PCI_INPUT },
+      decision: 'ANOMALY',
+      reportType: 'ORGANOLEPTIC',
+      sampleSecured: true,
+      legalAttested: true,
+    })
+    const boardAfterQuorum = await t.query(api.transparency.getPublicBoard, { isSandbox: false })
+    const holdCard = boardAfterQuorum.janjiVsSajiCards.find(
+      (c) => c.batchCode === 'B-SMG-01-ACTIVE',
+    )
+    expect(holdCard!.publicStatus).toBe('HOLD_VERIFICATION')
+    expect(holdCard!.schoolSamples.filter((s) => s.decision === 'ANOMALY')).toHaveLength(2)
 
     // Zero-PII / Zero-Individual-Naming check on serialized payload
     const serialized = JSON.stringify(board)
@@ -330,5 +372,51 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
       slhsStatus: 'VALID',
     })
     expect(validFiltered.kitchens.some((k) => k._id === sppg01._id)).toBe(false)
+  })
+
+  it('scales getPublicBoard cleanly across 70+ active kitchens and skips card queries when includeCards is false', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+
+    await t.run(async (ctx) => {
+      const templateKitchen = (await ctx.db.query('sppgKitchens').first())!
+      const templatePrecheck = (await ctx.db.query('schoolPrechecks').first())!
+      const { _id: _kId, _creationTime: _kCt, ...kitchenBase } = templateKitchen
+      const { _id: _pId, _creationTime: _pCt, ...precheckBase } = templatePrecheck
+      void _kId
+      void _kCt
+      void _pId
+      void _pCt
+
+      for (let i = 0; i < 65; i += 1) {
+        const kId = await ctx.db.insert('sppgKitchens', {
+          ...kitchenBase,
+          kitchenCode: `SPPG-SCALE-${String(i + 1).padStart(3, '0')}`,
+          name: `SPPG Skala ${i + 1}`,
+          isSandbox: false,
+        })
+        await ctx.db.insert('schoolPrechecks', {
+          ...precheckBase,
+          kitchenId: kId,
+          isSandbox: false,
+        })
+      }
+    })
+
+    const mapOnly = await t.query(api.transparency.getPublicBoard, {
+      isSandbox: false,
+      includeCards: false,
+    })
+    expect(mapOnly.summary.totalKitchens).toBe(71)
+    expect(mapOnly.kitchens).toHaveLength(71)
+    expect(mapOnly.janjiVsSajiCards).toEqual([])
+
+    const fullBoard = await t.query(api.transparency.getPublicBoard, {
+      isSandbox: false,
+      includeCards: true,
+    })
+    expect(fullBoard.kitchens).toHaveLength(71)
+    expect(fullBoard.janjiVsSajiCards.length).toBeGreaterThanOrEqual(4)
   })
 })

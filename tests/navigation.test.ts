@@ -5,6 +5,9 @@ import {
   formatProfileEntityCode,
   getVisibleNavItems,
   resolveActiveNavPath,
+  resolvePortalRedirect,
+  resolveScanBackLink,
+  routeForRole,
 } from '../src/lib/navigation'
 
 describe('Navbar Role Visibility, Route Resolution & Assets', () => {
@@ -69,5 +72,97 @@ describe('Navbar Role Visibility, Route Resolution & Assets', () => {
   test('does not keep legacy underline override for active navbar links in portal.css', () => {
     const portalCss = readFileSync(join(import.meta.dir, '..', 'src/portal.css'), 'utf8')
     expect(portalCss).not.toContain('.portal nav a[aria-current="page"]')
+  })
+
+  test('resolves portal access redirects across guest, wrong-role, matching-role, and loading states', () => {
+    // Loading or offline never redirects prematurely
+    expect(
+      resolvePortalRedirect({
+        requiredRole: 'sppg_operator',
+        userRole: null,
+        hasSession: true,
+        isLoadingUser: true,
+        isConvexReady: true,
+      }),
+    ).toBeNull()
+    expect(
+      resolvePortalRedirect({
+        requiredRole: 'regulator_auditor',
+        userRole: null,
+        hasSession: false,
+        isLoadingUser: false,
+        isConvexReady: false,
+      }),
+    ).toBeNull()
+
+    // Public guest is directed to the matching login tab
+    expect(
+      resolvePortalRedirect({
+        requiredRole: 'sppg_operator',
+        userRole: null,
+        hasSession: false,
+        isLoadingUser: false,
+        isConvexReady: true,
+      }),
+    ).toBe('/masuk?tab=sppg')
+    expect(
+      resolvePortalRedirect({
+        requiredRole: 'school_pic',
+        userRole: null,
+        hasSession: false,
+        isLoadingUser: false,
+        isConvexReady: true,
+      }),
+    ).toBe('/masuk?tab=school')
+    expect(
+      resolvePortalRedirect({
+        requiredRole: 'regulator_auditor',
+        userRole: null,
+        hasSession: false,
+        isLoadingUser: false,
+        isConvexReady: true,
+      }),
+    ).toBe('/masuk?tab=regulator')
+
+    // Logged-in user visiting another role portal is redirected to their own portal, never /masuk
+    expect(
+      resolvePortalRedirect({
+        requiredRole: 'regulator_auditor',
+        userRole: 'sppg_operator',
+        hasSession: true,
+        isLoadingUser: false,
+        isConvexReady: true,
+      }),
+    ).toBe(routeForRole('sppg_operator'))
+    expect(
+      resolvePortalRedirect({
+        requiredRole: 'sppg_operator',
+        userRole: 'school_pic',
+        hasSession: true,
+        isLoadingUser: false,
+        isConvexReady: true,
+      }),
+    ).toBe('/sekolah')
+
+    // Matching role with active session stays on page
+    expect(
+      resolvePortalRedirect({
+        requiredRole: 'regulator_auditor',
+        userRole: 'regulator_auditor',
+        hasSession: true,
+        isLoadingUser: false,
+        isConvexReady: true,
+      }),
+    ).toBeNull()
+  })
+
+  test('routes invalid QR scan back-link to Papan Publik for guests and own portal for roles', () => {
+    expect(resolveScanBackLink(null)).toEqual({
+      to: '/transparansi',
+      label: 'Kembali ke Papan Publik',
+    })
+    expect(resolveScanBackLink('school_pic').to).toBe('/sekolah')
+    expect(resolveScanBackLink('sppg_operator').to).toBe('/dapur')
+    expect(resolveScanBackLink('regulator_auditor').to).toBe('/pengawas')
   })
 })

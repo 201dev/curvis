@@ -130,6 +130,7 @@ export function PublicTransparencyPage() {
           isSandbox,
           slhsStatus: isMap && statusFilter !== 'ALL' ? statusFilter : undefined,
           district: isMap ? districtFilter.trim() || undefined : undefined,
+          includeCards: !isMap,
         }
       : 'skip',
   )

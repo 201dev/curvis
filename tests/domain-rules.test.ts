@@ -19,7 +19,9 @@ import {
 import { extractQrToken } from '../src/lib/qrToken'
 import {
   ALLOWED_PUBLIC_NOTE_CODES,
+  computePublicBoardReadBudget,
   mapBatchStatusForPublic,
+  PUBLIC_BOARD_QUERY_LIMITS,
 } from '../src/lib/transparency'
 import { getAuditEventMeta, summarizeAuditPayload } from '../src/lib/auditFormat'
 import { getPublicComparison } from '../src/lib/publicComparison'
@@ -33,6 +35,7 @@ import {
   clearOfflinePrecheckQueue,
   enqueueOfflinePrecheck,
   flushOfflinePrecheckQueue,
+  isPermanentSyncError,
   loadOfflinePrecheckQueue,
   MAX_OFFLINE_PRECHECK_QUEUE,
   OFFLINE_PRECHECK_OUTBOX_KEY,
@@ -296,6 +299,20 @@ describe('Public Transparency Neutral Mapping & Zero-PII Codes (F5 / MK 115/2024
     expect(ALLOWED_PUBLIC_NOTE_CODES.has('PORTION_BELOW_REFERENCE')).toBe(true)
     expect(ALLOWED_PUBLIC_NOTE_CODES.has('FREE_TEXT_ACCUSATION')).toBe(false)
   })
+
+  test('bounds getPublicBoard read budget strictly below Convex 16,384-doc limit up to 500 kitchens', () => {
+    for (const kitchenCount of [0, 1, 6, 30, 65, 100, 101, 250, 500]) {
+      const budget = computePublicBoardReadBudget(kitchenCount)
+      expect(budget.perKitchenPrechecks).toBeGreaterThanOrEqual(10)
+      expect(budget.perKitchenPrechecks).toBeLessThanOrEqual(
+        PUBLIC_BOARD_QUERY_LIMITS.maxPrechecksPerKitchen,
+      )
+      expect(budget.maxEstimatedDocs).toBeLessThan(PUBLIC_BOARD_QUERY_LIMITS.convexDocReadCeiling)
+    }
+    expect(computePublicBoardReadBudget(6).perKitchenPrechecks).toBe(250)
+    expect(computePublicBoardReadBudget(65).perKitchenPrechecks).toBe(123)
+    expect(computePublicBoardReadBudget(500).perKitchenPrechecks).toBe(16)
+  })
 })
 
 describe('Audit Trail Display Formatter (F6)', () => {
@@ -444,6 +461,31 @@ describe('Offline Pre-Check Outbox Queue (Issue #21)', () => {
     expect(result.syncedCount).toBe(1)
     expect(result.stoppedByTransientError).toBe('Koneksi terputus.')
     expect(result.remaining.map((i) => i.id)).toEqual(['after-transient'])
+
+    // 401 session expiry must pause flushing and preserve queued drafts instead of dropping them
+    expect(isPermanentSyncError({ code: 'SESSION_EXPIRED', status: 401 })).toBe(false)
+    expect(isPermanentSyncError({ code: 'AUTH_REQUIRED', status: 401 })).toBe(false)
+    expect(isPermanentSyncError({ status: 401 })).toBe(false)
+    expect(isPermanentSyncError({ code: 'FORBIDDEN_NOT_BATCH_RECIPIENT', status: 403 })).toBe(true)
+
+    const authPaused = await flushOfflinePrecheckQueue(
+      async () => {
+        throw {
+          code: 'SESSION_EXPIRED',
+          status: 401,
+          message: 'Sesi telah berakhir. Silakan masuk kembali.',
+        }
+      },
+      {
+        storage: memoryStorage,
+        classifyError: (err) => err as { code?: string; status?: number; message: string },
+      },
+    )
+    expect(authPaused.droppedItems).toHaveLength(0)
+    expect(authPaused.syncedCount).toBe(0)
+    expect(authPaused.stoppedByTransientError).toBe('Sesi telah berakhir. Silakan masuk kembali.')
+    expect(authPaused.remaining.map((i) => i.id)).toEqual(['after-transient'])
+    expect(loadOfflinePrecheckQueue(memoryStorage).map((i) => i.id)).toEqual(['after-transient'])
   })
 })
 

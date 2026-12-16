@@ -193,7 +193,11 @@ export function IncidentDossierModal({
                     ) : (
                       <ShieldAlert className="size-3.5" aria-hidden="true" />
                     )}
-                    {dossier.chainVerification.valid ? 'Audit terverifikasi' : 'Audit perlu diperiksa'}
+                    {dossier.chainVerification.valid
+                      ? dossier.chainVerification.verifiedFromGenesis
+                        ? 'Audit terverifikasi'
+                        : `Audit terverifikasi (${dossier.chainVerification.checkedCount} catatan terbaru)`
+                      : 'Audit perlu diperiksa'}
                   </span>
                 </div>
                 <p className="tabular-nums mt-1 text-xs font-bold text-[#506984]">
@@ -377,14 +381,34 @@ export function IncidentDossierModal({
                     title="Bukti audit"
                     meta={`${dossier.relatedAuditEntries.length} catatan terkait`}
                   >
+                    <p
+                      className={cn(
+                        'mb-2.5 text-[11px]',
+                        dossier.chainVerification.valid
+                          ? 'text-[#506984]'
+                          : 'font-bold text-[#bb3535]',
+                      )}
+                    >
+                      {dossier.chainVerification.valid
+                        ? dossier.chainVerification.verifiedFromGenesis
+                          ? `Seluruh ${dossier.chainVerification.checkedCount} catatan rantai audit terverifikasi sejak awal.`
+                          : `${dossier.chainVerification.checkedCount} catatan audit terbaru terverifikasi berurutan (verifikasi penuh tersedia di panel Riwayat audit).`
+                        : (dossier.chainVerification.reason ??
+                          'Verifikasi rantai audit menemukan ketidaksesuaian.')}
+                    </p>
                     <ul className="space-y-2 text-xs">
                       {dossier.relatedAuditEntries.map((entry) => (
                         <li
                           key={entry._id}
-                          className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-baseline gap-x-2 sm:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                          className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-baseline gap-x-2 sm:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)_auto]"
                         >
-                          <span className="tabular-nums font-bold text-[#216fc5]">
-                            #{entry.sequenceNumber}
+                          <span
+                            className={cn(
+                              'tabular-nums font-bold',
+                              entry.sequenceNumber !== null ? 'text-[#216fc5]' : 'text-[#506984]',
+                            )}
+                          >
+                            {entry.sequenceNumber !== null ? `#${entry.sequenceNumber}` : '—'}
                           </span>
                           <span className="font-bold">{getAuditEventMeta(entry.eventType).label}</span>
                           <span className="tabular-data col-start-2 row-start-2 truncate text-[10px] text-[#506984] sm:col-start-auto sm:row-start-auto">
