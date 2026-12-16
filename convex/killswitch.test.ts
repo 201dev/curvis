@@ -255,4 +255,37 @@ describe('S1-E6 F4 Cross-School Preventive Hold Engine & Blast-Radius Graph (Iss
     )
     expect(verification.valid).toBe(true)
   })
+
+  it('returns EXPIRED effective SLHS in listBlastRadiusFeed when stored slhsStatus is VALID with past slhsExpiresAt', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+
+    const regulator = await t.action(api.auth.login, {
+      email: 'auditor@curvis.sim',
+      password: 'curvis-auditor-demo-2026',
+      expectedRole: 'regulator_auditor',
+    })
+
+    const feedBefore = await t.query(api.killswitch.listBlastRadiusFeed, {
+      sessionToken: regulator.sessionToken,
+    })
+    const targetBefore = feedBefore.find((item) => item.kitchen.slhsStatus === 'VALID')
+    expect(targetBefore).toBeDefined()
+
+    // Keep raw slhsStatus as VALID while moving slhsExpiresAt into the past
+    await t.run(async (ctx) => {
+      await ctx.db.patch(targetBefore!.kitchen._id, {
+        slhsStatus: 'VALID',
+        slhsExpiresAt: Date.now() - 60_000,
+      })
+    })
+
+    const feedAfter = await t.query(api.killswitch.listBlastRadiusFeed, {
+      sessionToken: regulator.sessionToken,
+    })
+    const targetAfter = feedAfter.find((item) => item.batchId === targetBefore!.batchId)
+    expect(targetAfter).toBeDefined()
+    expect(targetAfter?.kitchen.slhsStatus).toBe('EXPIRED')
+  })
 })

@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
 import rateLimiterTest from '@convex-dev/rate-limiter/test'
+import { ConvexError, type Value } from 'convex/values'
 import { describe, expect, it } from 'vitest'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
@@ -10,6 +11,34 @@ import { testPhoto, testPhotoHash } from './testPhotos.test'
 import { validateStoredPhoto } from './media'
 
 const modules = import.meta.glob(['./**/*.ts', '!./**/*.test.ts'])
+
+async function expectConvexErrorCode(
+  promise: Promise<unknown>,
+  expectedCode: string,
+  expectedStatus?: number,
+) {
+  try {
+    await promise
+    expect.unreachable(`Expected ConvexError(${expectedCode})`)
+  } catch (err) {
+    expect(err).toBeInstanceOf(ConvexError)
+    const rawData = (err as ConvexError<Value>).data
+    let parsed: { code?: string; status?: number; message?: string } = {}
+    if (typeof rawData === 'string') {
+      try {
+        parsed = JSON.parse(rawData) as typeof parsed
+      } catch {
+        parsed = { code: rawData, message: rawData }
+      }
+    } else if (rawData && typeof rawData === 'object') {
+      parsed = rawData as typeof parsed
+    }
+    expect(parsed.code).toBe(expectedCode)
+    if (expectedStatus !== undefined) {
+      expect(parsed.status).toBe(expectedStatus)
+    }
+  }
+}
 
 describe('photo verification', () => {
   it('rejects forged hashes, metadata and unverified files', async () => {
@@ -79,5 +108,42 @@ describe('photo verification', () => {
       await t.mutation(internal.media.deleteUnverifiedBlob, { storageId: validPhotoId }),
     ).toBe(false)
     expect(await blobExists(validPhotoId)).toBe(true)
+  })
+
+  it('enforces 30/hr per-user rate limit on generateUploadUrl', async () => {
+    const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
+    await t.mutation(internal.seed.seedProduction, {})
+
+    const user1 = await t.action(api.auth.login, {
+      email: 'sppg01@curvis.sim',
+      password: 'curvis-sppg01-demo',
+    })
+    const user2 = await t.action(api.auth.login, {
+      email: 'sppg02@curvis.sim',
+      password: 'curvis-sppg02-demo',
+    })
+
+    for (let i = 0; i < 30; i += 1) {
+      const url = await t.mutation(api.media.generateUploadUrl, {
+        sessionToken: user1.sessionToken,
+      })
+      expect(typeof url).toBe('string')
+      expect(url.length).toBeGreaterThan(0)
+    }
+
+    await expectConvexErrorCode(
+      t.mutation(api.media.generateUploadUrl, {
+        sessionToken: user1.sessionToken,
+      }),
+      'RATE_LIMITED',
+      429,
+    )
+
+    // Another user's quota is isolated
+    const otherUrl = await t.mutation(api.media.generateUploadUrl, {
+      sessionToken: user2.sessionToken,
+    })
+    expect(otherUrl.length).toBeGreaterThan(0)
   })
 })

@@ -12,6 +12,7 @@ import {
   MIN_HOT_DISPATCH_TEMP_C,
 } from '../src/lib/haccp'
 import { canonicalizePayload } from '../src/lib/hashChain'
+import { getEffectiveSlhsStatus } from '../src/lib/slhs'
 import { recordAuditEvent } from './lib/audit'
 import {
   requireKitchenOwnership,
@@ -690,6 +691,7 @@ export const getBatchByQrToken = query({
         authedUser.isSandbox === delivery.isSandbox)
 
     const maskLocalHold = !canSeeInternalStatus && batch.status === 'LOCAL_HOLD'
+    const now = Date.now()
 
     return {
       delivery: {
@@ -731,7 +733,7 @@ export const getBatchByQrToken = query({
         kitchenCode: kitchen.kitchenCode,
         name: kitchen.name,
         district: kitchen.district,
-        slhsStatus: kitchen.slhsStatus,
+        slhsStatus: getEffectiveSlhsStatus(kitchen.slhsStatus, kitchen.slhsExpiresAt, now),
         slhsNumber: kitchen.slhsNumber,
         slhsExpiresAt: kitchen.slhsExpiresAt,
       },
@@ -761,13 +763,17 @@ export const purgeExpiredNonces = internalMutation({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
+    const BATCH_LIMIT = 200
     const now = Date.now()
     const expired = await ctx.db
       .query('batchNonces')
       .withIndex('by_expires_at', (q) => q.lt('expiresAt', now))
-      .take(200)
+      .take(BATCH_LIMIT)
     for (const nonce of expired) {
       await ctx.db.delete(nonce._id)
+    }
+    if (expired.length === BATCH_LIMIT) {
+      await ctx.scheduler.runAfter(0, internal.batches.purgeExpiredNonces, {})
     }
     return expired.length
   },
