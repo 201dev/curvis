@@ -65,14 +65,17 @@ svg { --stroke: 1.6s; --expression: 4.8s; }
   55%, 86% { transform: none; }
   65%, 76% { transform: translateY(-1.1px); }
 }
-.eye { transform-box: fill-box; transform-origin: center; animation: blink var(--expression) ease-in-out infinite; }
 .pupil { animation: glance var(--expression) ease-in-out infinite; }
-.lids { opacity: 0; animation: lids var(--expression) ease-in-out infinite; }
 .smile { transform-origin: 479px 3383px; animation: smile var(--expression) ease-in-out infinite; }
 .cheeks { animation: blush var(--expression) ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; }
 }
+@keyframes vicoEyelidUpperBlink { 0%, 18%, 22%, 62%, 79%, 100% { transform: translateY(-72px); } 20%, 64%, 77% { transform: translateY(0); } }
+@keyframes vicoEyelidLowerBlink { 0%, 18%, 22%, 62%, 79%, 100% { transform: translateY(34px); } 20%, 64%, 77% { transform: translateY(0); } }
+.vico-eyelid-upper { transform: translateY(-72px); animation: vicoEyelidUpperBlink var(--expression) cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.vico-eyelid-lower { transform: translateY(34px); animation: vicoEyelidLowerBlink var(--expression) cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@media (prefers-reduced-motion: reduce) { .vico-eyelid-upper, .vico-eyelid-lower { animation: none !important; } }
 </style>
 <g transform="translate(-370 -3334)">
 <ellipse cx="444" cy="3414" rx="57" ry="8" fill="#4b9dd6" opacity=".16"/>
@@ -279,6 +282,11 @@ svg { --stroke: 1.6s; --expression: 4.8s; }
 <path d="M469.133 3366.82C470.689 3366.82 470.898 3369.12 469.283 3369.66C468.739 3369.63 468.331 3369.31 468.158 3368.8C468.02 3368.37 468.061 3367.9 468.271 3367.51C468.478 3367.12 468.728 3366.95 469.133 3366.82Z" fill="#D7EAFA"/>
 </g>
 </g>
+<clipPath id="eyelid-clip-0"><ellipse cx="468.5" cy="3368.9" rx="6.7" ry="7.1" /></clipPath>
+<g clip-path="url(#eyelid-clip-0)"><g transform="translate(468.5 3369.5) scale(0.1528 0.1667)">
+<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#3D88D6" /></g>
+<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#3D88D6" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#132C50" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
+</g></g>
 <g class="eye">
 <path d="M485.802 3371.84C486.105 3370.77 486.435 3370.03 487.094 3369.13C488.962 3366.57 492.376 3366.36 493.917 3369.37C495.491 3372.46 494.453 3377.1 491.305 3378.78C489.489 3379.74 487.628 3379.04 486.532 3377.39C485.413 3375.51 485.361 3373.96 485.802 3371.84Z" fill="#D7EAFA"/>
 <g class="pupil">
@@ -286,8 +294,11 @@ svg { --stroke: 1.6s; --expression: 4.8s; }
 <path d="M490.291 3371.08C491.733 3370.91 491.937 3372.8 490.769 3373.58C489.444 3373.77 489.065 3371.83 490.291 3371.08Z" fill="#D7EAFA"/>
 </g>
 </g>
-<path class="lids" d="M464.5 3370Q469 3363 473 3371M486 3374Q490.5 3368 493.5 3375"
-  stroke="#132C50" stroke-width="2.1" stroke-linecap="round"/>
+<clipPath id="eyelid-clip-1"><ellipse cx="490.5" cy="3372.4" rx="5.7" ry="6.6" /></clipPath>
+<g clip-path="url(#eyelid-clip-1)"><g transform="translate(490.5 3373) scale(0.125 0.1538)">
+<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#3D88D6" /></g>
+<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#3D88D6" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#132C50" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
+</g></g>
 <g class="cheeks">
 <path d="M496.638 3383.87C495.193 3384.02 492.879 3383.58 492.277 3382.01C491.95 3381.11 492.632 3380.31 493.467 3380.05C494.869 3379.62 496.25 3379.87 497.545 3380.48C499.657 3381.97 498.91 3383.43 496.638 3383.87Z" fill="#EE7C81"/>
 <path d="M457.958 3373.26C459.512 3373.15 460.803 3373.22 462.177 3374.05C464.149 3375.25 464.211 3377.24 461.67 3377.7C460.268 3377.94 458.825 3377.7 457.582 3377.01C455.412 3375.79 455.302 3373.94 457.958 3373.26Z" fill="#EE7C81"/>
