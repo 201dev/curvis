@@ -598,7 +598,7 @@ export function KitchenPortalPage() {
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#647a91]">Wilayah</p>
                   <p className="mt-0.5 text-sm font-extrabold text-curvis-ink sm:text-base">
-                    {kitchen.district}, Kota Semarang
+                    {kitchen.district}
                   </p>
                 </div>
               </div>
