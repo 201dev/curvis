@@ -52,6 +52,50 @@
   user-select: none;
 }
 
+.about-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 28rem;
+  background: #e3f4fe;
+}
+
+.about-hero-art {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 9.75rem);
+  height: 11.75rem;
+  width: 95.0625rem;
+  max-width: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.about-hero-title {
+  font-size: clamp(1.625rem, 7.2vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.faq-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 21.5rem;
+  background: #e3f4fe;
+}
+
+.faq-hero-art {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 9.05rem);
+  height: 10.75rem;
+  width: 111rem;
+  max-width: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+}
+
 .public-hero-title {
   font-size: clamp(1.625rem, 8.1vw, 2rem);
   line-height: 1.13;
@@ -152,6 +196,32 @@
   .portal-scenic-hero-art {
     left: 50%;
     height: 18.75rem;
+    width: 180rem;
+  }
+
+  .about-hero {
+    min-height: 29.0625rem;
+  }
+
+  .about-hero-art {
+    left: 50%;
+    height: 22.25rem;
+    width: 180rem;
+  }
+
+  .about-hero-title {
+    font-size: clamp(2.125rem, 3.8vw, 3.375rem);
+    line-height: 1.12;
+    letter-spacing: -0.035em;
+  }
+
+  .faq-hero {
+    min-height: 18.75rem;
+  }
+
+  .faq-hero-art {
+    left: 50%;
+    height: 17.4375rem;
     width: 180rem;
   }
 
