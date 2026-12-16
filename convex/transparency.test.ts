@@ -247,6 +247,17 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
       expectedRole: 'regulator_auditor',
     })
 
+    const reply = (sessionToken: string, responseText = 'Kami telah memeriksa kembali takaran porsi.') =>
+      t.mutation(api.transparency.replyToPublicReport, {
+        sessionToken, reportId: reportRes.reportId, responseText,
+      })
+    await expectConvexErrorCode(reply(op02.sessionToken), 'FORBIDDEN', 403)
+    await expectConvexErrorCode(reply(auditor.sessionToken), 'FORBIDDEN', 403)
+    await expectConvexErrorCode(reply(op01.sessionToken, '   pendek   '), 'INVALID_REPLY', 400)
+    await expectConvexErrorCode(reply(op01.sessionToken, 'Hubungi 081234567890'), 'PRIVATE_DATA', 400)
+    await reply(op01.sessionToken)
+    await expectConvexErrorCode(reply(op01.sessionToken), 'ALREADY_REPLIED', 409)
+
     // Wrong role rejected
     await expectConvexErrorCode(
       t.mutation(api.transparency.submitSppgClarification, {
@@ -298,7 +309,10 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     const activeCard = boardAfter.janjiVsSajiCards.find((c) => c.batchCode === 'B-SMG-01-ACTIVE')
     expect(activeCard!.clarifications.length).toBeGreaterThanOrEqual(1)
     expect(activeCard!.clarifications[0]!.responseText).toContain('SPPG Tembalang 01')
-    expect(boardAfter.recentPublicReports.some((r) => r._id === reportRes.reportId)).toBe(true)
+    expect(boardAfter.recentPublicReports.find((r) => r._id === reportRes.reportId)).toMatchObject({
+      status: 'DILAPORKAN',
+      reply: { text: 'Kami telah memeriksa kembali takaran porsi.', photoUrl: null },
+    })
 
     // SPPG operator cannot verify citizen reports, regulator can advance status (#11)
     await expectConvexErrorCode(
@@ -345,7 +359,7 @@ describe('S2-E1 F5 Public Transparency Board, Zero-PII Reports & Hak Jawab SPPG 
     )
     expect(chainCheck.valid).toBe(true)
     expect(auditRows.some((r) => r.eventType === 'PUBLIC_REPORT_SUBMITTED')).toBe(true)
-    expect(auditRows.some((r) => r.eventType === 'SPPG_CLARIFIED')).toBe(true)
+    expect(auditRows.filter((r) => r.eventType === 'SPPG_CLARIFIED' && r.entityId === reportRes.reportId)).toHaveLength(1)
   })
 
   it('excludes expired VALID kitchens from validSlhsCount and VALID filter on getPublicBoard', async () => {

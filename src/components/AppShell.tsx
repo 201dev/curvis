@@ -89,15 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const isLanding = pathname === '/'
   const isLogin = pathname === '/masuk'
-  const isPublicBoard =
-    pathname === '/transparansi' ||
-    pathname === '/dapur' ||
-    pathname === '/sekolah' ||
-    pathname === '/pengawas' ||
-    pathname === '/tentang' ||
-    pathname === '/faq' ||
-    pathname.startsWith('/scan/')
-  const isCompactFooter = pathname.startsWith('/scan/')
+  const isPublicBoard = !isLanding && !isLogin
 
   const allowedPortals = new Set<string>(getVisibleNavItems(user?.role).map((item) => item.to))
   const footerColumns = FOOTER_COLUMNS.map((col) => ({
@@ -137,14 +129,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      {isLogin ? null : !isCompactFooter ? (
-        <footer className={cn('text-curvis-footer-ink', isPublicBoard ? 'public-footer' : !isLanding && 'mt-8')}>
-          {!isLanding && !isPublicBoard && (
-            <div
-              aria-hidden="true"
-              className="h-14 w-full bg-[linear-gradient(180deg,transparent_0%,#e7f4fd_100%)]"
-            />
-          )}
+      {!isLogin && (
+        <footer className={cn('text-curvis-footer-ink', isPublicBoard && 'public-footer')}>
           <ScenicFooterScene publicBoard={isPublicBoard} />
           <div className={cn('curvis-footer-below-fold', isPublicBoard ? 'bg-[#97dbfa] md:bg-[#86d2f7]' : 'landing-footer-surface')}>
             {!isPublicBoard && <div aria-hidden="true" className="w-full overflow-hidden">
@@ -233,12 +219,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </div>
               </div>
             </div>
-          </div>
-        </footer>
-      ) : (
-        <footer className="mt-auto border-t border-border bg-white">
-          <div className="site-container py-4 text-xs text-muted-foreground">
-            <p>© 2026 Curvis</p>
           </div>
         </footer>
       )}

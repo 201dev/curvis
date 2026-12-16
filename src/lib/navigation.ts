@@ -1,14 +1,19 @@
 import type { SafeUser, UserRole } from '@/app/authContext'
 
-export type NavRoute = '/transparansi' | '/dapur' | '/sekolah' | '/pengawas'
+export type NavRoute = '/transparansi' | '/tentang' | '/dapur' | '/sekolah' | '/pengawas'
 
 export interface NavItemSpec {
   readonly to: NavRoute
   readonly label: string
 }
 
-export const NAV_ITEMS: readonly NavItemSpec[] = [
+export const PUBLIC_NAV_ITEMS: readonly NavItemSpec[] = [
   { to: '/transparansi', label: 'Publik' },
+  { to: '/tentang', label: 'Tentang Curvis' },
+]
+
+const NAV_ITEMS: readonly NavItemSpec[] = [
+  ...PUBLIC_NAV_ITEMS,
   { to: '/dapur', label: 'Dapur SPPG' },
   { to: '/sekolah', label: 'Sekolah' },
   { to: '/pengawas', label: 'Pengawas' },
@@ -53,9 +58,9 @@ export function resolveScanBackLink(
 }
 
 const ROLE_NAV_ITEMS: Record<UserRole, readonly NavItemSpec[]> = {
-  sppg_operator: NAV_ITEMS.filter((i) => i.to === '/transparansi' || i.to === '/dapur'),
-  school_pic: NAV_ITEMS.filter((i) => i.to === '/transparansi' || i.to === '/sekolah'),
-  regulator_auditor: NAV_ITEMS.filter((i) => i.to === '/transparansi' || i.to === '/pengawas'),
+  sppg_operator: NAV_ITEMS.filter((i) => PUBLIC_NAV_ITEMS.includes(i) || i.to === '/dapur'),
+  school_pic: NAV_ITEMS.filter((i) => PUBLIC_NAV_ITEMS.includes(i) || i.to === '/sekolah'),
+  regulator_auditor: NAV_ITEMS.filter((i) => PUBLIC_NAV_ITEMS.includes(i) || i.to === '/pengawas'),
 }
 
 export function getVisibleNavItems(role: UserRole | null | undefined): readonly NavItemSpec[] {

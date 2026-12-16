@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { useAction, useMutation } from 'convex/react'
 import {
   AlertTriangle,
@@ -11,6 +11,8 @@ import {
   CloudUpload,
   Eraser,
   ShieldAlert,
+  LockKeyhole,
+  X,
   WifiOff,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -35,6 +37,7 @@ import {
   type TriComponentLevel,
 } from '@/lib/pci'
 import type { CosignerRole, ReportType } from '@/lib/quorum'
+import { ServingAlert } from '@/components/SajiCheckSummary'
 import { cn } from '@/lib/utils'
 
 const PrivacyPhotoBlurEditor = lazy(() =>
@@ -120,6 +123,11 @@ const FRUIT_OPTIONS: Array<{ value: FruitLevel; label: string }> = [
   { value: 'UPF_SUBSTITUTED', label: 'Kemasan (UPF)' },
 ]
 
+function newQueueEntry() {
+  const queuedAt = Date.now()
+  return { id: `${queuedAt}-${Math.random().toString(36).slice(2, 8)}`, queuedAt }
+}
+
 function loadDraft(storageKey: string): DraftPayload | null {
   try {
     const raw = window.localStorage.getItem(storageKey)
@@ -139,6 +147,10 @@ export function SchoolPrecheckForm({
   recipientCount,
   isTimeExpired = false,
   isBatchLocked = false,
+  holdReason,
+  deliverySummary,
+  referenceMenu,
+  menuNames,
   onSubmitted,
 }: {
   sessionToken: string
@@ -150,6 +162,10 @@ export function SchoolPrecheckForm({
   recipientCount?: number
   isTimeExpired?: boolean
   isBatchLocked?: boolean
+  holdReason?: string
+  deliverySummary?: ReactNode
+  referenceMenu?: ReactNode
+  menuNames?: Record<'animalProtein' | 'stapleCarb' | 'vegetable' | 'plantProtein' | 'freshFruit', string>
   onSubmitted?: (result: {
     decision: 'PASS' | 'WARN' | 'ANOMALY'
     pciScore: number
@@ -393,6 +409,7 @@ export function SchoolPrecheckForm({
     effectiveSafety.odorFresh &&
     effectiveSafety.textureCookedNormal
 
+  const failedItem = SAFETY_ITEMS.find(({ key }) => !effectiveSafety[key])
   const allSixPassed = priorFivePassed && effectiveSafety.tasteCheckPassed
   const passedCount = [
     effectiveSafety.withinTimeWindow,
@@ -522,8 +539,7 @@ export function SchoolPrecheckForm({
         return
       }
       const nextQueue = enqueueOfflinePrecheck({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        queuedAt: Date.now(),
+        ...newQueueEntry(),
         draftKey,
         mode,
         deliveryId: mode === 'PASSPORT' ? deliveryId : undefined,
@@ -617,7 +633,7 @@ export function SchoolPrecheckForm({
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-4 lg:space-y-5" data-decision={derivedDecision}>
       {!isOnline && (
         <div
           role="status"
@@ -698,17 +714,32 @@ export function SchoolPrecheckForm({
         </section>
       )}
 
+      {deliverySummary}
+      {mode === 'PASSPORT' && derivedDecision === 'ANOMALY' && (
+        <ServingAlert>
+          {isBatchLocked ? holdReason : (
+            <>
+              {reportType === 'SYMPTOMATIC' ? 'Ada keluhan siswa.' : failedItem?.title + ' tidak sesuai.'}
+              {' '}{!priorFivePassed || reportType === 'SYMPTOMATIC'
+                ? 'Lewati uji cicip dan amankan 1 ompreng sampel.'
+                : 'Amankan 1 ompreng sampel.'}
+            </>
+          )}
+        </ServingAlert>
+      )}
+      {referenceMenu}
+
       {/* 2-Column Middle Grid: Keamanan makanan + Kelengkapan porsi */}
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
         {/* Card Left: Keamanan makanan */}
-        <section className="portal-panel p-5 sm:p-7">
+        <section className="portal-panel min-w-0 p-4 sm:px-6 sm:py-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-lg font-extrabold tracking-tight text-curvis-ink">
+            <h3 className="text-lg font-bold tracking-tight text-curvis-ink sm:text-2xl">
               Keamanan makanan
             </h3>
             <span
               className={cn(
-                'tabular-data rounded-full px-3 py-1 text-xs font-extrabold',
+                'rounded-full px-3 py-1 text-xs font-bold sm:text-[13px]',
                 allSixPassed
                   ? 'bg-[#e8f8ef] text-[#147a55]'
                   : 'bg-[#fef0f0] text-[#c93636]',
@@ -722,7 +753,7 @@ export function SchoolPrecheckForm({
           <div
             role="group"
             aria-label="Jenis laporan"
-            className="mt-4 grid grid-cols-2 gap-1.5 rounded-2xl bg-[#eaf4fd] p-1.5"
+            className="mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-[#eaf4fd] p-1"
           >
             {(
               [
@@ -738,7 +769,7 @@ export function SchoolPrecheckForm({
                   aria-pressed={active}
                   onClick={() => setReportType(opt.value)}
                   className={cn(
-                    'min-h-11 rounded-xl px-3 text-xs font-extrabold transition-all sm:text-sm',
+                    'min-h-11 rounded-xl px-1 text-xs font-bold transition-all sm:text-sm',
                     active
                       ? opt.value === 'SYMPTOMATIC'
                         ? 'bg-white text-[#c93636] shadow-[0_2px_0_#f2cccc]'
@@ -806,7 +837,7 @@ export function SchoolPrecheckForm({
             </div>
           )}
 
-          <p className="mt-4 text-xs font-medium text-[#647a91]">
+          <p className="mt-3 text-sm font-medium text-[#49627e]">
             Matikan indikator yang tidak sesuai.
           </p>
 
@@ -824,13 +855,19 @@ export function SchoolPrecheckForm({
               return (
                 <div
                   key={item.key}
-                  className="flex items-center justify-between gap-4 py-3.5 first:pt-2 last:pb-0"
+                  className={cn('flex min-h-[60px] items-center justify-between gap-3 py-2',
+                    !passed && !disabled && '-mx-1 rounded-xl bg-[#fff0f0] px-1 text-[#ac292f]')}
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-extrabold text-curvis-ink">{item.title}</p>
-                    <p className="mt-0.5 text-xs font-medium text-[#647a91]">{item.detail}</p>
+                    <p className="text-sm font-bold sm:text-[15px]">{item.title}</p>
+                    <p className="text-xs text-[#49627e] sm:text-[13px]">
+                      {disabled && item.key === 'tasteCheckPassed'
+                        ? 'Dilewati karena ' + failedItem?.title.toLowerCase() + ' tidak sesuai.'
+                        : !passed ? item.title + ' tidak sesuai.'
+                        : item.key === 'withinTimeWindow' && mode === 'PASSPORT'
+                          ? 'Masih dalam batas waktu paspor.' : item.detail}
+                    </p>
                   </div>
-
                   <button
                     type="button"
                     role="switch"
@@ -838,22 +875,15 @@ export function SchoolPrecheckForm({
                     aria-label={item.title}
                     disabled={disabled}
                     onClick={() => toggleSafetyItem(item.key)}
-                    className={cn(
-                      'relative inline-flex !min-h-8 h-8 w-[3.25rem] shrink-0 items-center rounded-full p-1 transition-colors disabled:cursor-not-allowed disabled:opacity-55',
-                      passed ? 'bg-[#13986b]' : 'bg-[#d94b4b]',
-                    )}
+                    className="flex min-h-11 shrink-0 items-center rounded-xl"
                   >
-                    <span
-                      className={cn(
-                        'flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-xs transition-transform',
-                        passed ? 'translate-x-5 text-[#13986b]' : 'translate-x-0 text-[#d94b4b]',
-                      )}
-                    >
-                      {passed ? (
-                        <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
-                      ) : (
-                        <span className="h-2 w-2 rounded-full bg-current" aria-hidden="true" />
-                      )}
+                    <span className={cn('flex h-7 w-12 items-center rounded-full p-1',
+                      disabled ? 'bg-[#dce6ef] text-[#49627e]' : passed
+                        ? 'bg-[#09856a] text-[#08664d]' : 'bg-[#c93636] text-[#ac292f]')}>
+                      <span className={cn('grid size-5 place-items-center rounded-full bg-white motion-safe:transition-transform',
+                        passed && 'translate-x-5')} aria-hidden="true">
+                        {disabled ? <LockKeyhole size={13} /> : passed ? <Check size={14} /> : <X size={14} />}
+                      </span>
                     </span>
                   </button>
                 </div>
@@ -867,25 +897,24 @@ export function SchoolPrecheckForm({
                 type="checkbox"
                 checked={sampleSecured}
                 onChange={(e) => setSampleSecured(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[#c93636]"
+                className="size-5 shrink-0 accent-[#b52d32]!"
               />
               <span>
-                1 ompreng sampel telah dipisahkan dan diamankan di sekolah untuk verifikasi
-                Dinkes/BPOM.
+                Saya sudah memisahkan dan mengamankan 1 ompreng sampel.
               </span>
             </label>
           )}
         </section>
 
         {/* Card Right: Kelengkapan porsi (PCI 0-100) */}
-        <section className="portal-panel p-5 sm:p-7">
+        <section className="portal-panel min-w-0 p-4 sm:px-6 sm:py-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-lg font-extrabold tracking-tight text-curvis-ink">
+            <h3 className="text-lg font-bold tracking-tight text-curvis-ink sm:text-2xl">
               Kelengkapan porsi
             </h3>
             <span
               className={cn(
-                'tabular-data rounded-full px-3 py-1 text-xs font-extrabold',
+                'rounded-full px-3 py-1 text-xs font-bold sm:text-[13px]',
                 pci.band === 'COMPLIANT'
                   ? 'bg-[#e8f8ef] text-[#147a55]'
                   : pci.band === 'NEEDS_REVIEW'
@@ -897,7 +926,7 @@ export function SchoolPrecheckForm({
             </span>
           </div>
 
-          <div className="mt-4 space-y-3.5">
+          <div className="mt-3 space-y-3 lg:space-y-5">
             {/* 1. Lauk hewani */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
@@ -910,11 +939,12 @@ export function SchoolPrecheckForm({
                     className="h-8 w-8 object-contain"
                   />
                 </span>
-                <label htmlFor="pci-animal" className="text-sm font-extrabold text-curvis-ink">
+                <label htmlFor="pci-animal" className="text-sm font-bold text-curvis-ink sm:text-[15px]">
                   Lauk hewani
+                  {menuNames && <span className="block text-xs font-normal text-[#49627e] sm:text-[13px]">{menuNames.animalProtein}</span>}
                 </label>
               </div>
-              <div className="relative w-36 shrink-0 sm:w-44">
+              <div className="relative w-[35%] max-w-[138px] shrink-0">
                 <select
                   id="pci-animal"
                   value={pciBreakdown.animalProtein}
@@ -924,7 +954,7 @@ export function SchoolPrecheckForm({
                       animalProtein: e.target.value as ProteinLevel,
                     }))
                   }
-                  className="min-h-11 w-full appearance-none pr-9 pl-3.5 text-sm font-bold text-curvis-ink"
+                  className="min-h-11 w-full appearance-none border-[#c4ddf5]! bg-[#f8fbff]! pr-6 pl-2 text-[13px]! font-bold text-curvis-ink sm:pl-3 sm:text-sm!"
                 >
                   {PROTEIN_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -951,11 +981,12 @@ export function SchoolPrecheckForm({
                     className="h-8 w-8 object-contain"
                   />
                 </span>
-                <label htmlFor="pci-staple" className="text-sm font-extrabold text-curvis-ink">
+                <label htmlFor="pci-staple" className="text-sm font-bold text-curvis-ink sm:text-[15px]">
                   Makanan pokok
+                  {menuNames && <span className="block text-xs font-normal text-[#49627e] sm:text-[13px]">{menuNames.stapleCarb}</span>}
                 </label>
               </div>
-              <div className="relative w-36 shrink-0 sm:w-44">
+              <div className="relative w-[35%] max-w-[138px] shrink-0">
                 <select
                   id="pci-staple"
                   value={pciBreakdown.staple}
@@ -965,7 +996,7 @@ export function SchoolPrecheckForm({
                       staple: e.target.value as TriComponentLevel,
                     }))
                   }
-                  className="min-h-11 w-full appearance-none pr-9 pl-3.5 text-sm font-bold text-curvis-ink"
+                  className="min-h-11 w-full appearance-none border-[#c4ddf5]! bg-[#f8fbff]! pr-6 pl-2 text-[13px]! font-bold text-curvis-ink sm:pl-3 sm:text-sm!"
                 >
                   {TRI_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -992,11 +1023,12 @@ export function SchoolPrecheckForm({
                     className="h-8 w-8 object-contain"
                   />
                 </span>
-                <label htmlFor="pci-veg" className="text-sm font-extrabold text-curvis-ink">
+                <label htmlFor="pci-veg" className="text-sm font-bold text-curvis-ink sm:text-[15px]">
                   Sayur
+                  {menuNames && <span className="block text-xs font-normal text-[#49627e] sm:text-[13px]">{menuNames.vegetable}</span>}
                 </label>
               </div>
-              <div className="relative w-36 shrink-0 sm:w-44">
+              <div className="relative w-[35%] max-w-[138px] shrink-0">
                 <select
                   id="pci-veg"
                   value={pciBreakdown.vegetable}
@@ -1006,7 +1038,7 @@ export function SchoolPrecheckForm({
                       vegetable: e.target.value as TriComponentLevel,
                     }))
                   }
-                  className="min-h-11 w-full appearance-none pr-9 pl-3.5 text-sm font-bold text-curvis-ink"
+                  className="min-h-11 w-full appearance-none border-[#c4ddf5]! bg-[#f8fbff]! pr-6 pl-2 text-[13px]! font-bold text-curvis-ink sm:pl-3 sm:text-sm!"
                 >
                   {TRI_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -1033,11 +1065,12 @@ export function SchoolPrecheckForm({
                     className="h-8 w-8 object-contain"
                   />
                 </span>
-                <label htmlFor="pci-plant" className="text-sm font-extrabold text-curvis-ink">
+                <label htmlFor="pci-plant" className="text-sm font-bold text-curvis-ink sm:text-[15px]">
                   Lauk nabati
+                  {menuNames && <span className="block text-xs font-normal text-[#49627e] sm:text-[13px]">{menuNames.plantProtein}</span>}
                 </label>
               </div>
-              <div className="relative w-36 shrink-0 sm:w-44">
+              <div className="relative w-[35%] max-w-[138px] shrink-0">
                 <select
                   id="pci-plant"
                   value={pciBreakdown.plantProtein}
@@ -1047,7 +1080,7 @@ export function SchoolPrecheckForm({
                       plantProtein: e.target.value as TriComponentLevel,
                     }))
                   }
-                  className="min-h-11 w-full appearance-none pr-9 pl-3.5 text-sm font-bold text-curvis-ink"
+                  className="min-h-11 w-full appearance-none border-[#c4ddf5]! bg-[#f8fbff]! pr-6 pl-2 text-[13px]! font-bold text-curvis-ink sm:pl-3 sm:text-sm!"
                 >
                   {TRI_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -1074,11 +1107,12 @@ export function SchoolPrecheckForm({
                     className="h-8 w-8 object-contain"
                   />
                 </span>
-                <label htmlFor="pci-fruit" className="text-sm font-extrabold text-curvis-ink">
+                <label htmlFor="pci-fruit" className="text-sm font-bold text-curvis-ink sm:text-[15px]">
                   Buah
+                  {menuNames && <span className="block text-xs font-normal text-[#49627e] sm:text-[13px]">{menuNames.freshFruit}</span>}
                 </label>
               </div>
-              <div className="relative w-36 shrink-0 sm:w-44">
+              <div className="relative w-[35%] max-w-[138px] shrink-0">
                 <select
                   id="pci-fruit"
                   value={pciBreakdown.fruit}
@@ -1088,7 +1122,7 @@ export function SchoolPrecheckForm({
                       fruit: e.target.value as FruitLevel,
                     }))
                   }
-                  className="min-h-11 w-full appearance-none pr-9 pl-3.5 text-sm font-bold text-curvis-ink"
+                  className="min-h-11 w-full appearance-none border-[#c4ddf5]! bg-[#f8fbff]! pr-6 pl-2 text-[13px]! font-bold text-curvis-ink sm:pl-3 sm:text-sm!"
                 >
                   {FRUIT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -1132,17 +1166,17 @@ export function SchoolPrecheckForm({
       </div>
 
       {/* Bottom Split Card: Foto porsi + Pernyataan & Submit */}
-      <section className="portal-panel grid gap-5 p-5 sm:p-7 lg:grid-cols-2 lg:items-center lg:gap-0 lg:divide-x lg:divide-[#e6eff7]">
+      <section className="portal-panel grid gap-5 p-4 sm:p-6 lg:grid-cols-2 lg:items-start lg:gap-0 lg:divide-x lg:divide-[#e6eff7]">
         {/* Left: Foto porsi (opsional) */}
-        <div className="lg:pr-8">
+        <div className="lg:pr-6">
           <div className="flex items-baseline gap-1.5">
-            <span className="text-sm font-extrabold text-curvis-ink">Foto porsi</span>
+            <span className="text-sm font-bold text-curvis-ink sm:text-[15px]">Foto porsi</span>
             <span className="text-xs font-medium text-[#6e849b]">(opsional)</span>
           </div>
 
           <label
             className={cn(
-              'mt-3 flex cursor-pointer items-center gap-4 rounded-2xl border px-4 py-4 transition-colors',
+              'mt-2 flex min-h-24 cursor-pointer items-center gap-3 rounded-2xl border p-3 focus-within:ring-2 transition-colors',
               photo
                 ? 'border-[#b9e6cb] bg-[#f1fbf5]'
                 : 'border-dashed border-[#c2d8ec] bg-[#f7fbff] hover:border-[#429be8] hover:bg-[#eff7ff]',
@@ -1185,7 +1219,7 @@ export function SchoolPrecheckForm({
                     <span>Ambil atau unggah foto</span>
                   </p>
                   <p className="mt-0.5 text-xs font-medium text-[#647a91]">
-                    Hindari wajah dan identitas siswa dalam foto.
+                    Hindari wajah dan identitas siswa.
                   </p>
                 </>
               )}
@@ -1243,7 +1277,7 @@ export function SchoolPrecheckForm({
         </div>
 
         {/* Right: Attestation, Derived Status, Submit */}
-        <div className="space-y-3.5 lg:pl-8">
+        <div className="space-y-3.5 lg:pl-6">
           <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed font-semibold text-curvis-ink">
             <input
               type="checkbox"
@@ -1251,7 +1285,7 @@ export function SchoolPrecheckForm({
               onChange={(e) => setLegalAttested(e.target.checked)}
               className="mt-0.5 h-5 w-5 shrink-0 rounded-md border-[#c5d7e8] accent-[#216fc5]"
             />
-            <span>Saya sudah memeriksa makanan secara objektif sesuai prosedur sekolah.</span>
+            <span>Saya sudah memeriksa makanan sesuai prosedur sekolah.</span>
           </label>
 
           <div

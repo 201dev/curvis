@@ -234,6 +234,11 @@ export const getPublicBoard = query({
         category: publicReportCategoryValidator,
         noteCode: v.string(),
         status: publicReportStatusValidator,
+        reply: v.union(v.null(), v.object({
+          text: v.string(),
+          photoUrl: v.union(v.string(), v.null()),
+          createdAt: v.number(),
+        })),
         createdAt: v.number(),
       }),
     ),
@@ -539,10 +544,10 @@ export const getPublicBoard = query({
       )
     ).filter((card): card is NonNullable<typeof card> => card !== null)
 
-    const filteredReports = allPublicReports
+    const filteredReports = await Promise.all(allPublicReports
       .filter((r) => kitchenMap.has(r.sppgId))
       .slice(0, 20)
-      .map((r) => {
+      .map(async (r) => {
         const kitchen = kitchenMap.get(r.sppgId)
         const school = schoolMap.get(r.schoolId)
         return {
@@ -556,9 +561,14 @@ export const getPublicBoard = query({
           category: r.category,
           noteCode: r.noteCode,
           status: r.status,
+          reply: r.reply ? {
+            text: r.reply.text,
+            createdAt: r.reply.createdAt,
+            photoUrl: r.reply.photoId ? await ctx.storage.getUrl(r.reply.photoId) : null,
+          } : null,
           createdAt: r.createdAt,
         }
-      })
+      }))
 
     const filteredClarificationsCount = filteredKitchens.reduce(
       (sum, k) => sum + (clarificationsByKitchen.get(k._id)?.length ?? 0),
@@ -842,5 +852,49 @@ export const submitSppgClarification = mutation({
       createdAt: now,
       auditLogId,
     }
+  },
+})
+
+
+export const replyToPublicReport = mutation({
+  args: {
+    sessionToken: v.string(),
+    reportId: v.id('publicReports'),
+    responseText: v.string(),
+    photoId: v.optional(v.id('_storage')),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await requireRole(ctx, args.sessionToken, ['sppg_operator'])
+    const report = await ctx.db.get(args.reportId)
+    if (!report) fail('NOT_FOUND', 'Laporan tidak ditemukan.', 404)
+    requirePartitionMatch(user, report.isSandbox)
+    requireKitchenOwnership(user, report.sppgId)
+    if (report.reply) fail('ALREADY_REPLIED', 'Laporan ini sudah dibalas.', 409)
+    const text = args.responseText.trim()
+    if (text.length < 15 || text.length > 1200) {
+      fail('INVALID_REPLY', 'Tulis balasan sepanjang 15 hingga 1.200 karakter.')
+    }
+    if (/@|(?:\d[ .-]*){9}|\b(?:NIK|NISN|nama siswa|tanggal lahir)\b/i.test(text)) {
+      fail('PRIVATE_DATA', 'Hapus data pribadi atau kontak dari balasan.')
+    }
+    if (args.photoId) await validateStoredPhoto(ctx, args.photoId, user._id)
+    const createdAt = Date.now()
+    await ctx.db.patch(report._id, { reply: { text, photoId: args.photoId, createdAt } })
+    await recordAuditEvent(ctx, {
+      entityType: 'publicReports',
+      entityId: report._id,
+      eventType: 'SPPG_CLARIFIED',
+      actorRole: user.role,
+      payload: {
+        reportId: report._id,
+        sppgId: report.sppgId,
+        responseLength: text.length,
+        hasSupportingPhoto: Boolean(args.photoId),
+      },
+      isSandbox: report.isSandbox,
+      createdAt,
+    })
+    return null
   },
 })

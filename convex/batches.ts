@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { ConvexError, v } from 'convex/values'
+import schema from './schema'
 import { internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx } from './_generated/server'
@@ -635,6 +636,7 @@ export const getBatchByQrToken = query({
         v.object({
           _id: v.id('schoolPrechecks'),
           decision: v.string(),
+          inspection: v.optional(schema.doc('schoolPrechecks').pick('safetyChecks', 'reportType')),
           pciScore: v.number(),
           checkedAt: v.number(),
         }),
@@ -750,6 +752,9 @@ export const getBatchByQrToken = query({
           ? {
               _id: precheck._id,
               decision: precheck.decision,
+              inspection: isAuthorizedRecipient
+                ? { safetyChecks: precheck.safetyChecks, reportType: precheck.reportType }
+                : undefined,
               pciScore: precheck.pciScore,
               checkedAt: precheck.checkedAt,
             }

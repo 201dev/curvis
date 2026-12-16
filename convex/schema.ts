@@ -275,6 +275,11 @@ export default defineSchema({
       v.literal('POST_MEAL_SYMPTOM_NOTE'),
     ),
     noteCode: v.string(),
+    reply: v.optional(v.object({
+      text: v.string(),
+      photoId: v.optional(v.id('_storage')),
+      createdAt: v.number(),
+    })),
     photoId: v.optional(v.id('_storage')),
     status: v.union(
       v.literal('DILAPORKAN'),

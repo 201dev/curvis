@@ -319,6 +319,13 @@ describe('S1-E5 F3 QR Delivery Lookup & School Pre-Check Submission (Issue #19)'
     expect(match?.existingPrecheck?.decision).toBe('PASS')
     expect(match?.existingPrecheck?.pciScore).toBe(100)
 
+    const recipientResult = await t.query(api.batches.getBatchByQrToken, {
+      qrToken: delivery0.qrToken, sessionToken: pic0.sessionToken,
+    })
+    expect(recipientResult?.existingPrecheck?.inspection?.safetyChecks).toEqual(ALL_PASS_SAFETY)
+    const publicResult = await t.query(api.batches.getBatchByQrToken, { qrToken: delivery0.qrToken })
+    expect(publicResult?.existingPrecheck?.inspection).toBeUndefined()
+
     // Mode Cek Mandiri (UNILATERAL) rejects cross-kitchen submission (#3)
     await expectConvexErrorCode(
       t.mutation(api.prechecks.submitPrecheck, {
