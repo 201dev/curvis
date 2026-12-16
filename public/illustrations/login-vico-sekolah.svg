@@ -27,20 +27,19 @@
   0%, 100% { transform: rotate(-4.5deg); }
   50% { transform: rotate(5.4deg); }
 }
-@keyframes vicoEyeBlink {
-  0%, 88%, 96%, 100% { transform: scaleY(1); }
-  92% { transform: scaleY(0.08); }
-}
 .vico-upper { animation: sekolahUpperIdle 4.0s ease-in-out infinite; }
 .vico-head { animation: sekolahHeadNod 4.0s ease-in-out infinite; }
 .vico-glasses-arm { animation: glassesAdjust 4.0s ease-in-out infinite; }
 .vico-book-rig { animation: bookHug 4.0s ease-in-out infinite -0.5s; }
 .lens-gleam { animation: lensGleam 4.0s ease-in-out infinite; }
 .vico-tail { animation: vicoTailWag 2.6s ease-in-out infinite; }
-.vico-eye { animation: vicoEyeBlink 4.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes vicoEyelidUpperBlink { 0%, 86%, 97%, 100% { transform: translateY(-72px); } 90.8%, 92.6% { transform: translateY(0); } }
+@keyframes vicoEyelidLowerBlink { 0%, 88.8%, 95%, 100% { transform: translateY(34px); } 90.8%, 92.6% { transform: translateY(0); } }
+.vico-eyelid-upper { transform: translateY(-72px); animation: vicoEyelidUpperBlink 4.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.vico-eyelid-lower { transform: translateY(34px); animation: vicoEyelidLowerBlink 4.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 @media (prefers-reduced-motion: reduce) {
   .vico-upper, .vico-head, .vico-glasses-arm, .vico-book-rig,
-  .lens-gleam, .vico-tail, .vico-eye {
+  .lens-gleam, .vico-tail, .vico-eyelid-upper, .vico-eyelid-lower {
     animation: none;
     opacity: 1;
   }
@@ -168,6 +167,11 @@
                         </g>
                       </g>
                     </g>
+<clipPath id="lid-clip-0"><ellipse cx="368.5" cy="378.0" rx="40.0" ry="41.9" /></clipPath>
+<g clip-path="url(#lid-clip-0)"><g transform="translate(368.5 379.5)">
+<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#3F8AD9" /></g>
+<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#3F8AD9" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#152F52" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
+</g></g>
                     <g transform="translate(491.3 373.2)">
                       <g class="vico-eye">
                         <g transform="translate(-491.3 -373.2)">
@@ -175,6 +179,11 @@
                         </g>
                       </g>
                     </g>
+<clipPath id="lid-clip-1"><ellipse cx="496.3" cy="371.0" rx="38.0" ry="42.3" /></clipPath>
+<g clip-path="url(#lid-clip-1)"><g transform="translate(496.3 372.5)">
+<g class="vico-eyelid-lower"><path d="M-44 12.5Q0 2.5 44 12.5V52H-44Z" fill="#3F8AD9" /></g>
+<g class="vico-eyelid-upper"><path d="M-44 -96H44V16Q0 6 -44 16Z" fill="#3F8AD9" /><path d="M-16.5 14.5Q0 3.5 16.5 13.5" stroke="#152F52" stroke-width="7.2" stroke-linecap="round" fill="none" /></g>
+</g></g>
                   </g>
                   <g id="Senyum">
                     <path id="Vector_221" d="M435.669 441.513C445.738 444.712 457.645 448.787 468.283 444.205C475.197 441.227 473.258 433.973 478.358 434.638C481.307 437.08 477.359 442.736 475.349 444.798C473.054 447.149 470.531 448.54 467.479 449.621C465.629 457.757 462.986 463.333 457.86 469.829C456.777 471.084 455.547 472.239 454.311 473.338C448.623 478.333 441.178 480.858 433.623 480.354C425.015 479.813 418.823 475.906 413.213 469.604C408.842 463.867 407.309 460.358 404.752 453.578C401.516 452.596 400.173 452.027 397.289 450.149C394.723 448.478 389.208 442.404 393.959 440.142C395.993 440.28 397.431 443.785 398.946 445.183C409.134 454.592 425.953 447.178 435.669 441.513Z" fill="#152F53" />
