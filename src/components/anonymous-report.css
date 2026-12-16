@@ -1,0 +1,181 @@
+.anonymous-report {
+  --report-border: #c4dbef;
+  --report-blue: #1763ac;
+  background: white;
+}
+
+.anonymous-report [data-slot='drawer-header'] {
+  position: relative;
+  display: block;
+  min-height: 140px;
+  padding: 2rem 1.25rem 1rem;
+  background: url('/illustrations/report-mobile-cloud-left.svg') right 8rem top 69px no-repeat,
+    url('/illustrations/report-mobile-cloud-right.svg') right 0.5rem top 83px no-repeat,
+    url('/illustrations/report-mobile-wave.svg') right bottom no-repeat #e3f4fe;
+}
+
+.anonymous-report [data-slot='drawer-header']::before {
+  position: absolute;
+  inset: 10px auto auto 50%;
+  width: 46px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #aeccdf;
+  content: '';
+}
+
+.anonymous-report [data-slot='drawer-header'] h2,
+.anonymous-report [data-slot='drawer-header'] p {
+  position: relative;
+}
+
+.anonymous-report [data-slot='drawer-header'] h2 {
+  max-width: calc(100% - 44px);
+  font-size: 1.3125rem;
+  line-height: 1.25;
+}
+
+.anonymous-report [data-slot='drawer-header'] p {
+  max-width: min(58%, 12rem);
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.anonymous-report [data-slot='drawer-header'] button {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: white;
+}
+
+.anonymous-report [data-slot='drawer-body'] {
+  margin-top: 0;
+}
+
+.anonymous-report-vico {
+  position: absolute;
+  right: max(0.25rem, 2%);
+  bottom: 3px;
+  width: clamp(6.75rem, 36vw, 8.8125rem);
+  height: auto;
+}
+
+.anonymous-report-select {
+  position: relative;
+  display: block;
+}
+
+.anonymous-report .anonymous-report-select select {
+  display: block;
+  width: 100%;
+  appearance: none;
+  border-color: var(--report-border);
+  border-radius: 13px;
+  padding-inline: 2.875rem 2.25rem;
+  font-size: 0.875rem;
+}
+
+.anonymous-report-select svg {
+  position: absolute;
+  top: 50%;
+  width: 19px;
+  height: 19px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.anonymous-report-select svg:first-child {
+  left: 13px;
+  color: var(--report-blue);
+}
+
+.anonymous-report-select svg:last-child {
+  right: 12px;
+  width: 17px;
+}
+
+.anonymous-report-choice {
+  border: 1.5px solid var(--report-border);
+  border-radius: 13px;
+}
+
+.anonymous-report-choice:not(.anonymous-report-condition) {
+  box-shadow: 0 3px 0 #dbeaf5;
+}
+
+.anonymous-report label:hover .anonymous-report-choice {
+  background: #f4faff;
+}
+
+.anonymous-report input:checked + .anonymous-report-choice {
+  border-color: #2584e5;
+  background: #e9f5ff;
+  color: var(--report-blue);
+  font-weight: 700;
+}
+
+.anonymous-report input:focus-visible + .anonymous-report-choice {
+  outline: 2px solid var(--report-blue);
+  outline-offset: 2px;
+}
+
+.anonymous-report-radio {
+  display: grid;
+  flex: 0 0 18px;
+  height: 18px;
+  place-items: center;
+  border: 1.5px solid #8baece;
+  border-radius: 50%;
+}
+
+.anonymous-report input:checked + .anonymous-report-condition .anonymous-report-radio {
+  border-color: #216fc5;
+}
+
+.anonymous-report input:checked + .anonymous-report-condition .anonymous-report-radio::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #216fc5;
+  content: '';
+}
+
+@media (width >= 640px) {
+  .anonymous-report [data-slot='drawer-header'] {
+    padding: 1.875rem 2rem 1rem;
+    background: url('/illustrations/report-desktop-cloud-left.svg') right 14.1rem top 62px no-repeat,
+      url('/illustrations/report-desktop-cloud-right.svg') right 1.45rem top 68px no-repeat,
+      url('/illustrations/report-desktop-wave-front.svg') right bottom no-repeat,
+      url('/illustrations/report-desktop-wave.svg') right bottom no-repeat #e3f4fe;
+  }
+
+  .anonymous-report [data-slot='drawer-header']::before {
+    display: none;
+  }
+
+  .anonymous-report [data-slot='drawer-header'] h2 {
+    font-size: 1.75rem;
+  }
+
+  .anonymous-report [data-slot='drawer-header'] p {
+    max-width: 18rem;
+    font-size: 0.875rem;
+  }
+
+  .anonymous-report [data-slot='drawer-header'] button {
+    top: 14px;
+    right: 16px;
+  }
+
+  .anonymous-report-vico {
+    right: clamp(3rem, 10%, 4rem);
+    bottom: 6px;
+    width: 182px;
+  }
+}
