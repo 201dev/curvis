@@ -74,7 +74,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
     expect(publicSchools).toHaveLength(18)
 
     // 1. sppg_operator email + password login
-    const sppgSession = await t.mutation(api.auth.login, {
+    const sppgSession = await t.action(api.auth.login, {
       email: 'sppg01@curvis.sim',
       password: 'curvis-sppg01-demo',
       expectedRole: 'sppg_operator',
@@ -86,7 +86,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
 
     // Mismatched role tab rejected with 403 FORBIDDEN
     await expectConvexErrorCode(
-      t.mutation(api.auth.login, {
+      t.action(api.auth.login, {
         email: 'sppg01@curvis.sim',
         password: 'curvis-sppg01-demo',
         expectedRole: 'regulator_auditor',
@@ -97,7 +97,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
 
     // Wrong password rejected with 401 INVALID_CREDENTIALS
     await expectConvexErrorCode(
-      t.mutation(api.auth.login, {
+      t.action(api.auth.login, {
         email: 'sppg01@curvis.sim',
         password: 'wrong-password',
       }),
@@ -124,7 +124,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
     )
 
     // 3. regulator_auditor login + logout revokes session
-    const regSession = await t.mutation(api.auth.login, {
+    const regSession = await t.action(api.auth.login, {
       email: 'auditor@curvis.sim',
       password: 'curvis-auditor-demo-2026',
       expectedRole: 'regulator_auditor',
@@ -147,7 +147,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
     expect(afterLogout).toBeNull()
 
     // 4. Sandbox role switcher strictly stays within isSandbox === true
-    const sbxReg = await t.mutation(api.auth.switchSandboxRole, {
+    const sbxReg = await t.mutation(internal.auth.switchSandboxRole, {
       role: 'regulator_auditor',
     })
     expect(sbxReg.user.isSandbox).toBe(true)
@@ -165,19 +165,19 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
     const gunungpati = kitchens.find((k) => k.kitchenCode === 'SPPG-SMG-05')!
     const ungaran = kitchens.find((k) => k.kitchenCode === 'SPPG-KSMG-06')!
 
-    const regSession = await t.mutation(api.auth.login, {
+    const regSession = await t.action(api.auth.login, {
       email: 'auditor@curvis.sim',
       password: 'curvis-auditor-demo-2026',
     })
-    const sppg1Session = await t.mutation(api.auth.login, {
+    const sppg1Session = await t.action(api.auth.login, {
       email: 'sppg01@curvis.sim',
       password: 'curvis-sppg01-demo',
     })
-    const sppg5Session = await t.mutation(api.auth.login, {
+    const sppg5Session = await t.action(api.auth.login, {
       email: 'sppg05@curvis.sim',
       password: 'curvis-sppg05-demo',
     })
-    const sppg6Session = await t.mutation(api.auth.login, {
+    const sppg6Session = await t.action(api.auth.login, {
       email: 'sppg06@curvis.sim',
       password: 'curvis-sppg06-demo',
     })
@@ -207,7 +207,7 @@ describe('S1-E3 Multi-Role Auth, RBAC Enforcement & Binary SLHS Gate (Issues #11
     )
 
     // Cross-partition attack: Sandbox regulator cannot mutate production kitchen (403 FORBIDDEN)
-    const sbxRegSession = await t.mutation(api.auth.switchSandboxRole, {
+    const sbxRegSession = await t.mutation(internal.auth.switchSandboxRole, {
       role: 'regulator_auditor',
     })
     await expectConvexErrorCode(

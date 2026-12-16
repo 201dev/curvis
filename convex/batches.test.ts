@@ -1,6 +1,7 @@
 import { testPhoto, testPhotoHash, verifyTestPhoto } from './testPhotos.test'
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
+import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { ConvexError, type Value } from 'convex/values'
 import { describe, expect, it } from 'vitest'
 import { api, internal } from './_generated/api'
@@ -54,10 +55,11 @@ async function storeTestBlob(
 describe('S1-E4 F2 Batch Passport Generator, BGN Budget, Sample Bank & HACCP Scheduler (Issues #15-#17)', () => {
   it('enforces SLHS gate, >=60C temp, 2x24h sample bank, EXIF verification, media limits, and 4-digit nonce', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedAll, {})
 
     // Suspended kitchen cannot issue nonce or create batch
-    const suspendedSession = await t.mutation(api.auth.login, {
+    const suspendedSession = await t.action(api.auth.login, {
       email: 'sppg05@curvis.sim',
       password: 'curvis-sppg05-demo',
       expectedRole: 'sppg_operator',
@@ -72,7 +74,7 @@ describe('S1-E4 F2 Batch Passport Generator, BGN Budget, Sample Bank & HACCP Sch
     )
 
     // Valid kitchen session
-    const sppg01 = await t.mutation(api.auth.login, {
+    const sppg01 = await t.action(api.auth.login, {
       email: 'sppg01@curvis.sim',
       password: 'curvis-sppg01-demo',
       expectedRole: 'sppg_operator',
@@ -171,9 +173,10 @@ describe('S1-E4 F2 Batch Passport Generator, BGN Budget, Sample Bank & HACCP Sch
 
   it('creates batch with server-locked timestamps, unique per-school QR tokens, SHA-256 audit log, and auto-expires via scheduler', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedAll, {})
 
-    const sppg01 = await t.mutation(api.auth.login, {
+    const sppg01 = await t.action(api.auth.login, {
       email: 'sppg01@curvis.sim',
       password: 'curvis-sppg01-demo',
       expectedRole: 'sppg_operator',

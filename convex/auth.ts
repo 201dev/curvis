@@ -82,16 +82,81 @@ async function issueSession(ctx: MutationCtx, user: Doc<'users'>) {
   }
 }
 
+const authLimiter = new RateLimiter(components.rateLimiter, {
+  emailLogin: { kind: 'token bucket', rate: 10, period: HOUR, capacity: 10 },
+  schoolPin: { kind: 'token bucket', rate: 5, period: HOUR, capacity: 5 },
+})
+
+export const consumeEmailLoginAttempt = internalMutation({
+  args: { emailKey: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, args) =>
+    (await authLimiter.limit(ctx, 'emailLogin', { key: args.emailKey })).ok,
+})
+
+const loginInternalResultValidator = v.union(
+  v.object({
+    ok: v.literal(true),
+    session: authSessionValidator,
+  }),
+  v.object({
+    ok: v.literal(false),
+    code: v.string(),
+    status: v.number(),
+    message: v.string(),
+  }),
+)
+
 /**
- * Multi-role email + password login for `sppg_operator` and `regulator_auditor`.
+ * Multi-role email + password login for `sppg_operator` and `regulator_auditor`
+ * with server-side rate limiting.
  */
-export const login = mutation({
+export const login = action({
   args: {
     email: v.string(),
     password: v.string(),
     expectedRole: v.optional(userRoleValidator),
   },
   returns: authSessionValidator,
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{ sessionToken: string; expiresAt: number; user: Awaited<ReturnType<typeof buildSafeUser>> }> => {
+    const emailKey = args.email.trim().toLowerCase()
+    const allowed: boolean = await ctx.runMutation(internal.auth.consumeEmailLoginAttempt, {
+      emailKey,
+    })
+    if (!allowed) {
+      throw new ConvexError({
+        code: 'RATE_LIMITED',
+        status: 429,
+        message: 'Terlalu banyak percobaan masuk. Silakan coba lagi nanti.',
+      })
+    }
+    const result:
+      | { ok: true; session: { sessionToken: string; expiresAt: number; user: Awaited<ReturnType<typeof buildSafeUser>> } }
+      | { ok: false; code: string; status: number; message: string } = await ctx.runMutation(
+      internal.auth.loginInternal,
+      args,
+    )
+    if (!result.ok) {
+      throw new ConvexError({
+        code: result.code,
+        status: result.status,
+        message: result.message,
+      })
+    }
+    return result.session
+  },
+})
+
+export const loginInternal = internalMutation({
+  args: {
+    email: v.string(),
+    password: v.string(),
+    expectedRole: v.optional(userRoleValidator),
+  },
+  returns: loginInternalResultValidator,
   handler: async (ctx, args) => {
     const normalizedEmail = args.email.trim().toLowerCase()
     const user = await ctx.db
@@ -100,27 +165,30 @@ export const login = mutation({
       .unique()
 
     if (!user || !(await verifyPassword(args.password, user.passwordHash))) {
-      throw new ConvexError({
+      return {
+        ok: false as const,
         code: 'INVALID_CREDENTIALS',
         status: 401,
         message: 'Email atau kata sandi tidak valid.',
-      })
+      }
     }
 
     if (user.status === 'suspended') {
-      throw new ConvexError({
+      return {
+        ok: false as const,
         code: 'ACCOUNT_SUSPENDED',
         status: 403,
         message: 'Akun ini sedang ditangguhkan oleh regulator.',
-      })
+      }
     }
 
     if (args.expectedRole && user.role !== args.expectedRole) {
-      throw new ConvexError({
+      return {
+        ok: false as const,
         code: 'FORBIDDEN',
         status: 403,
         message: 'Akun ini tidak cocok dengan tab peran yang dipilih.',
-      })
+      }
     }
 
     if (!isModernPasswordHash(user.passwordHash)) {
@@ -129,21 +197,20 @@ export const login = mutation({
       })
     }
 
-    return await issueSession(ctx, user)
+    return {
+      ok: true as const,
+      session: await issueSession(ctx, user),
+    }
   },
 })
 
 /**
  * Lightweight school_pic login bound to a school (NPSN) + hashed PIN (Issue #11 & #13).
  */
-const schoolLoginLimiter = new RateLimiter(components.rateLimiter, {
-  schoolPin: { kind: 'token bucket', rate: 5, period: HOUR, capacity: 5 },
-})
-
 export const consumeSchoolLoginAttempt = internalMutation({
   args: { schoolId: v.id('schools') },
   returns: v.boolean(),
-  handler: async (ctx, args) => (await schoolLoginLimiter.limit(ctx, 'schoolPin', { key: args.schoolId })).ok,
+  handler: async (ctx, args) => (await authLimiter.limit(ctx, 'schoolPin', { key: args.schoolId })).ok,
 })
 
 export const loginSchoolPic = action({
@@ -196,10 +263,10 @@ export const loginSchoolPicInternal = internalMutation({
 })
 
 /**
- * Instant role switcher strictly scoped to `isSandbox === true` accounts (F7 Judge Sandbox).
+ * Instant role switcher strictly scoped to `isSandbox === true` accounts (CLI/internal only).
  * Never issues sessions for `isSandbox === false` accounts.
  */
-export const switchSandboxRole = mutation({
+export const switchSandboxRole = internalMutation({
   args: {
     role: userRoleValidator,
     kitchenId: v.optional(v.id('sppgKitchens')),

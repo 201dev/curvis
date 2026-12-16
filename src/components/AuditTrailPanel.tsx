@@ -86,9 +86,15 @@ function parsePayload(json: string): Record<string, unknown> {
   }
 }
 
-export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
-  const auditData = useQuery(api.auditTrail.verifyChain, { isSandbox, limit: 60 })
-  const batches = useQuery(api.killswitch.listBlastRadiusFeed, { isSandbox })
+export function AuditTrailPanel({
+  isSandbox,
+  sessionToken,
+}: {
+  isSandbox: boolean
+  sessionToken: string
+}) {
+  const auditData = useQuery(api.auditTrail.verifyChain, { sessionToken, limit: 60 })
+  const batches = useQuery(api.killswitch.listBlastRadiusFeed, { sessionToken })
   const kitchens = useQuery(api.kitchens.listKitchens, { isSandbox })
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('ALL')
@@ -332,7 +338,11 @@ export function AuditTrailPanel({ isSandbox }: { isSandbox: boolean }) {
         )}
       </section>
 
-      <IncidentDossierModal batchId={dossierBatchId} onClose={() => setDossierBatchId(null)} />
+      <IncidentDossierModal
+        batchId={dossierBatchId}
+        sessionToken={sessionToken}
+        onClose={() => setDossierBatchId(null)}
+      />
 
       <ModalDrawer
         open={inspected !== null}

@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
+import rateLimiterTest from '@convex-dev/rate-limiter/test'
 import { describe, expect, it } from 'vitest'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
@@ -13,8 +14,9 @@ const modules = import.meta.glob(['./**/*.ts', '!./**/*.test.ts'])
 describe('photo verification', () => {
   it('rejects forged hashes, metadata and unverified files', async () => {
     const t = convexTest(schema, modules)
+    rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedProduction, {})
-    const user = await t.mutation(api.auth.login, { email: 'sppg01@curvis.sim', password: 'curvis-sppg01-demo' })
+    const user = await t.action(api.auth.login, { email: 'sppg01@curvis.sim', password: 'curvis-sppg01-demo' })
     const store = async (bytes: Uint8Array<ArrayBuffer>) => t.run(async (ctx) => ctx.storage.store(new Blob([bytes], { type: 'image/webp' })))
     const photoId = await store(testPhoto)
     await expect(t.run((ctx) => validateStoredPhoto(ctx, photoId, user.user.userId))).rejects.toThrow()
@@ -32,7 +34,7 @@ describe('photo verification', () => {
 
     await t.action(api.media.verifyUploadedPhoto, { ...args, clientSha256: testPhotoHash })
     await expect(t.run((ctx) => validateStoredPhoto(ctx, photoId, user.user.userId, testPhotoHash))).resolves.toBeDefined()
-    const other = await t.mutation(api.auth.login, { email: 'sppg02@curvis.sim', password: 'curvis-sppg02-demo' })
+    const other = await t.action(api.auth.login, { email: 'sppg02@curvis.sim', password: 'curvis-sppg02-demo' })
     await expect(t.run((ctx) => validateStoredPhoto(ctx, photoId, other.user.userId, testPhotoHash))).rejects.toThrow()
   })
 })

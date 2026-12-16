@@ -186,9 +186,9 @@ export function JanjiVsSajiCard({
           sizeKb: Math.round(meta.sizeBytes / 1024),
         }
       })
-      toast.success('Foto pendukung siap. Metadata foto telah dihapus.')
+      toast.success('Foto pendukung siap', { description: 'Metadata foto telah dihapus.' })
     } catch (err) {
-      toast.error(getConvexErrorMessage(err, 'Gagal memproses foto pendukung.'))
+      toast.error('Foto gagal diunggah', { description: getConvexErrorMessage(err, 'Pilih ulang foto dan coba lagi.') })
     } finally {
       setUploadingClarifyPhoto(false)
       event.target.value = ''
@@ -207,13 +207,13 @@ export function JanjiVsSajiCard({
         responseText: clarifyText,
         supportingPhotoId: clarifyPhoto?.storageId,
       })
-      toast.success('Hak Jawab resmi SPPG telah dipublikasikan dan dicatat di log audit SHA-256.')
+      toast.success('Hak jawab dipublikasikan', { description: 'Tanggapan tampil di Papan Transparansi.' })
       setClarifyText('')
       if (clarifyPhoto) URL.revokeObjectURL(clarifyPhoto.previewUrl)
       setClarifyPhoto(null)
       setShowClarifyForm(false)
     } catch (err) {
-      toast.error(getConvexErrorMessage(err, 'Gagal mengirim Hak Jawab SPPG.'))
+      toast.error('Hak jawab belum terkirim', { description: getConvexErrorMessage(err, 'Periksa koneksi lalu coba lagi.') })
     } finally {
       setSubmittingClarify(false)
     }

@@ -43,9 +43,8 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
     sessionToken ? { sessionToken } : 'skip',
   )
 
-  const loginMutation = useMutation(api.auth.login)
-  const loginSchoolPicMutation = useAction(api.auth.loginSchoolPic)
-  const switchSandboxMutation = useMutation(api.auth.switchSandboxRole)
+  const loginAction = useAction(api.auth.login)
+  const loginSchoolPicAction = useAction(api.auth.loginSchoolPic)
   const logoutMutation = useMutation(api.auth.logout)
 
   // Derive active session & partition without calling setState inside effects.
@@ -61,42 +60,32 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
     writeStorage(SANDBOX_STORAGE_KEY, null)
   }, [])
 
-  const setIsSandbox = useCallback((next: boolean) => {
-    setIsSandboxPref(next)
-  }, [])
-
   const login = useCallback(
     async (input: { email: string; password: string; expectedRole?: UserRole }) => {
-      const res = await loginMutation(input)
+      const prevToken = effectiveSessionToken
+      const res = await loginAction(input)
       setSessionToken(res.sessionToken)
       setIsSandboxPref(res.user.isSandbox)
+      if (prevToken && prevToken !== res.sessionToken) {
+        void logoutMutation({ sessionToken: prevToken }).catch(() => {})
+      }
       return res.user
     },
-    [loginMutation],
+    [effectiveSessionToken, loginAction, logoutMutation],
   )
 
   const loginSchoolPic = useCallback(
     async (input: { schoolId: Id<'schools'>; pin: string }) => {
-      const res = await loginSchoolPicMutation(input)
+      const prevToken = effectiveSessionToken
+      const res = await loginSchoolPicAction(input)
       setSessionToken(res.sessionToken)
       setIsSandboxPref(res.user.isSandbox)
+      if (prevToken && prevToken !== res.sessionToken) {
+        void logoutMutation({ sessionToken: prevToken }).catch(() => {})
+      }
       return res.user
     },
-    [loginSchoolPicMutation],
-  )
-
-  const switchSandboxRole = useCallback(
-    async (input: {
-      role: UserRole
-      kitchenId?: Id<'sppgKitchens'>
-      schoolId?: Id<'schools'>
-    }) => {
-      const res = await switchSandboxMutation(input)
-      setSessionToken(res.sessionToken)
-      setIsSandboxPref(true)
-      return res.user
-    },
-    [switchSandboxMutation],
+    [effectiveSessionToken, loginSchoolPicAction, logoutMutation],
   )
 
   const logout = useCallback(async () => {
@@ -119,10 +108,8 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
       user: currentUser ?? null,
       isLoadingUser: Boolean(sessionToken) && currentUser === undefined,
       isSandbox: effectiveIsSandbox,
-      setIsSandbox,
       login,
       loginSchoolPic,
-      switchSandboxRole,
       logout,
     }),
     [
@@ -130,10 +117,8 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
       currentUser,
       sessionToken,
       effectiveIsSandbox,
-      setIsSandbox,
       login,
       loginSchoolPic,
-      switchSandboxRole,
       logout,
     ],
   )
@@ -142,8 +127,6 @@ function ConnectedAuthProvider({ children }: { children: ReactNode }) {
 }
 
 function OfflineAuthProvider({ children }: { children: ReactNode }) {
-  const [isSandbox, setIsSandbox] = useState(false)
-
   const unavailable = async (): Promise<never> => {
     throw new Error('Layanan autentikasi sedang tidak terhubung. Coba beberapa saat lagi.')
   }
@@ -154,14 +137,12 @@ function OfflineAuthProvider({ children }: { children: ReactNode }) {
       sessionToken: null,
       user: null,
       isLoadingUser: false,
-      isSandbox,
-      setIsSandbox,
+      isSandbox: false,
       login: unavailable,
       loginSchoolPic: unavailable,
-      switchSandboxRole: unavailable,
       logout: async () => {},
     }),
-    [isSandbox],
+    [],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

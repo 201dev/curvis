@@ -133,7 +133,8 @@ export function SchoolPrecheckForm({
   mode,
   deliveryId,
   kitchenId,
-  kitchenOptions,
+  kitchenName,
+  recipientCount,
   isTimeExpired = false,
   isBatchLocked = false,
   onSubmitted,
@@ -142,7 +143,9 @@ export function SchoolPrecheckForm({
   mode: 'PASSPORT' | 'UNILATERAL'
   deliveryId?: Id<'batchDeliveries'>
   kitchenId?: Id<'sppgKitchens'>
-  kitchenOptions?: Array<{ _id: Id<'sppgKitchens'>; kitchenCode: string; name: string }>
+  /** Display only: the server pins a self-check to the school's assigned kitchen. */
+  kitchenName?: string
+  recipientCount?: number
   isTimeExpired?: boolean
   isBatchLocked?: boolean
   onSubmitted?: (result: {
@@ -162,9 +165,6 @@ export function SchoolPrecheckForm({
   const draftKey = `curvis_precheck_draft_v1:${mode}:${deliveryId ?? kitchenId ?? 'unilateral'}`
   const [initialDraft] = useState<DraftPayload | null>(() => loadDraft(draftKey))
 
-  const [selectedKitchenId, setSelectedKitchenId] = useState<Id<'sppgKitchens'> | ''>(
-    kitchenId ?? kitchenOptions?.[0]?._id ?? '',
-  )
 
   const [safetyChecks, setSafetyChecks] = useState<SafetyChecksState>(() => {
     if (initialDraft) {
@@ -516,7 +516,7 @@ export function SchoolPrecheckForm({
         mode,
         deliveryId: mode === 'PASSPORT' ? deliveryId : undefined,
         kitchenId:
-          mode === 'UNILATERAL' ? ((selectedKitchenId || kitchenId) ?? undefined) : undefined,
+          mode === 'UNILATERAL' ? kitchenId : undefined,
         safetyChecks: normalizedSafety,
         pciBreakdown,
         decision: derivedDecision,
@@ -550,7 +550,7 @@ export function SchoolPrecheckForm({
         deliveryId: mode === 'PASSPORT' ? deliveryId : undefined,
         kitchenId:
           mode === 'UNILATERAL'
-            ? ((selectedKitchenId || kitchenId) as Id<'sppgKitchens'> | undefined)
+            ? kitchenId
             : undefined,
         safetyChecks: normalizedSafety,
         pciBreakdown,
@@ -648,30 +648,15 @@ export function SchoolPrecheckForm({
       {mode === 'UNILATERAL' && (
         <section className="portal-panel grid gap-4 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-0 lg:divide-x lg:divide-[#e6eff7]">
           <div className="lg:pr-7">
-            <label htmlFor="unilateral-kitchen" className="block text-xs font-extrabold text-curvis-ink">
-              Dapur pengirim
-            </label>
+            <p className="block text-xs font-extrabold text-curvis-ink">Dapur pengirim</p>
             <div className="relative mt-2">
               <ChefHat
                 className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#429be8]"
                 aria-hidden="true"
               />
-              <select
-                id="unilateral-kitchen"
-                value={selectedKitchenId}
-                onChange={(e) => setSelectedKitchenId(e.target.value as Id<'sppgKitchens'>)}
-                className="min-h-12 w-full appearance-none pr-10 pl-10 text-sm font-bold text-curvis-ink"
-              >
-                {(kitchenOptions ?? []).map((k) => (
-                  <option key={k._id} value={k._id}>
-                    {k.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-[#5c748d]"
-                aria-hidden="true"
-              />
+              <p className="flex min-h-12 items-center rounded-[0.875rem] border border-[#d6e4f1] bg-[#f5faff] pr-3 pl-10 text-sm font-bold text-curvis-ink">
+                {kitchenName ?? 'Dapur yang melayani sekolah ini'}
+              </p>
             </div>
           </div>
 
@@ -746,8 +731,10 @@ export function SchoolPrecheckForm({
           </div>
 
           {/* Clinical override inputs when SYMPTOMATIC */}
-          {reportType === 'SYMPTOMATIC' && (
+          {(reportType === 'SYMPTOMATIC' ||
+            (derivedDecision === 'ANOMALY' && recipientCount === 1)) && (
             <div className="mt-4 grid gap-3 rounded-2xl border border-[#f5cccc] bg-[#fef4f4] p-4 sm:grid-cols-2">
+              {reportType === 'SYMPTOMATIC' && (
               <div>
                 <label htmlFor="affected-count" className="block text-xs font-extrabold text-[#b91c1c]">
                   Jumlah siswa bergejala *
@@ -766,7 +753,8 @@ export function SchoolPrecheckForm({
                   Isi angka agregat saja, tanpa nama atau NISN.
                 </p>
               </div>
-              <div>
+              )}
+              <div className={reportType === 'SYMPTOMATIC' ? undefined : 'sm:col-span-2'}>
                 <label htmlFor="cosign-role" className="block text-xs font-extrabold text-[#b91c1c]">
                   Verifikasi ganda (opsional)
                 </label>

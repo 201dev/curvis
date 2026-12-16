@@ -1,35 +1,45 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useMutation } from 'convex/react'
-import { Check, ChefHat, ChevronDown, Flag, School } from 'lucide-react'
+import { ChefHat, ChevronDown, CircleCheck, Flag, School } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { getConvexErrorMessage } from '@/app/authContext'
 import type { CivicMapKitchen } from '@/components/SemarangCivicMap'
-import { ModalDrawer } from '@/components/ui'
+import { ModalDrawer, TouchButton } from '@/components/ui'
 import {
   PUBLIC_REPORT_CATEGORIES,
   type PublicReportCategory,
 } from '@/lib/transparency'
-import { cn } from '@/lib/utils'
+import './anonymous-report.css'
 
-const CATEGORY_VISUALS: Record<
-  PublicReportCategory,
-  { shortLabel: string; iconSrc: string }
-> = {
-  PORTION_MISMATCH: {
-    shortLabel: 'Porsi makanan',
-    iconSrc: '/illustrations/public-report-portion.svg',
-  },
-  SENSORY_CONCERN: {
-    shortLabel: 'Kondisi makanan',
-    iconSrc: '/illustrations/public-report-sensory.svg',
-  },
-  POST_MEAL_SYMPTOM_NOTE: {
-    shortLabel: 'Keluhan setelah makan',
-    iconSrc: '/illustrations/public-report-health.svg',
-  },
+const categoryDesign = {
+  PORTION_MISMATCH: { label: 'Porsi makanan', icon: 'portion', width: 41, height: 35 },
+  SENSORY_CONCERN: { label: 'Kondisi makanan', icon: 'food', width: 43, height: 38 },
+  POST_MEAL_SYMPTOM_NOTE: { label: 'Keluhan setelah makan', icon: 'symptom', width: 41, height: 38 },
+} satisfies Record<PublicReportCategory, { label: string; icon: string; width: number; height: number }>
+
+const conditionLabels: Record<string, string> = {
+  PORTION_BELOW_REFERENCE: 'Porsi lebih kecil dari yang terlihat di foto acuan.',
+  MISSING_PROTEIN_OR_FRUIT: 'Lauk hewani atau buah segar tidak ada dalam porsi yang diterima.',
+  UPF_SUBSTITUTION_NOTED: 'Lauk atau buah diganti dengan makanan olahan kemasan.',
+  AROMA_UNUSUAL_REPORTED: 'Aroma makanan tidak biasa atau kurang segar.',
+  CONTAINER_OR_HYGIENE_CONCERN: 'Kebersihan wadah atau kemasan perlu diperiksa.',
+  TEMPERATURE_OR_DELAY_CONCERN: 'Makanan datang terlambat atau sudah tidak hangat.',
+  POST_MEAL_DISCOMFORT_NOTE: 'Ada keluhan pencernaan ringan setelah makan.',
+  ALLERGEN_CHECK_REQUESTED: 'Perlu klarifikasi bahan yang bisa memicu alergi pada menu hari ini.',
 }
+
+const privacyIllustration = [
+  ['island', 'bottom-0 left-0 w-full'],
+  ['character', 'top-0 left-[13.2%] w-[55%]'],
+  ['shield', 'top-[49.4%] left-[52.3%] w-[24.9%] rotate-9'],
+  ['paw', 'top-[59.2%] left-[71.9%] w-[6%] rotate-15'],
+  ['spark-left', 'top-[27.5%] left-[9.3%] w-[6.6%]'],
+  ['spark-top', 'top-[10.1%] left-[18.7%] w-[4.4%]'],
+  ['spark-right', 'top-[33.2%] left-[73.1%] w-[5.5%]'],
+  ['spark-bottom', 'top-[51.8%] left-[80.1%] w-[3.3%]'],
+] as const
 
 export function AnonymousReportModal({
   open,
@@ -60,59 +70,37 @@ export function AnonymousReportModal({
   )
   const [submitting, setSubmitting] = useState(false)
 
-  const activeKitchen = useMemo(() => {
-    return (
-      kitchens.find((k) => k._id === selectedKitchenId) ??
-      kitchens.find((k) => k._id === initialKitchenId) ??
-      kitchens[0] ??
-      null
-    )
-  }, [kitchens, selectedKitchenId, initialKitchenId])
-
-  const effectiveSchoolId = useMemo(() => {
-    const schools = activeKitchen?.assignedSchools ?? []
-    if (schools.length === 0) return ''
-    if (schools.some((s) => s._id === selectedSchoolId)) return selectedSchoolId
-    if (initialSchoolId && schools.some((s) => s._id === initialSchoolId)) return initialSchoolId
-    return schools[0]!._id
-  }, [activeKitchen, selectedSchoolId, initialSchoolId])
-
-  const activeCategorySpec = useMemo(
-    () =>
-      PUBLIC_REPORT_CATEGORIES.find((c) => c.category === category) ??
-      PUBLIC_REPORT_CATEGORIES[0]!,
-    [category],
-  )
-
-  const effectiveNoteCode = activeCategorySpec.notes.some((n) => n.code === noteCode)
+  const activeKitchen = kitchens.find((kitchen) => kitchen._id === selectedKitchenId) ?? kitchens[0]
+  const schools = activeKitchen?.assignedSchools ?? []
+  const activeSchool = schools.find((school) => school._id === selectedSchoolId) ?? schools[0]
+  const activeCategory = PUBLIC_REPORT_CATEGORIES.find((item) => item.category === category)!
+  const effectiveNoteCode = activeCategory.notes.some((note) => note.code === noteCode)
     ? noteCode
-    : activeCategorySpec.notes[0]!.code
+    : activeCategory.notes[0]!.code
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!activeKitchen || !effectiveSchoolId) return
+    if (submitting || !activeKitchen || !activeSchool) return
 
     setSubmitting(true)
     try {
       await submitPublicReport({
         sppgId: activeKitchen._id,
-        schoolId: effectiveSchoolId as Id<'schools'>,
+        schoolId: activeSchool._id,
         deliveryId:
-          initialDeliveryId && effectiveSchoolId === initialSchoolId
+          initialDeliveryId && activeKitchen._id === initialKitchenId && activeSchool._id === initialSchoolId
             ? initialDeliveryId
             : undefined,
         category,
         noteCode: effectiveNoteCode,
         isSandbox,
       })
-      toast.success('Laporan anonim tercatat', {
-        description: 'Laporan diteruskan ke antrean verifikasi UKS dan pengawas.',
-      })
+      toast.success(
+        'Tiket observasi anonim tercatat dan diteruskan ke antrean verifikasi UKS & Pengawas.',
+      )
       onOpenChange(false)
     } catch (err) {
-      toast.error('Laporan belum terkirim', {
-        description: getConvexErrorMessage(err, 'Periksa koneksi lalu coba lagi.'),
-      })
+      toast.error(getConvexErrorMessage(err, 'Gagal mengirim tiket observasi warga.'))
     } finally {
       setSubmitting(false)
     }
@@ -121,175 +109,112 @@ export function AnonymousReportModal({
   return (
     <ModalDrawer
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => { if (!submitting) onOpenChange(next) }}
       title="Buat laporan anonim"
       description="UKS dan pengawas akan meninjau laporan Anda tanpa meminta data pribadi."
-      headerArtSrc="/illustrations/modal-vico-shield.svg"
-      className="sm:max-w-[41rem]"
+      className="anonymous-report max-h-[calc(100dvh-2.875rem)] rounded-t-[1.5rem] border-0 p-0 sm:w-[calc(100%-2rem)] sm:max-w-[41rem] sm:rounded-[1.625rem] sm:p-0"
+      overlayClassName="bg-[#173856]/65 backdrop-blur-none"
+      headerDecoration={
+        <span className="anonymous-report-vico aspect-[182/125]" aria-hidden="true">
+          {privacyIllustration.map(([part, position]) => (
+            <img key={part} src={`/illustrations/report-vico-${part}.svg`} alt="" className={`absolute h-auto ${position}`} />
+          ))}
+        </span>
+      }
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
-        {/* Target SPPG & School */}
-        <div className="grid gap-3.5 sm:grid-cols-2">
-          <div>
-            <label htmlFor="report-sppg" className="block text-[0.8125rem] font-bold text-curvis-ink">
-              Dapur SPPG
-            </label>
-            <div className="relative mt-1.5">
-              <ChefHat
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-[#216fc5]"
-              />
+      <form onSubmit={(event) => void handleSubmit(event)} aria-busy={submitting} className="px-5 pt-4 pb-5 sm:px-8 sm:pt-6 sm:pb-8">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="grid min-w-0 gap-1.5 text-sm font-bold" htmlFor="report-sppg">
+            Dapur SPPG
+            <span className="anonymous-report-select">
+              <ChefHat aria-hidden="true" />
               <select
                 id="report-sppg"
                 value={activeKitchen?._id ?? ''}
-                onChange={(e) => {
-                  setSelectedKitchenId(e.target.value)
+                onChange={(event) => {
+                  setSelectedKitchenId(event.target.value)
                   setSelectedSchoolId('')
                 }}
-                className="login-field-input h-12 w-full appearance-none pr-10 pl-10 text-sm font-semibold text-curvis-ink"
               >
-                {kitchens.map((k) => (
-                  <option key={k._id} value={k._id}>
-                    {k.name}
-                  </option>
-                ))}
+                {kitchens.map((kitchen) => <option key={kitchen._id} value={kitchen._id}>{kitchen.name}</option>)}
               </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-[#506984]"
-              />
-            </div>
-          </div>
+              <ChevronDown aria-hidden="true" />
+            </span>
+          </label>
 
-          <div>
-            <label htmlFor="report-school" className="block text-[0.8125rem] font-bold text-curvis-ink">
-              Sekolah penerima
-            </label>
-            <div className="relative mt-1.5">
-              <School
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-[#216fc5]"
-              />
+          <label className="grid min-w-0 gap-1.5 text-sm font-bold" htmlFor="report-school">
+            Sekolah penerima
+            <span className="anonymous-report-select">
+              <School aria-hidden="true" />
               <select
                 id="report-school"
-                value={effectiveSchoolId}
-                onChange={(e) => setSelectedSchoolId(e.target.value)}
-                className="login-field-input h-12 w-full appearance-none pr-10 pl-10 text-sm font-semibold text-curvis-ink"
+                value={activeSchool?._id ?? ''}
+                disabled={!activeSchool}
+                onChange={(event) => setSelectedSchoolId(event.target.value)}
               >
-                {(activeKitchen?.assignedSchools ?? []).map((school) => (
-                  <option key={school._id} value={school._id}>
-                    {school.name}
-                  </option>
-                ))}
+                {!activeSchool && <option value="">Belum ada sekolah penerima</option>}
+                {schools.map((school) => <option key={school._id} value={school._id}>{school.name}</option>)}
               </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-[#506984]"
-              />
-            </div>
-          </div>
+              <ChevronDown aria-hidden="true" />
+            </span>
+          </label>
         </div>
 
-        {/* 3 Visual Category Cards */}
-        <div>
-          <p className="text-[0.875rem] font-extrabold text-curvis-ink">Kategori laporan</p>
-          <div className="mt-2.5 grid grid-cols-3 gap-2.5 sm:gap-3">
+        <fieldset className="mt-5 min-w-0 sm:mt-6">
+          <legend className="text-base font-bold">Kategori laporan</legend>
+          <div className="mt-2.5 grid grid-cols-3 gap-2.5 sm:gap-3.5">
             {PUBLIC_REPORT_CATEGORIES.map((item) => {
-              const selected = item.category === category
-              const visual = CATEGORY_VISUALS[item.category]
+              const { label, icon, width, height } = categoryDesign[item.category]
               return (
-                <button
-                  key={item.category}
-                  type="button"
-                  onClick={() => {
-                    setCategory(item.category)
-                    setNoteCode(item.notes[0]!.code)
-                  }}
-                  aria-pressed={selected}
-                  className={cn(
-                    'relative flex min-h-[6.25rem] flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 text-center transition-all duration-150 sm:min-h-[7rem] sm:px-3',
-                    selected
-                      ? 'border-2 border-[#318be3] bg-[#edf7ff] text-[#216fc5] shadow-[0_3px_0_#9fd0fa]'
-                      : 'border-[1.5px] border-[#d6e6f5] bg-white text-curvis-ink shadow-[0_2px_0_#e5eff9] hover:border-[#b5d5f0] hover:bg-[#f7fbff]',
-                  )}
-                >
-                  {selected && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-2 right-2 grid size-5 place-items-center rounded-full bg-[#318be3] text-white"
-                    >
-                      <Check className="size-3" strokeWidth={3} />
-                    </span>
-                  )}
-                  <img
-                    src={visual.iconSrc}
-                    width={44}
-                    height={44}
-                    alt=""
-                    aria-hidden="true"
-                    className="size-10 shrink-0 sm:size-11"
+                <label key={item.category} className="relative min-w-0">
+                  <input
+                    type="radio"
+                    name="report-category"
+                    className="peer sr-only"
+                    checked={item.category === category}
+                    onChange={() => {
+                      setCategory(item.category)
+                      setNoteCode(item.notes[0]!.code)
+                    }}
                   />
-                  <span className="text-[0.75rem] leading-tight font-bold sm:text-[0.8125rem]">
-                    {visual.shortLabel}
+                  <span className="anonymous-report-choice flex min-h-[90px] cursor-pointer flex-col items-center justify-center gap-1.5 px-1 py-2 text-center text-xs font-bold sm:min-h-[99px] sm:gap-2.5 sm:px-2 sm:text-sm">
+                    <img src={`/illustrations/report-category-${icon}.svg`} alt="" width={width} height={height} className="h-7 w-auto sm:h-9" />
+                    <span className="max-w-[5.75rem] sm:max-w-none">{label}</span>
                   </span>
-                </button>
+                  <CircleCheck aria-hidden="true" className="pointer-events-none absolute top-1.5 right-1.5 hidden size-[18px] fill-[#216fc5] text-white peer-checked:block sm:top-2 sm:right-2" />
+                </label>
               )
             })}
           </div>
-        </div>
+        </fieldset>
 
-        {/* Structured Objective Radio Observations */}
-        <div>
-          <p className="text-[0.875rem] font-extrabold text-curvis-ink">Kondisi yang diamati</p>
-          <div role="radiogroup" aria-label="Kondisi yang diamati" className="mt-2.5 space-y-2.5">
-            {activeCategorySpec.notes.map((note) => {
-              const selected = note.code === effectiveNoteCode
-              return (
-                <button
-                  key={note.code}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => setNoteCode(note.code)}
-                  className={cn(
-                    'flex min-h-12 w-full items-center gap-3 rounded-[14px] border px-3.5 py-3 text-left text-[0.84375rem] leading-snug transition-colors',
-                    selected
-                      ? 'border-[1.8px] border-[#318be3] bg-[#edf7ff] font-bold text-[#216fc5]'
-                      : 'border-[#d6e6f5] bg-white font-medium text-[#354c66] hover:border-[#b5d5f0] hover:bg-[#f7fbff]',
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors',
-                      selected ? 'border-[#318be3] bg-white' : 'border-[#b9cde0] bg-white',
-                    )}
-                  >
-                    {selected && <span className="size-2.5 rounded-full bg-[#318be3]" />}
-                  </span>
-                  <span>{note.label}</span>
-                </button>
-              )
-            })}
+        <fieldset className="mt-5 min-w-0 sm:mt-6">
+          <legend className="text-base font-bold">Kondisi yang diamati</legend>
+          <div className="mt-2.5 grid gap-2">
+            {activeCategory.notes.map((note) => (
+              <label key={note.code}>
+                <input
+                  type="radio" name="report-condition" className="peer sr-only"
+                  checked={note.code === effectiveNoteCode}
+                  onChange={() => setNoteCode(note.code)}
+                />
+                <span className="anonymous-report-choice anonymous-report-condition flex min-h-[50px] cursor-pointer items-center gap-3 px-3 py-2 text-sm leading-snug">
+                  <span aria-hidden="true" className="anonymous-report-radio" />
+                  {conditionLabels[note.code] ?? note.label}
+                </span>
+              </label>
+            ))}
           </div>
-        </div>
+        </fieldset>
 
-        <div className="flex flex-col-reverse gap-2.5 border-t border-[#e2edf7] pt-4 sm:flex-row sm:justify-end sm:gap-3">
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="btn-tactile-secondary h-12 w-full px-6 text-sm sm:w-auto"
-          >
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3 border-t border-[#c9e0f3] pt-4 sm:mt-6 sm:flex sm:justify-end">
+          <TouchButton type="button" variant="secondary" disabled={submitting} onClick={() => onOpenChange(false)} className="sm:min-w-27">
             Batal
-          </button>
-          <button
-            type="submit"
-            disabled={submitting || !activeKitchen || !effectiveSchoolId}
-            className="btn-tactile-primary btn-tactile-sheen h-12 w-full px-6 text-sm disabled:pointer-events-none disabled:opacity-55 sm:w-auto sm:min-w-[11.5rem]"
-          >
-            <Flag className="size-4" aria-hidden="true" />
-            <span>{submitting ? 'Mengirim…' : 'Kirim laporan'}</span>
-          </button>
+          </TouchButton>
+          <TouchButton type="submit" disabled={submitting || !activeSchool} className="sm:min-w-52">
+            <Flag aria-hidden="true" className="size-4" />
+            {submitting ? 'Mengirim…' : 'Kirim laporan'}
+          </TouchButton>
         </div>
       </form>
     </ModalDrawer>

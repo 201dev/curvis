@@ -164,7 +164,8 @@ export default defineSchema({
   })
     .index('by_code', ['batchCode'])
     .index('by_kitchen', ['kitchenId'])
-    .index('by_sandbox_status', ['isSandbox', 'status']),
+    .index('by_sandbox_status', ['isSandbox', 'status'])
+    .index('by_sandbox_cooked', ['isSandbox', 'cookingFinishedAt']),
 
   // SPS-3 Dispatch Lock: binds each batch strictly to recipient schools
   batchDeliveries: defineTable({

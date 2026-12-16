@@ -1,0 +1,54 @@
+[data-sonner-toaster] {
+  --width: 412px !important;
+  font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif;
+}
+
+[data-sonner-toaster] [data-sonner-toast] {
+  min-height: 82px;
+  padding: 15px 50px 15px 13px;
+  gap: 11px;
+  border: 1px solid #c9dfed;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 4px 0 #d8eaf5;
+  color: #152942;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type='error'] {
+  border-color: #f2c9cf;
+}
+
+/* Needs to outrank Sonner's own 16px icon box, or the 36px icon covers the title. */
+[data-sonner-toaster] [data-sonner-toast][data-styled] [data-icon] {
+  width: 36px;
+  height: 36px;
+  margin: 0;
+}
+
+.notification-icon {
+  position: relative;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+}
+
+.notification-icon img { grid-area: 1 / 1; }
+[data-sonner-toaster] [data-title] { font-size: 15px; font-weight: 700; line-height: 1.35; }
+[data-sonner-toaster] [data-description] { margin-top: 4px; color: #506984; font-size: 13px; line-height: 1.35; }
+[data-sonner-toaster] [data-close-button] {
+  top: 2px !important;
+  right: 2px !important;
+  left: auto !important;
+  transform: none !important;
+  width: 44px !important;
+  height: 44px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #506984 !important;
+}
+[data-sonner-toaster] [data-close-button] svg { width: 15px; height: 15px; }
+@media (max-width: 600px) {
+  [data-sonner-toaster] [data-title] { font-size: 14.5px; }
+  [data-sonner-toaster] [data-description] { font-size: 12px; }
+}

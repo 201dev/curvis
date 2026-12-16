@@ -90,9 +90,15 @@ describe('S2-E4 Backend Health Monitoring & Realtime Hold Latency (<2s) (Issues 
       legalAttested: true,
     })
 
+    const regulator = await t.action(api.auth.login, {
+      email: 'auditor@curvis.sim',
+      password: 'curvis-auditor-demo-2026',
+      expectedRole: 'regulator_auditor',
+    })
+
     const [school3Alerts, blastFeed, health] = await Promise.all([
       t.query(api.prechecks.getSchoolActiveAlerts, { sessionToken: pic2.sessionToken }),
-      t.query(api.killswitch.listBlastRadiusFeed, { isSandbox: false }),
+      t.query(api.killswitch.listBlastRadiusFeed, { sessionToken: regulator.sessionToken }),
       t.query(api.health.status, { isSandbox: false }),
     ])
     const elapsedMs = performance.now() - startedAt

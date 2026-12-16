@@ -63,7 +63,7 @@ async function storeTestBlob(
 }
 
 async function createFreshBatchForSppg01(t: ReturnType<typeof convexTest>) {
-  const sppg01 = await t.mutation(api.auth.login, {
+  const sppg01 = await t.action(api.auth.login, {
     email: 'sppg01@curvis.sim',
     password: 'curvis-sppg01-demo',
     expectedRole: 'sppg_operator',
@@ -319,11 +319,27 @@ describe('S1-E5 F3 QR Delivery Lookup & School Pre-Check Submission (Issue #19)'
     expect(match?.existingPrecheck?.decision).toBe('PASS')
     expect(match?.existingPrecheck?.pciScore).toBe(100)
 
-    // Mode Cek Mandiri (UNILATERAL) works without deliveryId/batchId
+    // Mode Cek Mandiri (UNILATERAL) rejects cross-kitchen submission (#3)
+    await expectConvexErrorCode(
+      t.mutation(api.prechecks.submitPrecheck, {
+        sessionToken: outsiderPic.sessionToken,
+        mode: 'UNILATERAL',
+        kitchenId: gate01.kitchen._id,
+        safetyChecks: ALL_PASS_SAFETY,
+        pciBreakdown: { ...DEFAULT_PCI_INPUT, animalProtein: 'UPF_SUBSTITUTED', fruit: 'UPF_SUBSTITUTED' },
+        decision: 'WARN',
+        reportType: 'ORGANOLEPTIC',
+        sampleSecured: true,
+        legalAttested: true,
+      }),
+      'FORBIDDEN_SCHOOL_ASSIGNMENT',
+      403,
+    )
+
+    // Mode Cek Mandiri (UNILATERAL) works for the school's own assigned kitchen
     const unilateral = await t.mutation(api.prechecks.submitPrecheck, {
       sessionToken: outsiderPic.sessionToken,
       mode: 'UNILATERAL',
-      kitchenId: gate01.kitchen._id,
       safetyChecks: ALL_PASS_SAFETY,
       pciBreakdown: { ...DEFAULT_PCI_INPUT, animalProtein: 'UPF_SUBSTITUTED', fruit: 'UPF_SUBSTITUTED' },
       decision: 'WARN',
@@ -362,6 +378,29 @@ describe('S1-E5 F3 QR Delivery Lookup & School Pre-Check Submission (Issue #19)'
       legalAttested: true,
     })
     expect(anomaly1.holdStage).toBe('LOCAL_HOLD')
+
+    // Unauthenticated QR lookup masks internal LOCAL_HOLD and exposes kitchen.slhsExpiresAt (#8)
+    const publicQrLookup = await t.query(api.batches.getBatchByQrToken, { qrToken: d2!.qrToken })
+    expect(publicQrLookup?.batch.status).toBe('SEALED_SAFE')
+    expect(publicQrLookup?.batch.anomalySchoolCount).toBe(0)
+    expect(publicQrLookup?.kitchen.slhsExpiresAt).toBeGreaterThan(Date.now())
+
+    // WARN with failed safety checks is rejected (#2)
+    await expectConvexErrorCode(
+      t.mutation(api.prechecks.submitPrecheck, {
+        sessionToken: pic1.sessionToken,
+        mode: 'PASSPORT',
+        deliveryId: d1!.deliveryId,
+        safetyChecks: { ...ALL_PASS_SAFETY, odorFresh: false, tasteCheckPassed: false },
+        pciBreakdown: DEFAULT_PCI_INPUT,
+        decision: 'WARN',
+        reportType: 'ORGANOLEPTIC',
+        sampleSecured: false,
+        legalAttested: true,
+      }),
+      'SAFETY_CHECK_FAILED',
+      400,
+    )
     expect(anomaly1.batchStatus).toBe('LOCAL_HOLD')
     expect(anomaly1.anomalySchoolCount).toBe(1)
 

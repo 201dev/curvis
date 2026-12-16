@@ -234,15 +234,13 @@ const DISCLOSURE =
 
 export function RegistryPanel({
   isSandbox,
-  isRegulator,
   sessionToken,
   nowMs,
   validCount,
   lockedCount,
 }: {
   isSandbox: boolean
-  isRegulator: boolean
-  sessionToken: string | null
+  sessionToken: string
   nowMs: number
   validCount: number
   lockedCount: number
@@ -511,34 +509,25 @@ export function RegistryPanel({
             )}
           </details>
 
-          {isRegulator && sessionToken ? (
-            <>
-              <TouchButton type="button" className="mt-2 w-full" onClick={() => setEditing(true)}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-                Perbarui SLHS &amp; IKL
-              </TouchButton>
-              <ModalDrawer
-                open={editing}
-                onOpenChange={setEditing}
-                headerArtSrc="/illustrations/modal-vico-slhs.svg"
-                compactArt
-                title="Perbarui SLHS & IKL"
-                description={detail.kitchen.name}
-              >
-                <SlhsForm
-                  key={detail.kitchen._id}
-                  kitchen={detail.kitchen}
-                  sessionToken={sessionToken}
-                  onDone={() => setEditing(false)}
-                />
-              </ModalDrawer>
-            </>
-          ) : (
-            <p className="mt-2 flex items-center gap-2 rounded-xl bg-[#f5faff] px-4 py-3 text-xs font-bold text-[#506984]">
-              <Lock className="size-4 shrink-0" aria-hidden="true" />
-              Perubahan status hanya untuk akun Pengawas.
-            </p>
-          )}
+          <TouchButton type="button" className="mt-2 w-full" onClick={() => setEditing(true)}>
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+            Perbarui SLHS &amp; IKL
+          </TouchButton>
+          <ModalDrawer
+            open={editing}
+            onOpenChange={setEditing}
+            headerArtSrc="/illustrations/modal-vico-slhs.svg"
+            compactArt
+            title="Perbarui SLHS & IKL"
+            description={detail.kitchen.name}
+          >
+            <SlhsForm
+              key={detail.kitchen._id}
+              kitchen={detail.kitchen}
+              sessionToken={sessionToken}
+              onDone={() => setEditing(false)}
+            />
+          </ModalDrawer>
         </section>
       )}
     </div>

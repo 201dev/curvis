@@ -73,14 +73,16 @@ function Section({ icon: Icon, title, meta, children }: {
 
 export function IncidentDossierModal({
   batchId,
+  sessionToken,
   onClose,
 }: {
   batchId: Id<'foodBatches'> | null
+  sessionToken: string | null
   onClose: () => void
 }) {
   const dossier = useQuery(
     api.auditTrail.getIncidentDossier,
-    batchId ? { batchId } : 'skip',
+    batchId && sessionToken ? { sessionToken, batchId } : 'skip',
   )
   const [copiedChecksum, setCopiedChecksum] = useState(false)
 

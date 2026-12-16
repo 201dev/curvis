@@ -22,7 +22,7 @@ import { HaccpCountdownGauge } from '@/components/HaccpCountdownGauge'
 import { SchoolPrecheckForm } from '@/components/SchoolPrecheckForm'
 import { EmptyState, SkeletonCard } from '@/components/ui'
 import { evaluateHaccpWindow } from '@/lib/haccp'
-import type { SlhsStatus } from '@/lib/slhs'
+import { getEffectiveSlhsStatus, type SlhsStatus } from '@/lib/slhs'
 import { cn, formatIdr, formatWib } from '@/lib/utils'
 
 const DECISION_LABELS: Record<string, string> = {
@@ -128,7 +128,19 @@ export function BatchScanPage() {
     batch.status === 'PRECAUTIONARY_HOLD' ||
     batch.status === 'OFFICIAL_RECALL_CLASS_I'
 
-  const kitchenSlhsStatus = kitchen.slhsStatus as SlhsStatus
+  const kitchenSlhsStatus = getEffectiveSlhsStatus(
+    kitchen.slhsStatus as SlhsStatus,
+    kitchen.slhsExpiresAt,
+    nowMs,
+  )
+  const backLink =
+    user?.role === 'sppg_operator'
+      ? { to: '/dapur', label: 'Kembali ke Dapur' }
+      : user?.role === 'regulator_auditor'
+        ? { to: '/pengawas', label: 'Kembali ke Pengawasan' }
+        : { to: '/sekolah', label: 'Kembali ke Sekolah' }
+  const isKitchenOwnerPreview = user?.role === 'sppg_operator' && user.kitchenId === kitchen._id
+  const isRegulatorPreview = user?.role === 'regulator_auditor'
 
   const holdReasonText =
     batch.status === 'OFFICIAL_RECALL_CLASS_I'
@@ -183,11 +195,11 @@ export function BatchScanPage() {
         />
         <div className="landing-container relative pt-6 pb-14 md:pt-10 md:pb-16">
           <Link
-            to="/sekolah"
+            to={backLink.to}
             className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#d6e6f5] bg-white px-4 text-xs font-extrabold text-[#216fc5] shadow-[0_2px_0_rgba(21,41,66,0.05)] transition-colors hover:bg-[#f5faff] sm:text-sm"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Kembali ke Sekolah</span>
+            <span>{backLink.label}</span>
           </Link>
 
           <h1 className="mt-3 text-[clamp(1.75rem,5.5vw,3.125rem)] leading-[1.1] font-extrabold tracking-[-0.035em] text-curvis-ink">
@@ -452,6 +464,19 @@ export function BatchScanPage() {
               <span>Masuk PIC Sekolah</span>
             </Link>
           </section>
+        ) : isKitchenOwnerPreview || isRegulatorPreview ? (
+          <section className="portal-panel p-5">
+            <h2 className="text-base font-bold text-primary">
+              Pratinjau Paspor Pengiriman Sekolah
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Paspor QR ini ditujukan untuk pemeriksaan SajiCheck oleh PIC{' '}
+              <strong>{school.name}</strong> (NPSN{' '}
+              <span className="tabular-data">{school.npsn}</span>). Anda sedang melihat dalam mode
+              baca sebagai{' '}
+              {isKitchenOwnerPreview ? `operator ${kitchen.kitchenCode}` : 'pengawas'}.
+            </p>
+          </section>
         ) : !isAuthorizedRecipient ? (
           <p
             role="status"
@@ -469,6 +494,7 @@ export function BatchScanPage() {
             sessionToken={sessionToken!}
             mode="PASSPORT"
             deliveryId={delivery._id}
+            recipientCount={batch.recipientCount}
             isTimeExpired={isTimeExpired}
             isBatchLocked={isBatchLocked}
           />

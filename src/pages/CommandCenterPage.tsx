@@ -1,10 +1,10 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { useQuery } from 'convex/react'
-import { ClipboardList, History, MapPin, Network, ShieldCheck } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { ClipboardList, History, MapPin, Network } from 'lucide-react'
+import { Navigate } from 'react-router-dom'
 import { api } from '../../convex/_generated/api'
 import { useAuth } from '@/app/authContext'
-import { EmptyState, SkeletonCard, TouchButton } from '@/components/ui'
+import { EmptyState, SkeletonCard } from '@/components/ui'
 
 const AuditTrailPanel = lazy(() =>
   import('@/components/AuditTrailPanel').then((m) => ({ default: m.AuditTrailPanel })),
@@ -19,17 +19,16 @@ import { getEffectiveSlhsStatus } from '@/lib/slhs'
 import { cn } from '@/lib/utils'
 
 export function CommandCenterPage() {
-  const { isConvexReady, sessionToken, user, isSandbox } = useAuth()
+  const { isConvexReady, sessionToken, user, isLoadingUser, isSandbox } = useAuth()
+  const isRegulator = user?.role === 'regulator_auditor' && Boolean(sessionToken)
 
   const [activeView, setActiveView] = useState<'blast' | 'registry' | 'audit'>('blast')
   const [nowMs] = useState(() => Date.now())
 
   const allKitchensInPartition = useQuery(
     api.kitchens.listKitchens,
-    isConvexReady ? { isSandbox } : 'skip',
+    isConvexReady && isRegulator ? { isSandbox } : 'skip',
   )
-
-  const isRegulator = user?.role === 'regulator_auditor' && Boolean(sessionToken)
 
   const stats = useMemo(() => {
     const list = allKitchensInPartition ?? []
@@ -46,6 +45,10 @@ export function CommandCenterPage() {
     { id: 'registry', label: 'Registri', icon: ClipboardList },
     { id: 'audit', label: 'Jejak audit', icon: History },
   ] as const
+
+  if (isConvexReady && !isLoadingUser && !isRegulator) {
+    return <Navigate to="/masuk?tab=regulator" replace />
+  }
 
   return (
     <main className="public-board pb-10 md:pb-8">
@@ -70,13 +73,6 @@ export function CommandCenterPage() {
               ? `${stats.total} dapur SPPG · ${stats.totalSchools} sekolah penerima`
               : 'Memuat ringkasan wilayah…'}
           </p>
-          {!isRegulator && isConvexReady && (
-            <TouchButton asChild className="mt-3 px-4 text-[13px]">
-              <Link to="/masuk?tab=regulator">
-                <ShieldCheck size={18} /> Masuk sebagai pengawas
-              </Link>
-            </TouchButton>
-          )}
         </div>
       </div>
 
@@ -86,6 +82,8 @@ export function CommandCenterPage() {
             title="Layanan data sedang tidak terhubung"
             description="Muat ulang halaman beberapa saat lagi untuk mengakses pusat pengawasan."
           />
+        ) : isLoadingUser || !sessionToken ? (
+          <SkeletonCard lines={4} />
         ) : (
           <>
             <div
@@ -115,20 +113,18 @@ export function CommandCenterPage() {
             {activeView === 'blast' ? (
               <Suspense fallback={<SkeletonCard lines={5} />}>
                 <BlastRadiusGraph
-                  isSandbox={isSandbox}
                   isRegulator={isRegulator}
                   sessionToken={sessionToken}
                 />
               </Suspense>
             ) : activeView === 'audit' ? (
               <Suspense fallback={<SkeletonCard lines={5} />}>
-                <AuditTrailPanel isSandbox={isSandbox} />
+                <AuditTrailPanel isSandbox={isSandbox} sessionToken={sessionToken} />
               </Suspense>
             ) : (
               <Suspense fallback={<SkeletonCard lines={5} />}>
                 <RegistryPanel
                   isSandbox={isSandbox}
-                  isRegulator={isRegulator}
                   sessionToken={sessionToken}
                   nowMs={nowMs}
                   validCount={stats.validCount}

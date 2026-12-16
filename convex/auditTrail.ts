@@ -9,6 +9,7 @@ import {
 } from '../src/lib/hashChain'
 import { computePci } from '../src/lib/pci'
 import { computeRequiredQuorum } from '../src/lib/quorum'
+import { requirePartitionMatch, requireRole } from './lib/guards'
 
 const auditEntryValidator = v.object({
   _id: v.id('auditLogs'),
@@ -46,7 +47,7 @@ function countIklScore(checklist: {
  */
 export const verifyChain = query({
   args: {
-    isSandbox: v.boolean(),
+    sessionToken: v.string(),
     limit: v.optional(v.number()),
   },
   returns: v.object({
@@ -71,11 +72,16 @@ export const verifyChain = query({
     chainRecords: v.array(auditEntryValidator),
   }),
   handler: async (ctx, args) => {
-    const rows = await ctx.db
+    const actor = await requireRole(ctx, args.sessionToken, ['regulator_auditor'])
+
+    // shortcut: streams full partition audit chain in-query (up to Convex 16k doc read budget); add periodic Merkle/hash checkpoints when >4,000 entries
+    const rows = []
+    for await (const row of ctx.db
       .query('auditLogs')
-      .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', args.isSandbox))
-      .order('asc')
-      .take(500)
+      .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', actor.isSandbox))
+      .order('asc')) {
+      rows.push(row)
+    }
 
     const verdict = verifyAuditChain(
       rows.map((row) => ({
@@ -157,7 +163,7 @@ export const verifyChain = query({
       lastEventAt: latestRow?.createdAt ?? null,
       eventCounts,
       entries: entriesDesc,
-      chainRecords: mapped,
+      chainRecords: mapped.slice(0, 4000),
     }
   },
 })
@@ -169,6 +175,7 @@ export const verifyChain = query({
  */
 export const getIncidentDossier = query({
   args: {
+    sessionToken: v.string(),
     batchId: v.id('foodBatches'),
   },
   returns: v.union(
@@ -293,8 +300,10 @@ export const getIncidentDossier = query({
     v.null(),
   ),
   handler: async (ctx, args) => {
+    const actor = await requireRole(ctx, args.sessionToken, ['regulator_auditor'])
     const batch = await ctx.db.get(args.batchId)
     if (!batch) return null
+    requirePartitionMatch(actor, batch.isSandbox)
 
     const kitchen = await ctx.db.get(batch.kitchenId)
     if (!kitchen) return null
@@ -304,7 +313,6 @@ export const getIncidentDossier = query({
       prechecks,
       recalls,
       clarifications,
-      allAuditRows,
       refUrl,
       sampleUrl,
     ] = await Promise.all([
@@ -326,11 +334,6 @@ export const getIncidentDossier = query({
         .withIndex('by_target_batch', (q) => q.eq('targetBatchId', batch._id))
         .order('asc')
         .take(20),
-      ctx.db
-        .query('auditLogs')
-        .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', batch.isSandbox))
-        .order('asc')
-        .take(500),
       batch.referencePhotoId
         ? ctx.storage.getUrl(batch.referencePhotoId)
         : Promise.resolve(batch.referencePhotoFallbackUrl ?? null),
@@ -338,6 +341,14 @@ export const getIncidentDossier = query({
         ? ctx.storage.getUrl(batch.sampleBankPhotoId)
         : Promise.resolve(batch.sampleBankPhotoFallbackUrl ?? null),
     ])
+
+    const allAuditRows = []
+    for await (const row of ctx.db
+      .query('auditLogs')
+      .withIndex('by_sandbox_created', (q) => q.eq('isSandbox', batch.isSandbox))
+      .order('asc')) {
+      allAuditRows.push(row)
+    }
 
     const precheckByDelivery = new Map(
       prechecks

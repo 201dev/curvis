@@ -58,7 +58,7 @@ describe('S2-E3 Pre-Demo Dataset Refresh & Natural F1-F6 E2E Rehearsal (Issues #
     expect(sandboxAfter).toHaveLength(6)
 
     // F1: Suspended SPPG-SMG-05 is blocked server-side with SLHS_NOT_VALID
-    const sppg05 = await t.mutation(api.auth.login, {
+    const sppg05 = await t.action(api.auth.login, {
       email: 'sppg05@curvis.sim',
       password: 'curvis-sppg05-demo',
       expectedRole: 'sppg_operator',
@@ -75,7 +75,7 @@ describe('S2-E3 Pre-Demo Dataset Refresh & Natural F1-F6 E2E Rehearsal (Issues #
     )
 
     // F2: Valid SPPG-SMG-01 seals a fresh batch with 4-digit nonce, >=60C, and Bank Sampel 2x24h
-    const sppg01 = await t.mutation(api.auth.login, {
+    const sppg01 = await t.action(api.auth.login, {
       email: 'sppg01@curvis.sim',
       password: 'curvis-sppg01-demo',
       expectedRole: 'sppg_operator',
@@ -209,7 +209,7 @@ describe('S2-E3 Pre-Demo Dataset Refresh & Natural F1-F6 E2E Rehearsal (Issues #
         'SPPG Tembalang 01 menyerahkan Bank Sampel 2x24 jam ke Dinkes untuk verifikasi organoleptik.',
     })
 
-    const auditor = await t.mutation(api.auth.login, {
+    const auditor = await t.action(api.auth.login, {
       email: 'auditor@curvis.sim',
       password: 'curvis-auditor-demo-2026',
       expectedRole: 'regulator_auditor',
@@ -222,11 +222,16 @@ describe('S2-E3 Pre-Demo Dataset Refresh & Natural F1-F6 E2E Rehearsal (Issues #
     })
 
     // F6: SHA-256 chain stays 100% intact & Incident Dossier Formulir 1 aggregates everything
-    const chain = await t.query(api.auditTrail.verifyChain, { isSandbox: false })
+    const chain = await t.query(api.auditTrail.verifyChain, {
+      sessionToken: auditor.sessionToken,
+    })
     expect(chain.valid).toBe(true)
     expect(chain.brokenIndex).toBeNull()
 
-    const dossier = await t.query(api.auditTrail.getIncidentDossier, { batchId: batch.batchId })
+    const dossier = await t.query(api.auditTrail.getIncidentDossier, {
+      sessionToken: auditor.sessionToken,
+      batchId: batch.batchId,
+    })
     expect(dossier).not.toBeNull()
     expect(dossier!.chainVerification.valid).toBe(true)
     expect(dossier!.clarifications.length).toBe(1)
