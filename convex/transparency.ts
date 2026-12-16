@@ -1,4 +1,6 @@
 import { ConvexError, v } from 'convex/values'
+import { HOUR, RateLimiter } from '@convex-dev/rate-limiter'
+import { components } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
 import { mutation, query } from './_generated/server'
 import { computePci } from '../src/lib/pci'
@@ -13,6 +15,10 @@ import {
   requireRole,
 } from './lib/guards'
 import { validateStoredPhoto } from './media'
+
+const publicReportLimiter = new RateLimiter(components.rateLimiter, {
+  publicReport: { kind: 'token bucket', rate: 10, period: HOUR, capacity: 10 },
+})
 
 const slhsStatusValidator = v.union(
   v.literal('VALID'),
@@ -578,7 +584,6 @@ export const submitPublicReport = mutation({
     deliveryId: v.optional(v.id('batchDeliveries')),
     category: publicReportCategoryValidator,
     noteCode: v.string(),
-    photoId: v.optional(v.id('_storage')),
     isSandbox: v.boolean(),
   },
   returns: v.object({
@@ -587,6 +592,11 @@ export const submitPublicReport = mutation({
     createdAt: v.number(),
   }),
   handler: async (ctx, args) => {
+    const allowed = await publicReportLimiter.limit(ctx, 'publicReport', { key: args.schoolId })
+    if (!allowed.ok) {
+      fail('RATE_LIMITED', 'Terlalu banyak laporan dalam waktu singkat. Coba lagi nanti.', 429)
+    }
+
     const noteCode = args.noteCode.trim()
     if (!ALLOWED_PUBLIC_NOTE_CODES.has(noteCode)) {
       fail(
@@ -626,10 +636,6 @@ export const submitPublicReport = mutation({
       }
     }
 
-    if (args.photoId !== undefined) {
-      await validateStoredPhoto(ctx, args.photoId)
-    }
-
     const now = Date.now()
     const reportId = await ctx.db.insert('publicReports', {
       deliveryId: args.deliveryId,
@@ -637,7 +643,6 @@ export const submitPublicReport = mutation({
       schoolId: school._id,
       category: args.category,
       noteCode,
-      photoId: args.photoId,
       status: 'DILAPORKAN',
       createdAt: now,
       isSandbox: args.isSandbox,
@@ -663,6 +668,66 @@ export const submitPublicReport = mutation({
       reportId,
       status: 'DILAPORKAN' as const,
       createdAt: now,
+    }
+  },
+})
+
+/**
+ * Transitions a citizen observation report through verification and follow-up.
+ * Restricted to `regulator_auditor` or the `school_pic` bound to that report's school.
+ */
+export const updatePublicReportStatus = mutation({
+  args: {
+    sessionToken: v.string(),
+    reportId: v.id('publicReports'),
+    status: v.union(v.literal('DIVERIFIKASI'), v.literal('DITINDAKLANJUTI')),
+  },
+  returns: v.object({
+    reportId: v.id('publicReports'),
+    status: v.union(v.literal('DIVERIFIKASI'), v.literal('DITINDAKLANJUTI')),
+    auditLogId: v.id('auditLogs'),
+  }),
+  handler: async (ctx, args) => {
+    const user = await requireRole(ctx, args.sessionToken, ['regulator_auditor', 'school_pic'])
+    const report = await ctx.db.get(args.reportId)
+    if (!report) {
+      fail('NOT_FOUND', 'Laporan warga tidak ditemukan.', 404)
+    }
+    requirePartitionMatch(user, report.isSandbox)
+
+    if (user.role === 'school_pic' && user.schoolId !== report.schoolId) {
+      fail('FORBIDDEN', 'PIC sekolah hanya dapat menindaklanjuti laporan untuk sekolahnya sendiri.', 403)
+    }
+
+    if (report.status === 'DITINDAKLANJUTI') {
+      fail('INVALID_STATE_TRANSITION', 'Laporan ini sudah berstatus ditindaklanjuti.', 409)
+    }
+
+    await ctx.db.patch(report._id, { status: args.status })
+
+    const [kitchen, school] = await Promise.all([
+      ctx.db.get(report.sppgId),
+      ctx.db.get(report.schoolId),
+    ])
+
+    const auditLogId = await recordAuditEvent(ctx, {
+      entityType: 'publicReports',
+      entityId: report._id,
+      eventType: 'PUBLIC_REPORT_UPDATED',
+      actorRole: user.role,
+      payload: {
+        kitchenCode: kitchen?.kitchenCode ?? '-',
+        schoolNpsn: school?.npsn ?? '-',
+        previousStatus: report.status,
+        nextStatus: args.status,
+      },
+      isSandbox: report.isSandbox,
+    })
+
+    return {
+      reportId: report._id,
+      status: args.status,
+      auditLogId,
     }
   },
 })

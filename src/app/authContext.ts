@@ -38,18 +38,12 @@ export type AuthContextValue = {
   user: SafeUser | null
   isLoadingUser: boolean
   isSandbox: boolean
-  setIsSandbox: (next: boolean) => void
   login: (input: {
     email: string
     password: string
     expectedRole?: UserRole
   }) => Promise<SafeUser>
   loginSchoolPic: (input: { schoolId: Id<'schools'>; pin: string }) => Promise<SafeUser>
-  switchSandboxRole: (input: {
-    role: UserRole
-    kitchenId?: Id<'sppgKitchens'>
-    schoolId?: Id<'schools'>
-  }) => Promise<SafeUser>
   logout: () => Promise<void>
 }
 

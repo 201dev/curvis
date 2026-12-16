@@ -66,12 +66,12 @@ describe('S1-E6 F4 Cross-School Preventive Hold Engine & Blast-Radius Graph (Iss
     rateLimiterTest.register(t)
     await t.mutation(internal.seed.seedProduction, {})
 
-    const sppg01 = await t.mutation(api.auth.login, {
+    const sppg01 = await t.action(api.auth.login, {
       email: 'sppg01@curvis.sim',
       password: 'curvis-sppg01-demo',
       expectedRole: 'sppg_operator',
     })
-    const regulator = await t.mutation(api.auth.login, {
+    const regulator = await t.action(api.auth.login, {
       email: 'auditor@curvis.sim',
       password: 'curvis-auditor-demo-2026',
       expectedRole: 'regulator_auditor',
@@ -181,8 +181,17 @@ describe('S1-E6 F4 Cross-School Preventive Hold Engine & Blast-Radius Graph (Iss
     })
     expect(ack2.securedAckAt).toBe(ack1.securedAckAt)
 
+    // Non-regulator cannot read Blast-Radius Feed
+    await expectConvexErrorCode(
+      t.query(api.killswitch.listBlastRadiusFeed, { sessionToken: sppg01.sessionToken }),
+      'FORBIDDEN',
+      403,
+    )
+
     // 3. Blast-Radius Feed shows topology 1 SPPG -> 3 schools & updated securedAckCount
-    const feed = await t.query(api.killswitch.listBlastRadiusFeed, { isSandbox: false })
+    const feed = await t.query(api.killswitch.listBlastRadiusFeed, {
+      sessionToken: regulator.sessionToken,
+    })
     const item = feed.find((f) => f.batchId === batch.batchId)
     expect(item).toBeDefined()
     expect(item?.status).toBe('PRECAUTIONARY_HOLD')
@@ -216,10 +225,13 @@ describe('S1-E6 F4 Cross-School Preventive Hold Engine & Blast-Radius Graph (Iss
     })
     expect(clearRes.status).toBe('RESOLVED_CLEARED')
 
-    const feedAfterClear = await t.query(api.killswitch.listBlastRadiusFeed, { isSandbox: false })
+    const feedAfterClear = await t.query(api.killswitch.listBlastRadiusFeed, {
+      sessionToken: regulator.sessionToken,
+    })
     const clearedItem = feedAfterClear.find((f) => f.batchId === batch.batchId)
     expect(clearedItem?.status).toBe('RESOLVED_CLEARED')
     expect(clearedItem?.latestRecall?.clearanceNote).toContain('Tindak lanjut korektif')
+    expect(clearedItem?.nodes.some((n) => n.deliveryStatus === 'HOLD_LOCKED')).toBe(false)
 
     // 5. Full SHA-256 audit chain remains unbroken across all transitions
     const auditRows = await t.run(async (ctx) => {

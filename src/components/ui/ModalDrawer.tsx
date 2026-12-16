@@ -15,6 +15,8 @@ export function ModalDrawer({
   headerIcon,
   children,
   className,
+  headerDecoration,
+  overlayClassName,
 }: {
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -29,12 +31,14 @@ export function ModalDrawer({
   headerIcon?: ReactNode
   children: ReactNode
   className?: string
+  headerDecoration?: ReactNode
+  overlayClassName?: string
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-[#152942]/55 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <Dialog.Overlay className={cn('fixed inset-0 z-50 bg-[#152942]/55 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0', overlayClassName)} />
         <Dialog.Content
           className={cn(
             'portal-dialog fixed inset-x-0 bottom-0 z-50 max-h-[90svh] overflow-y-auto overscroll-contain rounded-t-[1.75rem] border border-[#d6e6f5] bg-white shadow-[0_6px_0_rgba(181,216,245,0.55),0_26px_64px_rgba(21,41,66,0.22)] focus:outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-[41rem] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[1.75rem]',
@@ -107,7 +111,8 @@ export function ModalDrawer({
             </>
           ) : (
             <>
-              <div className="flex items-start justify-between gap-3">
+              <div data-slot="drawer-header" className="flex items-start justify-between gap-3">
+                {headerDecoration}
                 <div className="min-w-0 flex-1">
                   <Dialog.Title className="text-xl font-extrabold tracking-tight text-curvis-ink">
                     {title}
@@ -125,7 +130,7 @@ export function ModalDrawer({
                   <X className="h-5 w-5" />
                 </Dialog.Close>
               </div>
-              <div className="mt-4">{children}</div>
+              <div data-slot="drawer-body" className="mt-4">{children}</div>
             </>
           )}
         </Dialog.Content>

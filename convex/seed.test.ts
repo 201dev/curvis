@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
 import { describe, expect, it } from 'vitest'
-import { api, internal } from './_generated/api'
+import { internal } from './_generated/api'
 import { requireValidSlhs } from './lib/guards'
 import schema from './schema'
 import { verifyAuditChain } from '../src/lib/hashChain'
@@ -141,13 +141,13 @@ describe('Semarang Seed, Schema Isolation & Judge Sandbox Reset (Issues #4 & #5)
     const t = convexTest(schema, modules)
 
     await t.mutation(internal.seed.seedAll, {})
-    const reset1 = await t.mutation(api.sandbox.resetSandbox, {})
+    const reset1 = await t.mutation(internal.sandbox.resetSandbox, {})
     expect(reset1.deletedCount).toBeGreaterThan(0)
     expect(reset1.counts.kitchens).toBe(6)
     expect(reset1.counts.schools).toBe(18)
 
     // Repeat reset to prove repeatability without drift or duplication
-    const reset2 = await t.mutation(api.sandbox.resetSandbox, {})
+    const reset2 = await t.mutation(internal.sandbox.resetSandbox, {})
     expect(reset2.counts).toEqual(reset1.counts)
 
     await t.run(async (ctx) => {

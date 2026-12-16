@@ -39,11 +39,6 @@ export function SchoolScannerPage() {
     isConvexReady && isSchoolPic && sessionToken ? { sessionToken } : 'skip',
   )
 
-  const kitchens = useQuery(
-    api.kitchens.listKitchens,
-    isConvexReady ? { isSandbox: user?.isSandbox ?? false } : 'skip',
-  )
-
   function handleDetectedToken(qrToken: string) {
     void navigate(`/scan/${encodeURIComponent(qrToken)}`)
   }
@@ -211,10 +206,11 @@ export function SchoolScannerPage() {
                 <div className="mt-5 divide-y divide-[#e8f0f7]">
                   {deliveries.map((item) => {
                     const isHold =
-                      item.deliveryStatus === 'HOLD_LOCKED' ||
-                      item.batchStatus === 'PRECAUTIONARY_HOLD' ||
-                      item.batchStatus === 'AUTO_HOLD_EXPIRED' ||
-                      item.batchStatus === 'OFFICIAL_RECALL_CLASS_I'
+                      item.batchStatus !== 'RESOLVED_CLEARED' &&
+                      (item.deliveryStatus === 'HOLD_LOCKED' ||
+                        item.batchStatus === 'PRECAUTIONARY_HOLD' ||
+                        item.batchStatus === 'AUTO_HOLD_EXPIRED' ||
+                        item.batchStatus === 'OFFICIAL_RECALL_CLASS_I')
 
                     return (
                       <article
@@ -297,11 +293,7 @@ export function SchoolScannerPage() {
           <SchoolPrecheckForm
             sessionToken={sessionToken!}
             mode="UNILATERAL"
-            kitchenOptions={kitchens?.map((k) => ({
-              _id: k._id,
-              kitchenCode: k.kitchenCode,
-              name: k.name,
-            }))}
+            kitchenName={deliveries?.[0]?.kitchenName}
             onSubmitted={() => setActiveTab('scan')}
           />
         )}
