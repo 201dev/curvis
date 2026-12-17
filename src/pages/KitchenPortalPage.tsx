@@ -758,6 +758,7 @@ export function KitchenPortalPage() {
           title="Hak jawab SPPG"
           description="Tanggapan dapur akan tampil di Papan Transparansi."
           headerArtSrc="/illustrations/modal-vico-koki.svg"
+          compactArt
         >
           <form
             onSubmit={(e) => void handleSubmitClarification(e, kitchen._id)}

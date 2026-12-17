@@ -1,3 +1,9 @@
+@property --cloud-drift {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 .anonymous-report {
   --report-border: #c4dbef;
   --report-blue: #1763ac;
@@ -9,9 +15,10 @@
   display: block;
   min-height: 140px;
   padding: 2rem 1.25rem 1rem;
-  background: url('/illustrations/report-mobile-cloud-left.svg') right 8rem top 69px no-repeat,
-    url('/illustrations/report-mobile-cloud-right.svg') right 0.5rem top 83px no-repeat,
+  background: url('/illustrations/report-mobile-cloud-left.svg') right calc(8rem - var(--cloud-drift)) top 69px no-repeat,
+    url('/illustrations/report-mobile-cloud-right.svg') right calc(0.5rem + var(--cloud-drift)) top 83px no-repeat,
     url('/illustrations/report-mobile-wave.svg') right bottom no-repeat #e3f4fe;
+  animation: report-cloud-drift 9s ease-in-out infinite alternate;
 }
 
 .anonymous-report [data-slot='drawer-header']::before {
@@ -64,6 +71,38 @@
   bottom: 3px;
   width: clamp(6.75rem, 36vw, 8.8125rem);
   height: auto;
+}
+
+/* The paw holds the shield, so both share one float. */
+.anonymous-report-vico :is([data-part='shield'], [data-part='paw']) {
+  animation: report-shield-float 3.6s ease-in-out infinite alternate;
+}
+
+.anonymous-report-vico [data-part='spark'] {
+  animation: report-spark 2.4s ease-in-out infinite;
+}
+
+.anonymous-report-vico [data-part='spark']:nth-child(even) {
+  animation-delay: -1.2s;
+}
+
+@keyframes report-cloud-drift {
+  to {
+    --cloud-drift: 10px;
+  }
+}
+
+@keyframes report-shield-float {
+  to {
+    translate: 0 -2px;
+  }
+}
+
+@keyframes report-spark {
+  50% {
+    scale: 0.64;
+    opacity: 0.55;
+  }
 }
 
 .anonymous-report-select {
@@ -149,8 +188,8 @@
 @media (width >= 640px) {
   .anonymous-report [data-slot='drawer-header'] {
     padding: 1.875rem 2rem 1rem;
-    background: url('/illustrations/report-desktop-cloud-left.svg') right 14.1rem top 62px no-repeat,
-      url('/illustrations/report-desktop-cloud-right.svg') right 1.45rem top 68px no-repeat,
+    background: url('/illustrations/report-desktop-cloud-left.svg') right calc(14.1rem - var(--cloud-drift)) top 62px no-repeat,
+      url('/illustrations/report-desktop-cloud-right.svg') right calc(1.45rem + var(--cloud-drift)) top 68px no-repeat,
       url('/illustrations/report-desktop-wave-front.svg') right bottom no-repeat,
       url('/illustrations/report-desktop-wave.svg') right bottom no-repeat #e3f4fe;
   }
@@ -177,5 +216,12 @@
     right: clamp(3rem, 10%, 4rem);
     bottom: 6px;
     width: 182px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anonymous-report [data-slot='drawer-header'],
+  .anonymous-report-vico img {
+    animation: none;
   }
 }

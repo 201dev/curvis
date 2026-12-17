@@ -99,45 +99,16 @@ function StepConnectorArrow({ curve }: { curve: 'up' | 'down' }) {
   return (
     <svg
       aria-hidden="true"
-      viewBox="0 0 88 32"
+      viewBox="0 0 110 40"
       fill="none"
-      className="pointer-events-none absolute top-[4.15rem] -right-[2.6rem] z-10 hidden w-[4.25rem] text-[#89bde8] lg:block"
-    >
-      {curve === 'up' ? (
-        <>
-          <path
-            d="M4 22C24 6 58 6 80 18"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeDasharray="4 5"
-          />
-          <path
-            d="M73 12L82 19L71 22"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </>
-      ) : (
-        <>
-          <path
-            d="M4 10C24 26 58 26 80 14"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeDasharray="4 5"
-          />
-          <path
-            d="M71 10L82 13L73 20"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </>
+      strokeLinecap="round"
+      className={cn(
+        'pointer-events-none absolute top-20 left-full z-10 ml-2.5 hidden w-[clamp(3.75rem,10.6vw-2.7rem,6.875rem)] -translate-1/2 lg:block',
+        curve === 'down' && '-scale-y-100',
       )}
+    >
+      <path className="about-connector" d="M2 28C36 6 72 6 106 28" stroke="#83b9e8" strokeWidth="2.25" strokeDasharray="6 7" />
+      <path d="M100 24.2L106 28M95 29L106 28L102.4 17.6" stroke="#4f9de4" strokeWidth="2.5" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -166,7 +137,7 @@ export function AboutPage() {
             <br />
             <span className="text-[#216fc5]">transparan setiap hari.</span>
           </h1>
-          <p className="mx-auto mt-3 max-w-[20.5rem] text-sm leading-relaxed text-[#49627e] md:mx-0 md:mt-4 md:max-w-[33rem] md:text-[1.0625rem]">
+          <p className="mx-auto mt-3 max-w-[20.5rem] text-sm leading-relaxed text-[#49627e] md:mx-0 md:mt-4 md:max-w-[27rem] md:text-[1.0625rem] lg:max-w-[35rem]">
             Curvis membantu sekolah memeriksa sajian Program Makan Bergizi Gratis (MBG). Warga bisa
             mencocokkan porsi dengan menu dapur.
           </p>
@@ -207,11 +178,11 @@ export function AboutPage() {
             Cara kerja Curvis
           </h2>
 
-          <ol className="mt-5 divide-y divide-[#e4eff8] lg:mt-8 lg:grid lg:grid-cols-4 lg:gap-5 lg:divide-y-0">
+          <ol className="mt-5 lg:mt-8 lg:grid lg:grid-cols-4 lg:gap-5">
             {WORKFLOW_STEPS.map((step, idx) => (
               <li
                 key={step.id}
-                className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-4 py-4 first:pt-0 last:pb-0 sm:grid-cols-[6.75rem_minmax(0,1fr)] sm:gap-5 lg:relative lg:flex lg:flex-col lg:items-center lg:gap-0 lg:py-0 lg:text-center"
+                className="relative grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-4 py-4 not-first:before:absolute not-first:before:top-0 not-first:before:right-0 not-first:before:left-[6.5rem] not-first:before:h-px not-first:before:bg-[#d6e6f5] first:pt-0 last:pb-0 sm:grid-cols-[6.75rem_minmax(0,1fr)] sm:gap-5 sm:not-first:before:left-32 lg:flex lg:before:hidden lg:flex-col lg:items-center lg:gap-0 lg:py-0 lg:text-center"
               >
                 <div className="flex items-center justify-center lg:h-[10rem] lg:w-full">
                   <img
@@ -227,7 +198,7 @@ export function AboutPage() {
                   <StepConnectorArrow curve={idx % 2 === 0 ? 'up' : 'down'} />
                 )}
                 <div className="min-w-0 lg:mt-4">
-                  <h3 className="text-base font-extrabold text-curvis-ink lg:text-[1.0625rem]">
+                  <h3 className="text-[0.9375rem] font-bold text-curvis-ink sm:text-base lg:text-[1.15rem]">
                     {step.title}
                   </h3>
                   <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-[#49627e] sm:text-sm lg:mx-auto lg:max-w-[15rem]">
@@ -254,7 +225,7 @@ export function AboutPage() {
                 className="h-auto w-full max-w-[5.5rem] sm:max-w-[7.75rem]"
               />
               <div className="min-w-0">
-                <h2 className="text-lg font-extrabold text-curvis-ink sm:text-[1.25rem]">
+                <h2 className="text-lg font-bold text-curvis-ink sm:text-[1.375rem]">
                   {item.title}
                 </h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-[#49627e] sm:text-[0.9375rem]">
@@ -272,11 +243,11 @@ export function AboutPage() {
               aria-expanded={referencesOpen}
               aria-controls="about-references-panel"
               onClick={() => setReferencesOpen((prev) => !prev)}
-              className="flex min-h-[3.75rem] w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-[#f6fbff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#216fc5] sm:px-7"
+              className="flex min-h-[3.75rem] w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-[#f6fbff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#216fc5] sm:px-7 md:min-h-[4.5rem]"
             >
-              <span className="flex items-center gap-3">
+              <span className="flex items-center gap-3 md:gap-[1.125rem]">
                 <BookOpen className="size-5 shrink-0 text-[#216fc5]" aria-hidden="true" />
-                <span className="text-[0.9375rem] font-extrabold text-curvis-ink sm:text-base">
+                <span className="text-[0.9375rem] font-bold text-curvis-ink sm:text-[1.0625rem]">
                   Rujukan keamanan dan privasi
                 </span>
               </span>
@@ -299,13 +270,13 @@ export function AboutPage() {
             )}
           >
             <div className="overflow-hidden">
-              <dl className="divide-y divide-[#e4eff8] border-t border-[#e4eff8] px-5 pb-2 sm:px-7">
+              <dl className="divide-y divide-[#e4eff8] border-t border-[#e4eff8] px-5 pb-2 sm:px-7 md:px-5">
                 {LEGAL_REFERENCES.map((item) => (
                   <div
                     key={item.topic}
-                    className="grid gap-1 py-3.5 md:grid-cols-[17.5rem_minmax(0,1fr)] md:items-baseline md:gap-6 md:py-4"
+                    className="grid gap-1 py-3.5 md:grid-cols-[17.5rem_minmax(0,1fr)] md:items-baseline md:gap-6 md:pl-[2.875rem]"
                   >
-                    <dt className="text-sm font-extrabold text-curvis-ink">{item.topic}</dt>
+                    <dt className="text-sm font-bold text-curvis-ink">{item.topic}</dt>
                     <dd className="text-sm leading-relaxed text-[#49627e]">{item.basis}</dd>
                   </div>
                 ))}

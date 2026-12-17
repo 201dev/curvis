@@ -34,7 +34,7 @@ const conditionLabels: Record<string, string> = {
 
 const privacyIllustration = [
   ['island', 'bottom-0 left-0 w-full'],
-  ['character', 'top-0 left-[13.2%] w-[55%]'],
+  ['character', 'top-[-3.2%] left-[11%] w-[59.4%]'],
   ['shield', 'top-[49.4%] left-[52.3%] w-[24.9%] rotate-9'],
   ['paw', 'top-[59.2%] left-[71.9%] w-[6%] rotate-15'],
   ['spark-left', 'top-[27.5%] left-[9.3%] w-[6.6%]'],
@@ -234,7 +234,7 @@ function ReportDrawer({ open, submitting, onOpenChange, title, description, chil
       headerDecoration={
         <span className="anonymous-report-vico aspect-[182/125]" aria-hidden="true">
           {privacyIllustration.map(([part, position]) => (
-            <img key={part} src={`/illustrations/report-vico-${part}.svg`} alt="" className={`absolute h-auto ${position}`} />
+            <img key={part} data-part={part.split('-')[0]} src={`/illustrations/report-vico-${part}.svg`} alt="" className={`absolute h-auto ${position}`} />
           ))}
         </span>
       }
