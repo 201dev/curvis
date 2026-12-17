@@ -77,6 +77,16 @@
   letter-spacing: -0.03em;
 }
 
+.about-connector {
+  animation: about-connector-flow 1.6s linear infinite;
+}
+
+@keyframes about-connector-flow {
+  to {
+    stroke-dashoffset: -13;
+  }
+}
+
 .faq-hero {
   position: relative;
   overflow: hidden;
@@ -260,6 +270,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .about-connector {
+    animation: none;
+  }
+
   .public-footer .footer-swim {
     left: calc(50% - var(--swimmer-width) / 2);
   }
