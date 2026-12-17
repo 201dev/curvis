@@ -489,7 +489,7 @@ export function AppNavbar() {
                   <RoleIcon className="size-5" strokeWidth={2} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="tabular-data truncate text-[15px] leading-tight font-bold text-curvis-ink">
+                  <p className="truncate text-[15px] leading-tight font-bold text-curvis-ink">
                     {formatProfileEntityCode(user)}
                   </p>
                   <p className="mt-0.5 truncate text-[12.5px] leading-tight font-normal text-[#49627e]">
