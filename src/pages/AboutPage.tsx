@@ -107,8 +107,8 @@ function StepConnectorArrow({ curve }: { curve: 'up' | 'down' }) {
         curve === 'down' && '-scale-y-100',
       )}
     >
-      <path className="about-connector" d="M2 29C36 7 72 7 104 26" stroke="#83b9e8" strokeWidth="2.25" strokeDasharray="6 7" />
-      <path d="M94 28L108 29L101 40" transform="translate(0 -1)" stroke="#4f9de4" strokeWidth="2.75" strokeLinejoin="round" />
+      <path className="about-connector" d="M2 28C36 6 72 6 106 28" stroke="#83b9e8" strokeWidth="2.25" strokeDasharray="6 7" />
+      <path d="M100 24.2L106 28M95 29L106 28L102.4 17.6" stroke="#4f9de4" strokeWidth="2.5" strokeLinejoin="round" />
     </svg>
   )
 }
