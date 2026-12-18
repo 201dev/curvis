@@ -66,6 +66,7 @@ export function LoginPage() {
 
   const activeTab = normalizeTab(searchParams.get('tab'))
   const role = ROLES[activeTab]
+  const [previousTab, setPreviousTab] = useState(activeTab)
   const [visibleTab, setVisibleTab] = useState<LoginTab | null>(null)
   const revealed = visibleTab === activeTab
   const [email, setEmail] = useState('')
@@ -76,6 +77,15 @@ export function LoginPage() {
   const [schoolPin, setSchoolPin] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  // Navbar links and browser history can change the role without firing onValueChange.
+  if (previousTab !== activeTab) {
+    setPreviousTab(activeTab)
+    setErrorMessage(null)
+    setVisibleTab(null)
+    setPassword('')
+    setSchoolPin('')
+  }
 
   useEffect(() => {
     for (const item of Object.values(ROLES)) {
@@ -95,8 +105,6 @@ export function LoginPage() {
   }, [schools, selectedSchoolId])
 
   function handleTabChange(nextTab: string) {
-    setErrorMessage(null)
-    setVisibleTab(null)
     setSearchParams({ tab: nextTab }, { replace: true })
   }
 

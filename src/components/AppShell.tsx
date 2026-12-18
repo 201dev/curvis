@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@/app/authContext'
 import { AppNavbar } from '@/components/AppNavbar'
 import { useNearViewport } from '@/components/landing/useScrollMotion'
-import { getVisibleNavItems } from '@/lib/navigation'
+import { getVisibleNavItems, resolveNavHref } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 import '@/portal.css'
 import '@/public-transparency.css'
@@ -184,7 +184,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                           {col.links.map((item) => (
                             <li key={item.label}>
                               <Link
-                                to={item.to}
+                                to={resolveNavHref(item.to, user?.role)}
                                 className={cn('rounded-sm transition-opacity hover:underline hover:opacity-80', isPublicBoard ? 'inline-flex min-h-11 items-center md:min-h-7' : 'inline-block py-0.5')}
                               >
                                 {item.label}

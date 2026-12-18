@@ -18,6 +18,7 @@ import {
   getVisibleNavItems,
   PUBLIC_NAV_ITEMS,
   resolveActiveNavPath,
+  resolveNavHref,
   type NavRoute,
 } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
@@ -71,7 +72,7 @@ interface MobilePillGeometry {
 }
 
 export function AppNavbar() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const { user, isLoadingUser, logout } = useAuth()
 
   const [openMenuPath, setOpenMenuPath] = useState<string | null>(null)
@@ -100,8 +101,8 @@ export function AppNavbar() {
     visible: false,
   })
 
-  const isLogin = pathname === '/masuk'
-  const activePath = resolveActiveNavPath(pathname)
+  const activePath = resolveActiveNavPath(pathname, search)
+  const isDirectLogin = activePath === '/masuk'
   const visibleNavItems = isLoadingUser ? PUBLIC_NAV_ITEMS : getVisibleNavItems(user?.role)
   const roleVisual = user ? ROLE_VISUALS[user.role] : null
   const RoleIcon = roleVisual?.icon ?? ShieldCheck
@@ -341,7 +342,7 @@ export function AppNavbar() {
                   ref={(node) => {
                     linkRefs.current[item.to] = node
                   }}
-                  to={item.to}
+                  to={resolveNavHref(item.to, user?.role)}
                   aria-current={active ? 'page' : undefined}
                   onClick={closeAllPanels}
                   className={cn(
@@ -431,10 +432,10 @@ export function AppNavbar() {
           ) : (
             <Link
               to="/masuk"
-              aria-current={isLogin ? 'page' : undefined}
+              aria-current={isDirectLogin ? 'page' : undefined}
               onClick={(event) => {
                 closeAllPanels()
-                if (isLogin) event.preventDefault()
+                if (isDirectLogin) event.preventDefault()
               }}
               className="flex min-h-11 shrink-0 items-center rounded-xl max-md:-translate-y-px md:ml-4 md:mr-px lg:ml-[26px]"
             >
@@ -540,7 +541,7 @@ export function AppNavbar() {
                     ref={(node) => {
                       mobileLinkRefs.current[item.to] = node
                     }}
-                    to={item.to}
+                    to={resolveNavHref(item.to, user?.role)}
                     aria-current={active ? 'page' : undefined}
                     onClick={closeAllPanels}
                     className={cn(
