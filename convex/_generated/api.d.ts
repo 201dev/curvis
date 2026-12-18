@@ -16,6 +16,7 @@ import type * as health from "../health.js";
 import type * as killswitch from "../killswitch.js";
 import type * as kitchens from "../kitchens.js";
 import type * as lib_audit from "../lib/audit.js";
+import type * as lib_demoPhotos from "../lib/demoPhotos.js";
 import type * as lib_guards from "../lib/guards.js";
 import type * as lib_seedData from "../lib/seedData.js";
 import type * as lib_tokens from "../lib/tokens.js";
@@ -40,6 +41,7 @@ declare const fullApi: ApiFromModules<{
   killswitch: typeof killswitch;
   kitchens: typeof kitchens;
   "lib/audit": typeof lib_audit;
+  "lib/demoPhotos": typeof lib_demoPhotos;
   "lib/guards": typeof lib_guards;
   "lib/seedData": typeof lib_seedData;
   "lib/tokens": typeof lib_tokens;

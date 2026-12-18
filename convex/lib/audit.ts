@@ -20,6 +20,7 @@ export type AuditEventType =
   | 'PUBLIC_REPORT_UPDATED'
   | 'SPPG_CLARIFIED'
   | 'PHOTO_VERIFIED'
+  | 'DEMO_PHOTO_UPDATED'
 
 export interface AuditEventInput {
   readonly entityType: string

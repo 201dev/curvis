@@ -65,6 +65,11 @@ export const AUDIT_EVENT_META: Record<string, AuditEventDisplayMeta> = {
     category: 'CITIZEN',
     tone: 'safe',
   },
+  DEMO_PHOTO_UPDATED: {
+    label: 'Pembaruan foto menu',
+    category: 'BATCH',
+    tone: 'neutral',
+  },
   PHOTO_VERIFIED: {
     label: 'Verifikasi Privasi Foto (Bebas EXIF)',
     category: 'BATCH',

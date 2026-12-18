@@ -197,3 +197,58 @@ describe('Semarang Seed, Schema Isolation & Judge Sandbox Reset (Issues #4 & #5)
     })
   })
 })
+
+describe('School alert scenario fixtures', () => {
+  it('adds repeatable sandbox alert scenarios with a valid audit chain and leaves production unchanged', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(internal.seed.seedAll, {})
+    expect(await t.mutation(internal.sandbox.seedAlertScenarios, {})).toEqual({ created: 4, existing: 0 })
+    expect(await t.mutation(internal.sandbox.seedAlertScenarios, {})).toEqual({ created: 0, existing: 4 })
+    await t.run(async (ctx) => {
+      const batches = await ctx.db.query('foodBatches').withIndex('by_sandbox_cooked', (q) => q.eq('isSandbox', true)).collect()
+      for (const stage of ['LOCAL_HOLD', 'PRECAUTIONARY_HOLD', 'AUTO_HOLD_EXPIRED', 'OFFICIAL_RECALL_CLASS_I']) {
+        const batch = batches.find((b) => b.status === stage)
+        expect(batch).toBeDefined()
+        const deliveries = await ctx.db.query('batchDeliveries').withIndex('by_batch', (q) => q.eq('batchId', batch!._id)).collect()
+        expect(deliveries).toHaveLength(3)
+      }
+      const production = await ctx.db.query('foodBatches').withIndex('by_sandbox_cooked', (q) => q.eq('isSandbox', false)).collect()
+      expect(production).toHaveLength(4)
+      const logs = await ctx.db.query('auditLogs').withIndex('by_sandbox_created', (q) => q.eq('isSandbox', true)).order('asc').collect()
+      expect(verifyAuditChain(logs.map((row) => ({
+        prevHash: row.prevHash, eventType: row.eventType, entityType: row.entityType,
+        entityId: row.entityId, actorRole: row.actorRole, payloadCanonical: row.payloadJson,
+        createdAt: row.createdAt, sha256Hash: row.sha256Hash,
+      }))).valid).toBe(true)
+    })
+  })
+})
+
+describe('Demo photo upgrade', () => {
+  it('replaces only old demo placeholders and is idempotent', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(internal.seed.seedAll, {})
+    await t.run(async (ctx) => {
+      const batch = await ctx.db.query('foodBatches').withIndex('by_code', (q) => q.eq('batchCode', 'B-SMG-03-PCIDEMO')).unique()
+      expect(batch).not.toBeNull()
+      await ctx.db.patch(batch!._id, { referencePhotoFallbackUrl: '/demo/menu-large-ref.svg', sampleBankPhotoFallbackUrl: '/demo/sample-bank-2x24h.svg' })
+      const checks = await ctx.db.query('schoolPrechecks').withIndex('by_batch', (q) => q.eq('batchId', batch!._id)).collect()
+      for (const check of checks) await ctx.db.patch(check._id, { actualPhotoFallbackUrl: check.decision === 'WARN' ? '/demo/menu-large-actual-deviation.svg' : '/demo/menu-large-actual-compliant.svg' })
+    })
+    expect(await t.mutation(internal.seed.upgradeDemoPhotos, {})).toEqual({ batches: 1, prechecks: 2 })
+    expect(await t.mutation(internal.seed.upgradeDemoPhotos, {})).toEqual({ batches: 0, prechecks: 0 })
+    await t.run(async (ctx) => {
+      const batch = await ctx.db.query('foodBatches').withIndex('by_code', (q) => q.eq('batchCode', 'B-SMG-03-PCIDEMO')).unique()
+      expect(batch?.referencePhotoFallbackUrl).toBe('/demo/foto-ikan.webp')
+      expect(batch?.sampleBankPhotoFallbackUrl).toBe('/demo/bank-ikan.webp')
+      const checks = await ctx.db.query('schoolPrechecks').withIndex('by_batch', (q) => q.eq('batchId', batch!._id)).collect()
+      expect(checks.find((c) => c.decision === 'WARN')?.actualPhotoFallbackUrl).toBe('/demo/saji-ikan-deviasi.webp')
+      const logs = await ctx.db.query('auditLogs').withIndex('by_sandbox_created', (q) => q.eq('isSandbox', false)).order('asc').collect()
+      expect(verifyAuditChain(logs.map((row) => ({
+        prevHash: row.prevHash, eventType: row.eventType, entityType: row.entityType,
+        entityId: row.entityId, actorRole: row.actorRole, payloadCanonical: row.payloadJson,
+        createdAt: row.createdAt, sha256Hash: row.sha256Hash,
+      }))).valid).toBe(true)
+    })
+  })
+})
