@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@/app/authContext'
 import { AppNavbar } from '@/components/AppNavbar'
 import { useNearViewport } from '@/components/landing/useScrollMotion'
-import { getVisibleNavItems } from '@/lib/navigation'
+import { getVisibleNavItems, resolveNavHref } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 import '@/portal.css'
 import '@/public-transparency.css'
@@ -154,9 +154,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             </div>}
 
-            <div className={cn('landing-container', isPublicBoard ? 'px-5 pt-1 pb-6' : 'pt-10 pb-9 md:pt-12 md:pb-10')}>
+            <div className={cn('landing-container', isPublicBoard ? 'pt-1 pb-6 max-md:px-5' : 'pt-10 pb-9 md:pt-12 md:pb-10')}>
               <div className={cn('mx-auto', !isPublicBoard && 'max-w-[68rem]')}>
-                <div className={cn('grid md:grid-cols-12 md:gap-8', isPublicBoard ? 'gap-1' : 'gap-10')}>
+                <div className={cn('grid md:grid-cols-12 md:gap-8', isPublicBoard ? 'gap-1 lg:*:first:col-span-4 lg:*:last:col-span-8' : 'gap-10')}>
                   <div className="md:col-span-5">
                     <Link
                       to="/"
@@ -180,11 +180,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <div className={cn('grid md:col-span-7 md:grid-cols-3', isPublicBoard ? 'md:gap-8' : 'grid-cols-2 gap-8 sm:grid-cols-3 md:pt-2')}>
                     {footerColumns.map((col) => {
                       const links = (
-                        <ul className={cn('text-sm text-curvis-footer-ink', isPublicBoard ? 'space-y-1' : 'mt-3.5 space-y-2.5')}>
+                        <ul className={cn('text-sm text-curvis-footer-ink', isPublicBoard ? 'space-y-0.5 md:mt-1.5' : 'mt-3.5 space-y-2.5')}>
                           {col.links.map((item) => (
                             <li key={item.label}>
                               <Link
-                                to={item.to}
+                                to={resolveNavHref(item.to, user?.role)}
                                 className={cn('rounded-sm transition-opacity hover:underline hover:opacity-80', isPublicBoard ? 'inline-flex min-h-11 items-center md:min-h-7' : 'inline-block py-0.5')}
                               >
                                 {item.label}

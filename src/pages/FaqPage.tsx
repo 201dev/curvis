@@ -127,7 +127,7 @@ export function FaqPage() {
                     aria-pressed={active}
                     onClick={() => handleSelectCategory(item.value)}
                     className={cn(
-                      'min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-2 py-2 text-[0.6875rem] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#216fc5] sm:px-3.5 sm:text-sm',
+                      'min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-2 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#216fc5] sm:px-3.5 sm:text-sm',
                       active
                         ? 'border-[#c8e2f8] bg-[#e7f4fe] text-[#216fc5]'
                         : 'border-transparent text-[#49627e] hover:bg-[#f4faff] hover:text-curvis-ink',
@@ -175,13 +175,16 @@ export function FaqPage() {
           <div>
             <section aria-label="Daftar pertanyaan umum" className="portal-panel overflow-hidden">
               {visibleItems.length > 0 ? (
-                <div className="divide-y divide-[#e4eff8]">
+                <div>
                   {visibleItems.map((item) => {
                     const isOpen = openIds.has(item.id)
                     const panelId = `faq-panel-${item.id}`
                     const triggerId = `faq-trigger-${item.id}`
                     return (
-                      <article key={item.id}>
+                      <article
+                        key={item.id}
+                        className="relative not-first:before:absolute not-first:before:inset-x-5 not-first:before:top-0 not-first:before:h-px not-first:before:bg-[#d6e6f5] sm:not-first:before:inset-x-7"
+                      >
                         <h2 className="m-0">
                           <button
                             id={triggerId}
@@ -193,7 +196,7 @@ export function FaqPage() {
                           >
                             <span
                               className={cn(
-                                'text-[0.9375rem] leading-snug font-extrabold transition-colors sm:text-[1.0625rem]',
+                                'text-[0.9375rem] leading-snug font-bold transition-colors sm:text-[1.0625rem]',
                                 isOpen ? 'text-[#216fc5]' : 'text-curvis-ink',
                               )}
                             >

@@ -5,6 +5,7 @@ import {
   formatProfileEntityCode,
   getVisibleNavItems,
   resolveActiveNavPath,
+  resolveNavHref,
   resolvePortalRedirect,
   resolveScanBackLink,
   routeForRole,
@@ -44,6 +45,26 @@ describe('Navbar Role Visibility, Route Resolution & Assets', () => {
     expect(resolveActiveNavPath('/scan/CURVIS-0102-ABCD1234')).toBe('/sekolah')
     expect(resolveActiveNavPath('/transparansi')).toBe('/transparansi')
     expect(resolveActiveNavPath('/')).toBe('/')
+  })
+
+  test('keeps the guest portal highlighted at its login URL without an intermediate route', () => {
+    for (const [path, tab, role] of [
+      ['/dapur', 'sppg', 'sppg_operator'],
+      ['/sekolah', 'school', 'school_pic'],
+      ['/pengawas', 'regulator', 'regulator_auditor'],
+    ] as const) {
+      expect(resolveNavHref(path, null)).toBe(`/masuk?tab=${tab}`)
+      expect(resolveActiveNavPath('/masuk', `?tab=${tab}`)).toBe(path)
+      expect(resolveNavHref(path, role)).toBe(path)
+    }
+  })
+
+  test('does not highlight a portal for direct login, unknown tabs or public pages', () => {
+    expect(resolveNavHref('/masuk', null)).toBe('/masuk')
+    expect(resolveActiveNavPath('/masuk')).toBe('/masuk')
+    expect(resolveActiveNavPath('/masuk', '?tab=unknown')).toBe('/masuk')
+    expect(resolveActiveNavPath('/transparansi', '?tab=school')).toBe('/transparansi')
+    expect(resolveNavHref('/transparansi#komparator', null)).toBe('/transparansi#komparator')
   })
 
   test('prefixes school PIC entity code with NPSN without duplicating it', () => {

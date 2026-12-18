@@ -12,23 +12,23 @@ export const PUBLIC_NAV_ITEMS: readonly NavItemSpec[] = [
   { to: '/tentang', label: 'Tentang Curvis' },
 ]
 
-const NAV_ITEMS: readonly NavItemSpec[] = [
-  ...PUBLIC_NAV_ITEMS,
-  { to: '/dapur', label: 'Dapur SPPG' },
-  { to: '/sekolah', label: 'Sekolah' },
-  { to: '/pengawas', label: 'Pengawas' },
-] as const
+const PORTALS = {
+  sppg_operator: { to: '/dapur', label: 'Dapur SPPG', tab: 'sppg' },
+  school_pic: { to: '/sekolah', label: 'Sekolah', tab: 'school' },
+  regulator_auditor: { to: '/pengawas', label: 'Pengawas', tab: 'regulator' },
+} as const
+
+const PORTAL_ITEMS = Object.values(PORTALS)
+const NAV_ITEMS: readonly NavItemSpec[] = [...PUBLIC_NAV_ITEMS, ...PORTAL_ITEMS]
 
 export function routeForRole(role: UserRole): NavRoute {
-  if (role === 'sppg_operator') return '/dapur'
-  if (role === 'school_pic') return '/sekolah'
-  return '/pengawas'
+  return PORTALS[role].to
 }
 
-export function loginTabForRole(role: UserRole): 'sppg' | 'school' | 'regulator' {
-  if (role === 'sppg_operator') return 'sppg'
-  if (role === 'school_pic') return 'school'
-  return 'regulator'
+export function resolveNavHref(path: string, role: UserRole | null | undefined): string {
+  if (role) return path
+  const portal = PORTAL_ITEMS.find((item) => item.to === path)
+  return portal ? `/masuk?tab=${portal.tab}` : path
 }
 
 export function resolvePortalRedirect(params: {
@@ -40,7 +40,7 @@ export function resolvePortalRedirect(params: {
 }): string | null {
   if (!params.isConvexReady || params.isLoadingUser) return null
   if (!params.userRole || !params.hasSession) {
-    return `/masuk?tab=${loginTabForRole(params.requiredRole)}`
+    return resolveNavHref(routeForRole(params.requiredRole), null)
   }
   if (params.userRole !== params.requiredRole) {
     return routeForRole(params.userRole)
@@ -58,9 +58,9 @@ export function resolveScanBackLink(
 }
 
 const ROLE_NAV_ITEMS: Record<UserRole, readonly NavItemSpec[]> = {
-  sppg_operator: NAV_ITEMS.filter((i) => PUBLIC_NAV_ITEMS.includes(i) || i.to === '/dapur'),
-  school_pic: NAV_ITEMS.filter((i) => PUBLIC_NAV_ITEMS.includes(i) || i.to === '/sekolah'),
-  regulator_auditor: NAV_ITEMS.filter((i) => PUBLIC_NAV_ITEMS.includes(i) || i.to === '/pengawas'),
+  sppg_operator: [...PUBLIC_NAV_ITEMS, PORTALS.sppg_operator],
+  school_pic: [...PUBLIC_NAV_ITEMS, PORTALS.school_pic],
+  regulator_auditor: [...PUBLIC_NAV_ITEMS, PORTALS.regulator_auditor],
 }
 
 export function getVisibleNavItems(role: UserRole | null | undefined): readonly NavItemSpec[] {
@@ -68,7 +68,11 @@ export function getVisibleNavItems(role: UserRole | null | undefined): readonly 
   return ROLE_NAV_ITEMS[role]
 }
 
-export function resolveActiveNavPath(pathname: string): string {
+export function resolveActiveNavPath(pathname: string, search = ''): string {
+  if (pathname === '/masuk') {
+    const tab = new URLSearchParams(search).get('tab')
+    return PORTAL_ITEMS.find((item) => item.tab === tab)?.to ?? pathname
+  }
   if (pathname.startsWith('/scan/')) return '/sekolah'
   return pathname
 }

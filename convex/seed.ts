@@ -1,4 +1,6 @@
 import { v } from 'convex/values'
+import { recordAuditEvent } from './lib/audit'
+import { demoPhotoFixtures } from './lib/demoPhotos'
 import { internalMutation } from './_generated/server'
 import {
   populateSemarangPartition,
@@ -127,5 +129,50 @@ export const refreshDemoDataset = internalMutation({
       refreshedAt: Date.now(),
       counts,
     }
+  },
+})
+
+/** Update only the original seed photo placeholders, preserving uploaded photos. */
+export const upgradeDemoPhotos = internalMutation({
+  args: {},
+  returns: v.object({ batches: v.number(), prechecks: v.number() }),
+  handler: async (ctx) => {
+    let batches = 0
+    let prechecks = 0
+    for (const sandbox of [false, true]) {
+      for (const fixture of demoPhotoFixtures) {
+        const batchCode = `B-${sandbox ? 'SBX' : 'SMG'}-${fixture.suffix}`
+        const batch = await ctx.db.query('foodBatches').withIndex('by_code', (q) => q.eq('batchCode', batchCode)).unique()
+        if (!batch || batch.isSandbox !== sandbox) continue
+        const referenceOld = !batch.referencePhotoId && (batch.referencePhotoFallbackUrl === '/demo/menu-large-ref.svg' || batch.referencePhotoFallbackUrl === '/demo/menu-small-ref.svg')
+        const sampleOld = !batch.sampleBankPhotoId && batch.sampleBankPhotoFallbackUrl === '/demo/sample-bank-2x24h.svg'
+        if (referenceOld || sampleOld) {
+          await ctx.db.patch(batch._id, {
+            ...(referenceOld ? { referencePhotoFallbackUrl: fixture.reference.url, referencePhotoSha256: fixture.reference.sha } : {}),
+            ...(sampleOld ? { sampleBankPhotoFallbackUrl: fixture.bank } : {}),
+          })
+          await recordAuditEvent(ctx, {
+            entityType: 'foodBatches', entityId: batch._id, eventType: 'DEMO_PHOTO_UPDATED',
+            actorRole: 'system', payload: { batchCode, referenceUpdated: referenceOld, sampleUpdated: sampleOld }, isSandbox: sandbox,
+          })
+          batches += 1
+        }
+        if (!fixture.actual) continue
+        const checks = await ctx.db.query('schoolPrechecks').withIndex('by_batch', (q) => q.eq('batchId', batch._id)).collect()
+        for (const check of checks) {
+          const old = check.actualPhotoFallbackUrl
+          if (check.isSandbox !== sandbox || check.actualPhotoId || !old || !['/demo/menu-large-actual-compliant.svg', '/demo/menu-small-actual-compliant.svg', '/demo/menu-large-actual-deviation.svg'].includes(old)) continue
+          const photo = old === '/demo/menu-large-actual-deviation.svg' ? fixture.deviation : fixture.actual
+          if (!photo) continue
+          await ctx.db.patch(check._id, { actualPhotoFallbackUrl: photo.url, photoSha256: photo.sha })
+          await recordAuditEvent(ctx, {
+            entityType: 'schoolPrechecks', entityId: check._id, eventType: 'DEMO_PHOTO_UPDATED',
+            actorRole: 'system', payload: { batchCode }, isSandbox: sandbox,
+          })
+          prechecks += 1
+        }
+      }
+    }
+    return { batches, prechecks }
   },
 })

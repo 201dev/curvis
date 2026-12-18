@@ -1,26 +1,52 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 68 390 280" fill="none">
-  <g id="Awan-0" transform="translate(-32 170) scale(0.59) rotate(0)">
+<style>
+@keyframes cloudDriftA { 50% { transform: translateX(12px); } }
+@keyframes cloudDriftB { 50% { transform: translateX(-10px); } }
+@keyframes birdsGlide { 50% { transform: translate(6px, -2.5px); } }
+@keyframes planeFloat { 0%, 100% { transform: translate(0, 0) rotate(-2deg); } 50% { transform: translate(5px, -5px) rotate(3deg); } }
+@keyframes trailFlow { to { stroke-dashoffset: -36; } }
+.cloud-a { animation: cloudDriftA 11s ease-in-out infinite; }
+.cloud-b { animation: cloudDriftB 14s ease-in-out infinite; }
+.bird-a { animation: birdsGlide 8.4s ease-in-out infinite; }
+.bird-b { animation: birdsGlide 9.6s ease-in-out -3.2s infinite; }
+.plane { animation: planeFloat 4.4s ease-in-out infinite; }
+.trail { animation: trailFlow 3.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+  <g class="cloud-a">
+<g id="Awan-0" transform="translate(-32 170) scale(0.59) rotate(0)">
     <path d="M0 0C0 -16 13 -26 30 -23C32 -63 94 -71 104 -30C121 -37 141 -27 142 -10Q164 -15 168 0Z" fill="white" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
   </g>
-  <g id="Awan-1" transform="translate(313 298) scale(0.67) rotate(0)">
+</g>
+  <g class="cloud-b">
+<g id="Awan-1" transform="translate(313 298) scale(0.67) rotate(0)">
     <path d="M0 0C0 -16 13 -26 30 -23C32 -63 94 -71 104 -30C121 -37 141 -27 142 -10Q164 -15 168 0Z" fill="white" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
   </g>
-  <g id="Awan-2" transform="translate(-39 334) scale(0.53) rotate(0)">
+</g>
+  <g class="cloud-a">
+<g id="Awan-2" transform="translate(-39 334) scale(0.53) rotate(0)">
     <path d="M0 0C0 -16 13 -26 30 -23C32 -63 94 -71 104 -30C121 -37 141 -27 142 -10Q164 -15 168 0Z" fill="white" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
   </g>
-  <g id="Burung" transform="translate(75 139) scale(0.54) rotate(0)">
+</g>
+  <g class="bird bird-a">
+<g id="Burung" transform="translate(75 139) scale(0.54) rotate(0)">
     <path d="M-16 0Q-4 -1 0 9Q4 0 16 0" fill="none" stroke="#80bcf2" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
   </g>
-  <g id="Burung-21" transform="translate(96 133) scale(0.32) rotate(0)">
+</g>
+  <g class="bird bird-a">
+<g id="Burung-21" transform="translate(96 133) scale(0.32) rotate(0)">
     <path d="M-16 0Q-4 -1 0 9Q4 0 16 0" fill="none" stroke="#80bcf2" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
   </g>
+</g>
   <g id="Jejak-pesawat" transform="translate(268 148) scale(0.45) rotate(0)">
-    <path d="M-25 2C33 25 118 1 109 -31C101 -63 45 -22 96 -13Q126 -8 161 -41" stroke="#88bee9" stroke-width="3.5" stroke-dasharray="7 11" stroke-linecap="round" />
-    <g id="Pesawat-kertas" transform="translate(165 -48) scale(0.86) rotate(-5)">
+    <path class="trail" d="M-25 2C33 25 118 1 109 -31C101 -63 45 -22 96 -13Q126 -8 161 -41" stroke="#88bee9" stroke-width="3.5" stroke-dasharray="7 11" stroke-linecap="round" />
+    <g transform="translate(165 -48)"><g class="plane"><g transform="translate(-165 48)">
+<g id="Pesawat-kertas" transform="translate(165 -48) scale(0.86) rotate(-5)">
       <path d="M0 1L82 -31L50 31L32 14L19 28L18 10Z" fill="#72bffa" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
       <path d="M18 10L82 -31L24 13L19 28Z" fill="#317ad1" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
       <path d="M24 13L82 -31L50 31Z" fill="#459af0" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
       <path d="M19 28L24 13L32 17Z" fill="#245a9f" stroke="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
     </g>
+</g></g></g>
   </g>
 </svg>

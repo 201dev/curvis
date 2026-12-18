@@ -38,8 +38,8 @@ svg { --cycle: 2.6s; }
 @keyframes strike {
   0%, 100% { transform: rotate(-3deg); }
   20% { transform: rotate(-10deg); animation-timing-function: cubic-bezier(.55,0,.8,.55); }
-  36%, 60% { transform: rotate(44deg); }
-  41%, 54% { transform: rotate(46.5deg); }
+  36%, 60% { transform: rotate(var(--contact, 44deg)); }
+  41%, 54% { transform: rotate(var(--pressed, 46.5deg)); }
   81% { transform: rotate(-3deg); }
 }
 @keyframes press {
@@ -83,14 +83,40 @@ svg { --cycle: 2.6s; }
 .mouth { transform-origin: 397px 1970px; animation: call var(--cycle) ease-in-out infinite; }
 .tail { transform-origin: 302px 2061px; animation: swish 1.3s ease-in-out infinite alternate; }
 .scarf { transform-origin: 325px 1980px; animation: swish .65s ease-in-out -.2s infinite alternate; }
+/* The school alert shares the landing animation, with a different backdrop. */
+#alert { display: none; }
+#alert:target { display: inline; }
+#alert:target + .landing-backdrop { display: none; }
+/* Press the back rim so the STOP label stays readable at mobile size. */
+#alert:target ~ .lean .strike { --contact: 22deg; --pressed: 25deg; }
 @media (prefers-reduced-motion: reduce) {
+  #alert:target ~ .lean { transform: translate(5px, 3px) rotate(6deg); }
+  #alert:target ~ .lean .strike { transform: rotate(var(--pressed)); }
+  #alert:target ~ .button { transform: translateY(7px); }
   * { animation: none !important; }
 }
 </style>
 <g transform="translate(-178 -1808)">
+<g id="alert" transform="translate(178 1808)">
+  <ellipse cx="226" cy="320" rx="213" ry="18" fill="#69beef"/>
+  <ellipse cx="230" cy="311" rx="201" ry="22" fill="#60b775"/>
+  <path d="M31 302Q32 284 109 281Q179 271 239 278C296 270 366 277 392 290Q445 299 424 313C402 326 353 322 287 326Q190 331 112 322Q25 322 31 302Z" fill="#abdc6b"/>
+  <ellipse cx="227" cy="300" rx="145" ry="12" fill="#86c863"/>
+  <ellipse cx="241" cy="300" rx="97" ry="9" fill="#6ab567"/>
+  <path d="M73 302Q69 259 49 253Q74 254 80 285Q74 254 64 247Q83 251 85 280Q93 255 108 257Q92 269 89 303Z" fill="#409c68"/>
+  <path d="M74 303Q71 285 57 281Q73 280 81 295Q87 279 97 277Q89 287 88 303Z" fill="#80c558"/>
+  <g fill="white">
+    <circle cx="101" cy="300" r="6"/><circle cx="115" cy="306" r="4"/><circle cx="393" cy="300" r="5"/>
+  </g>
+  <g fill="#ffb637">
+    <circle cx="101" cy="300" r="3"/><circle cx="115" cy="306" r="2"/><circle cx="393" cy="300" r="2.5"/>
+  </g>
+</g>
+<g class="landing-backdrop">
 <path d="M398 2114C506.248 2114 594 2050.87 594 1973C594 1895.13 506.248 1832 398 1832C289.752 1832 202 1895.13 202 1973C202 2050.87 289.752 2114 398 2114Z" fill="#EEF7FF"/>
 <path opacity="0.65" d="M340 2125C401.304 2125 451 2117.16 451 2107.5C451 2097.84 401.304 2090 340 2090C278.696 2090 229 2097.84 229 2107.5C229 2117.16 278.696 2125 340 2125Z" fill="#E1EFFC"/>
 <path opacity="0.65" d="M492.5 2127C546.348 2127 590 2116.48 590 2103.5C590 2090.52 546.348 2080 492.5 2080C438.652 2080 395 2090.52 395 2103.5C395 2116.48 438.652 2127 492.5 2127Z" fill="#E1EFFC"/>
+</g>
 <g class="spark s0">
 <path d="M509 1950C510.667 1954.33 513.667 1957.33 518 1959C513.667 1960.67 510.667 1963.67 509 1968C507.333 1963.67 504.333 1960.67 500 1959C504.333 1957.33 507.333 1954.33 509 1950Z" fill="#E34839"/>
 </g>
